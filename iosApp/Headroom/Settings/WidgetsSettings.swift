@@ -18,7 +18,7 @@ struct WidgetsSettings: View {
     }
 
     private func style(_ title: LocalizedStringKey, _ body: LocalizedStringKey) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 3) {
             Text(title)
             Text(body)
                 .alloFont(.footnote)

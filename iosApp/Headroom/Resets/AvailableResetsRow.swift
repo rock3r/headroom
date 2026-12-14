@@ -19,7 +19,7 @@ struct AvailableResetsRow: View {
                     HStack(spacing: 12) {
                         ProviderAvatar(provider: model.provider(id: account.providerId), size: 32)
                             .accountSource(.badge)
-                        VStack(alignment: .leading, spacing: 2) {
+                        VStack(alignment: .leading, spacing: 3) {
                             HStack(spacing: 4) {
                                 Text("\(account.title) ·")
                                 ResetCount(resets: resets)

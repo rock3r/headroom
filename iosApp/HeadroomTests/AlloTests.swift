@@ -109,6 +109,16 @@ struct AlloTests {
         }
     }
 
+    @MainActor @Test(arguments: [Font.TextStyle.body, .subheadline, .footnote, .caption])
+    func `wrapped text keeps Apple's line spacing`(style: Font.TextStyle) {
+        func height(_ text: some View) -> CGFloat {
+            UIHostingController(rootView: text.dynamicTypeSize(.large))
+                .sizeThatFits(in: CGSize(width: 1000, height: 1000)).height
+        }
+        let lines = "Resets Wed, Dec 16\nat 6:13 PM"
+        #expect(height(Text(lines).alloFont(style)) >= height(Text(lines).font(.system(style))) - 0.5)
+    }
+
     @Test func `display percentages use proportional digits`() {
         for size: CGFloat in [20, 30, 44] {
             for bold in [false, true] {

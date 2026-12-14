@@ -33,11 +33,13 @@ struct ResetsList: View {
                     .listRowBackground(Color.clear)
             }
             if !tab.withResets.isEmpty {
-                Section("Available resets") {
+                Section {
                     ForEach(tab.withResets) { account in
                         AvailableResetsRow(account: account, canUse: !tab.isDemo, transitions: transitions,
                             onUse: { onUse(account) }, onAsk: { onAsk(account) })
                     }
+                } header: {
+                    Text("Available resets").sectionTitle()
                 }
                 .listRowBackground(palette.hero)
             }
@@ -45,10 +47,12 @@ struct ResetsList: View {
                 Text("No weekly or monthly limits to show yet.")
                     .listRowBackground(Color.clear)
             } else {
-                Section("Upcoming") {
+                Section {
                     ForEach(tab.upcoming) { reset in
                         UpcomingResetRow(reset: reset, canToggle: !tab.isDemo, transitions: transitions)
                     }
+                } header: {
+                    Text("Upcoming").sectionTitle()
                 }
                 .listRowBackground(palette.surface)
             }
@@ -59,6 +63,7 @@ struct ResetsList: View {
                     }
                 } header: {
                     Text(model.showsLeft ? "Left when each window reset" : "Used when each window reset")
+                        .sectionTitle()
                 } footer: {
                     ResetHistoryLegend(showsLeft: model.showsLeft)
                 }

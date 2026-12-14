@@ -8,7 +8,8 @@ extension Allo {
         let largeTitle = font(.heading, size: 34, bold: bold)
         let button = font(.text, size: 17, weight: 600, bold: bold)
         let tab = font(.text, size: 11, weight: 600, bold: bold)
-        let segment = font(.text, size: 13, weight: 500, bold: bold)
+        let segment = font(.text, size: 13, bold: bold)
+        let selectedSegment = font(.text, size: 13, weight: 600, bold: bold)
         let states: [UIControl.State] = [.normal, .highlighted, .selected, .disabled]
 
         func barButton(_ item: UIBarButtonItem) {
@@ -29,7 +30,8 @@ extension Allo {
         }
         func segmented(_ control: UISegmentedControl) {
             for state in states {
-                let attributes = (control.titleTextAttributes(for: state) ?? [:]).merging([.font: segment]) { _, new in new }
+                let font = state == .selected ? selectedSegment : segment
+                let attributes = (control.titleTextAttributes(for: state) ?? [:]).merging([.font: font]) { _, new in new }
                 control.setTitleTextAttributes(attributes, for: state)
             }
         }

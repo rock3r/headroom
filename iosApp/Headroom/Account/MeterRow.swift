@@ -51,7 +51,7 @@ struct MeterRow: View {
             : AnyLayout(HStackLayout(spacing: 10))
         return layout {
             Text(label)
-                .alloFont(.caption, weight: 650)
+                .alloFont(.caption, weight: 600)
                 .foregroundStyle(.primary.opacity(0.72))
                 .lineLimit(stacked ? nil : 1)
                 .fixedSize(horizontal: false, vertical: stacked)
@@ -83,7 +83,7 @@ struct MeterRow: View {
                         Text(trailing)
                     }
                 }
-                .alloFont(.caption, weight: 550)
+                .alloFont(.caption)
                 .foregroundStyle(.primary.opacity(0.72))
                 .lineLimit(1)
                 .fixedSize()

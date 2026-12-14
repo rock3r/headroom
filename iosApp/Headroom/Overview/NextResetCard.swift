@@ -28,7 +28,7 @@ struct NextResetCard: View {
                         .animation(reduced ? nil : .snappy, value: countdown)
                 }
                 Text("\(next.accountTitle) · \(Formats.long(resetsAt))")
-                    .alloFont(.footnote, weight: 500)
+                    .alloFont(.footnote)
                     .fixedSize(horizontal: false, vertical: true)
                 if showsActions { actions.padding(.top, 6) }
             }

@@ -13,7 +13,7 @@ struct ProviderPicker: View {
     var body: some View {
         ScrollView {
             Text("Choose a provider")
-                .alloFont(.title, weight: 750)
+                .alloFont(.title, weight: 700)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityAddTraits(.isHeader)
                 .padding(.bottom, 12)
@@ -26,7 +26,7 @@ struct ProviderPicker: View {
                             ProviderAvatar(provider: provider, size: 58)
                                 .matchedGeometryEffect(id: provider.id, in: badges)
                             Text(provider.name)
-                                .alloFont(.subheadline, weight: 650)
+                                .alloFont(.subheadline, weight: 600)
                                 .multilineTextAlignment(.center)
                                 .lineLimit(typeSize.isAccessibilitySize ? 1...4 : 2...2)
                                 .matchedGeometryEffect(id: provider.id, in: names, properties: .position, anchor: .top)

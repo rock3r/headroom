@@ -54,7 +54,7 @@ struct OverviewList: View {
                     }
                 } else {
                     Text("This week")
-                        .alloFont(.title3, weight: 700)
+                        .sectionTitle()
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.top, 10)
                         .accessibilityAddTraits(.isHeader)

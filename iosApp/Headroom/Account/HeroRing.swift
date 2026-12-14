@@ -52,7 +52,7 @@ struct HeroRing: View {
                         legend(Texts.windowKind(primary.kind), color: palette.accent)
                         legend("Session", color: palette.secondaryAccent)
                     }
-                    .alloFont(.footnote, weight: 650)
+                    .alloFont(.footnote, weight: 600)
                 }
             }
             .frame(maxWidth: .infinity)

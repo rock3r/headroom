@@ -30,7 +30,7 @@ struct ResetScoreCard: View {
                         Text("\(score.streak)")
                             .alloFont(.number, size: 26, relativeTo: .title2)
                         Text("in a row")
-                            .alloFont(.caption, weight: 650)
+                            .alloFont(.caption, weight: 600)
                     }
                     .foregroundStyle(palette.contrast)
                     .padding(.horizontal, 16)

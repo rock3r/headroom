@@ -10,14 +10,14 @@ struct AccountHeader: View {
         HStack(spacing: 10) {
             ProviderAvatar(provider: provider, size: 44)
                 .accountSource(.badge)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 3) {
                 Text(account.title)
-                    .alloFont(.heading, size: 18, relativeTo: .headline)
+                    .alloFont(.headline)
                     .lineLimit(2)
                 // The plan only adds something when it is not the account's name.
                 if let plan = account.plan, plan != account.title {
                     Text(plan)
-                        .alloFont(.footnote, weight: 500)
+                        .alloFont(.subheadline)
                         .foregroundStyle(.secondary)
                         .lineLimit(2)
                 }

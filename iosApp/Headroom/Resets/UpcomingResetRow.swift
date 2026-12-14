@@ -18,12 +18,13 @@ struct UpcomingResetRow: View {
                 HStack(spacing: 12) {
                     ProviderAvatar(provider: model.provider(id: reset.providerId), size: 38)
                         .accountSource(.badge)
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: 3) {
                         Text(title)
-                            .alloFont(.subheadline, weight: 700)
+                            .alloFont(.headline)
                         if let name = windowName {
                             Text(name)
                                 .alloFont(.subheadline)
+                                .foregroundStyle(.secondary)
                         }
                         TimelineView(.everyMinute) { context in
                             Text(when(now: context.date))

@@ -19,9 +19,11 @@ struct HistoryChartSection: View {
             if let chart = history.chart {
                 section(chart)
             } else if !history.loaded && hasLongWindow {
-                Section("Usage history") {
+                Section {
                     ProgressView()
                         .frame(maxWidth: .infinity, minHeight: 196)
+                } header: {
+                    Text("Usage history").sectionTitle()
                 }
             }
         }
@@ -88,10 +90,11 @@ struct HistoryChartSection: View {
             }
             .onChange(of: chart, initial: true) { _, chart in placeChart(chart) }
         } header: {
-            HStack {
-                Text("Usage history")
+            HStack(alignment: .firstTextBaseline) {
+                Text("Usage history").sectionTitle()
                 Spacer()
                 Text("dashed = even pace")
+                    .alloFont(.footnote)
                     .textCase(nil)
             }
         }

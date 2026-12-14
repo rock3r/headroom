@@ -32,7 +32,7 @@ struct PaletteSettings: View {
                                             .transition(.identity)
                                     }
                                 }
-                            Text(choice.name).alloFont(.footnote, weight: selected ? 750 : 550)
+                            Text(choice.name).alloFont(.footnote, weight: selected ? 700 : 400)
                         }
                         .padding(.vertical, 12)
                         .frame(maxWidth: .infinity)

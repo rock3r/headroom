@@ -15,7 +15,7 @@ struct AccountsRow: View {
                     .background(palette.accent, in: PolarShape(lobes: 9, depth: 0.06))
                     .accessibilityHidden(true)
             }
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 3) {
                 Text("Your accounts")
                     .alloFont(.headline)
                 Text(summary)

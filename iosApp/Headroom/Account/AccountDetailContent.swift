@@ -65,17 +65,19 @@ struct AccountDetailContent: View {
                             .textCase(nil)
                     }
                 }
-                Section("Limits") {
+                Section {
                     ForEach(orderedWindows) { window in
                         DetailWindowRow(window: window, account: account)
                     }
                     if let balance = account.balance {
                         LabeledContent("Balance", value: Formats.balance(balance.amount, unit: balance.unit))
                     }
+                } header: {
+                    Text("Limits").sectionTitle()
                 }
                 .listRowBackground(palette.surface)
                 if let prompt = account.cursorPrompt {
-                    Section("Cursor usage") {
+                    Section {
                         if prompt == "readFailed" {
                             Text("Your Cursor sign-in is connected, but its usage could not be read this time.")
                                 .foregroundStyle(.secondary)
@@ -91,6 +93,8 @@ struct AccountDetailContent: View {
                             }
                             .disabled(isDemo || account.signInExpired)
                         }
+                    } header: {
+                        Text("Cursor usage").sectionTitle()
                     }
                 }
                 HistoryChartSection(account: account, history: history)
