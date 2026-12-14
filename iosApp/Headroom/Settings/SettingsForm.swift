@@ -6,6 +6,7 @@ import WidgetKit
 struct SettingsForm: View {
     let settings: SettingsUi
     @Environment(AppModel.self) private var model
+    @Environment(\.quotaPalette) private var palette
     @State private var controlMode = ControlSettings.mode
 
     var body: some View {
@@ -17,6 +18,7 @@ struct SettingsForm: View {
                     AccountsRow()
                 }
             }
+            .listRowBackground(palette.hero)
             Section {
                 Picker("Show quotas as", selection: binding(settings.quotaDisplay) { settingsApi.setQuotaDisplay(id: $0) }) {
                     Text("Used").tag("used")
@@ -34,15 +36,19 @@ struct SettingsForm: View {
                 NavigationLink {
                     themeSettings
                 } label: {
-                    LabeledContent("Theme", value: String(localized: themeName(settings.theme)))
+                    LabeledContent {
+                        Text(themeName(settings.theme))
+                    } label: {
+                        Label("Theme", systemImage: "circle.lefthalf.filled")
+                    }
                 }
                 NavigationLink {
-                    paletteSettings
+                    PaletteSettings()
                 } label: {
                     LabeledContent {
                         Text((Appearance.palettes.first { $0.id == settings.palette } ?? Appearance.palettes[0]).name)
                     } label: {
-                        Text("Colours")
+                        Label("Colours", systemImage: "paintpalette.fill")
                     }
                 }
                 Toggle(isOn: Binding(get: { settings.reduceMotion }, set: { settingsApi.setReduceMotion(enabled: $0) })) {
@@ -116,6 +122,8 @@ struct SettingsForm: View {
                     .foregroundStyle(.secondary)
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(palette.canvas)
     }
 
     private var settingsApi: HeadroomSettings {
@@ -123,25 +131,37 @@ struct SettingsForm: View {
     }
 
     private var themeSettings: some View {
-        List(["system", "light", "dark"], id: \.self) { theme in
-            let selected = theme == model.settings?.theme
-            Button {
-                settingsApi.setTheme(id: theme)
-            } label: {
-                HStack {
-                    Text(themeName(theme))
-                    Spacer()
-                    if selected {
-                        Image(systemName: "checkmark")
-                            .foregroundStyle(.tint)
-                            .accessibilityHidden(true)
-                    }
+        List {
+            if let next = model.overview?.nextReset {
+                Section {
+                    NextResetCard(next: next, canToggleAlert: false, showsActions: false)
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
                 }
-                .contentShape(.rect)
             }
-            .buttonStyle(.plain)
-            .accessibilityAddTraits(selected ? .isSelected : [])
+            ForEach(["system", "light", "dark"], id: \.self) { theme in
+                let selected = theme == model.settings?.theme
+                Button {
+                    settingsApi.setTheme(id: theme)
+                } label: {
+                    HStack {
+                        Text(themeName(theme))
+                        Spacer()
+                        if selected {
+                            Image(systemName: "checkmark.circle.fill")
+                                .foregroundStyle(palette.accent)
+                                .accessibilityHidden(true)
+                        }
+                    }
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+                .listRowBackground(palette.surface)
+            }
         }
+        .scrollContentBackground(.hidden)
+        .background(palette.canvas)
         .navigationTitle("Theme")
     }
 
@@ -151,37 +171,6 @@ struct SettingsForm: View {
         case "dark": "Dark"
         default: "System"
         }
-    }
-
-    private var paletteSettings: some View {
-        List(Appearance.palettes) { palette in
-            let selected = palette.id == model.settings?.palette
-            Button {
-                settingsApi.setPalette(id: palette.id)
-            } label: {
-                HStack(spacing: 12) {
-                    if let tint = Appearance.tint(palette.id) {
-                        Circle().fill(tint).frame(width: 14, height: 14)
-                    } else {
-                        Image(systemName: "circle.lefthalf.filled")
-                            .font(.system(size: 14))
-                            .frame(width: 14, height: 14)
-                            .foregroundStyle(.secondary)
-                    }
-                    Text(palette.name)
-                    Spacer()
-                    if selected {
-                        Image(systemName: "checkmark")
-                            .foregroundStyle(.tint)
-                    }
-                }
-                .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text(palette.name))
-            .accessibilityAddTraits(selected ? .isSelected : [])
-        }
-        .navigationTitle("Colours")
     }
 
     private func binding(_ value: String, _ set: @escaping @MainActor (String) -> Void) -> Binding<String> {

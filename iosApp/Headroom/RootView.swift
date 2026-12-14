@@ -4,6 +4,8 @@ import SwiftUI
 struct RootView: View {
     @State private var tab = Tab.overview
     @Environment(AppModel.self) private var model
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
 
     enum Tab: Hashable {
         case overview, resets, stats
@@ -23,6 +25,8 @@ struct RootView: View {
         }
         // A sidebar on a wide screen, as the Android navigation rail; a tab bar on a phone.
         .tabViewStyle(.sidebarAdaptable)
+        .environment(\.quotaPalette, QuotaPalette(palette: model.settings?.palette, scheme: scheme))
+        .environment(\.headroomReduceMotion, systemReduceMotion || model.settings?.reduceMotion == true)
         .overlay {
             RefreshShimmer(startedAt: model.delights.shimmerStartedAt)
                 .ignoresSafeArea()

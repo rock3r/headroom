@@ -5,21 +5,35 @@ import SwiftUI
 /// waiting for.
 struct StatsList: View {
     let stats: StatsUi
+    @Environment(\.quotaPalette) private var palette
 
     var body: some View {
+        if #available(iOS 26, *) {
+            list.navigationSubtitle(Text(subtitle))
+        } else {
+            list
+        }
+    }
+
+    private var list: some View {
         List {
-            Text(subtitle)
-                .foregroundStyle(.secondary)
-                .listRowBackground(Color.clear)
+            if #unavailable(iOS 26) {
+                Text(subtitle)
+                    .alloFont(.footnote)
+                    .foregroundStyle(.secondary)
+                    .listRowBackground(Color.clear)
+            }
             ResetScoreCard(score: stats.resetScore)
             if let usage = stats.resetUsage, !usage.isEmpty {
                 ResetUsageCard(periods: usage)
+                    .listRowBackground(palette.surface)
             }
             SharesCard(shares: stats.shares)
             HeatmapCard(heatmap: stats.heatmap, coverageDays: stats.coverageDays?.intValue)
             Section {
                 HighlightsRow(closestCall: stats.closestCall, allHits: allHits, biggestDay: stats.biggestDay)
             }
+            .listRowBackground(palette.hero)
             LeftOverCard(leftOver: stats.leftOver)
             SparklinesCard(sparklines: stats.sparklines)
             Text("Statistics use each account's weekly limit, or its longest limit period if it has no weekly limit.")
@@ -27,6 +41,9 @@ struct StatsList: View {
                 .foregroundStyle(.secondary)
                 .listRowBackground(Color.clear)
         }
+        .listSectionSpacing(.compact)
+        .scrollContentBackground(.hidden)
+        .background(palette.canvas)
     }
 
     private var subtitle: LocalizedStringKey {

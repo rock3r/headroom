@@ -16,7 +16,7 @@ struct CardMeters: View {
             } else if account.separateAllowances, !allowances.isEmpty {
                 ForEach(allowances) { window in
                     let isPrimary = window.id == account.primary?.id
-                    MeterRow(label: window.label, window: window, providerId: account.providerId,
+                    MeterRow(label: window.label, window: window,
                              trailing: resetLabel(window, countdown: false), trailingLabels: trailingLabels,
                              labelWidth: labelWidth,
                              wavy: isPrimary && window.needsAttention)
@@ -24,7 +24,7 @@ struct CardMeters: View {
             } else if !primaryRows.isEmpty {
                 ForEach(primaryRows) { window in
                     let isPrimary = window.id == account.primary?.id
-                    MeterRow(label: kindLabel(window.kind), window: window, providerId: account.providerId,
+                    MeterRow(label: kindLabel(window.kind), window: window,
                              trailing: resetLabel(window, countdown: false), trailingLabels: trailingLabels,
                              labelWidth: labelWidth,
                              wavy: isPrimary && window.needsAttention)
@@ -35,12 +35,13 @@ struct CardMeters: View {
                     .foregroundStyle(.secondary)
             }
             if let session = sessionWindow {
-                MeterRow(label: kindLabel(session.kind), window: session, providerId: account.providerId,
+                MeterRow(label: kindLabel(session.kind), window: session,
                          trailing: resetLabel(session, countdown: true), trailingLabels: trailingLabels,
                          labelWidth: labelWidth, showsPace: false)
             }
             if let primary = account.primary {
                 PaceChipView(window: primary)
+                    .accountSource(.pace)
             }
         }
     }

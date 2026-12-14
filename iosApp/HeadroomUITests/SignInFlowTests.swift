@@ -18,6 +18,16 @@ final class SignInFlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label ENDSWITH 'over pace'")).firstMatch.exists)
     }
 
+    func testAddingFromTheDemoBannerReturnsToTheOverview() {
+        let add = app.buttons["demo-add-account"]
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        add.tap()
+        XCTAssertTrue(app.staticTexts["Choose a provider"].waitForExistence(timeout: 5))
+        app.buttons["Cancel"].tap()
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Claude"].firstMatch.isHittable)
+    }
+
     func testAddingAnAccountOffersEveryProvider() {
         app.buttons["Add account"].firstMatch.tap()
 
@@ -33,6 +43,9 @@ final class SignInFlowTests: XCTestCase {
 
         let key = app.secureTextFields["API key"]
         XCTAssertTrue(key.waitForExistence(timeout: 5))
+        let provider = app.staticTexts["Z.AI"]
+        XCTAssertEqual(app.staticTexts.matching(identifier: "Z.AI").count, 1)
+        XCTAssertLessThan(provider.frame.maxY, key.frame.minY)
         XCTAssertFalse(app.buttons["Save key"].isEnabled)
 
         app.buttons["Cancel"].tap()
@@ -52,6 +65,7 @@ final class SignInFlowTests: XCTestCase {
         prompt.buttons["Cancel"].tap()
 
         XCTAssertTrue(app.staticTexts["Waiting for the browser"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Claude"].firstMatch.isHittable)
         XCTAssertTrue(app.buttons["Open the sign-in page"].exists)
     }
 }

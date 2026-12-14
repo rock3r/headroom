@@ -7,55 +7,71 @@ struct NextResetCard: View {
     let next: NextResetUi
     /// The demo's alerts are examples: there is nothing to switch.
     let canToggleAlert: Bool
+    var showsActions = true
     @Environment(AppModel.self) private var model
+    @Environment(\.quotaPalette) private var palette
+    @Environment(\.headroomReduceMotion) private var reduced
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(next.kind == "weekly" ? "Next weekly reset" : "Next reset")
-                .alloFont(.subheadline)
-                .foregroundStyle(.secondary)
-            ViewThatFits(in: .horizontal) {
-                HStack {
-                    countdown
-                    Spacer(minLength: 12)
-                    allResets
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(next.kind == "weekly" ? "Next weekly reset" : "Next reset")
+                    .alloFont(.subheadline, weight: 700)
+                TimelineView(.everyMinute) { context in
+                    let countdown = Formats.countdown(to: resetsAt, now: context.date)
+                    Text(countdown)
+                        .alloFont(.number, size: 46, relativeTo: .largeTitle)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                        .contentTransition(.numericText(countsDown: true))
+                        .animation(reduced ? nil : .snappy, value: countdown)
                 }
-                VStack(alignment: .leading, spacing: 6) {
-                    countdown
-                    allResets
-                }
+                Text("\(next.accountTitle) · \(Formats.long(resetsAt))")
+                    .alloFont(.footnote, weight: 500)
+                    .fixedSize(horizontal: false, vertical: true)
+                if showsActions { actions.padding(.top, 6) }
             }
-            Text("\(next.accountTitle) · \(Formats.long(resetsAt))")
-                .alloFont(.subheadline)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if typeSize <= .xLarge {
+                ResetClock(date: resetsAt)
+            }
+        }
+        .padding(.horizontal, 18)
+        .padding(.top, 16)
+        .padding(.bottom, showsActions ? 10 : 16)
+        .foregroundStyle(palette.ink)
+        .background(palette.hero)
+        .clipShape(.rect(cornerRadius: 30))
+    }
+
+    private var actions: some View {
+        HStack(spacing: 8) {
             if canToggleAlert {
                 Button(action: toggleAlert) {
                     Label(next.alertOn ? "Alert on" : "Alert off",
                           systemImage: next.alertOn ? "bell.fill" : "bell.slash")
+                        .labelStyle(.iconOnly)
+                        .frame(width: 44, height: 44)
+                        .background(palette.accent.opacity(0.14), in: .circle)
                 }
-                .buttonStyle(.bordered)
+            }
+            Button(action: openResets) {
+                HStack(spacing: 6) {
+                    Text("All resets")
+                    Image(systemName: "arrow.forward")
+                        .accessibilityHidden(true)
+                }
+                .alloFont(.subheadline, weight: 700)
+                .foregroundStyle(palette.contrast)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 9)
+                .background(palette.accent, in: .capsule)
+                .frame(minHeight: 44)
+                .contentShape(.rect)
             }
         }
-        .padding(.vertical, 6)
-    }
-
-    private var countdown: some View {
-        TimelineView(.everyMinute) { context in
-            Text(Formats.countdown(to: resetsAt, now: context.date))
-                .alloFont(.number, size: 34, relativeTo: .largeTitle)
-                .contentTransition(.numericText())
-        }
-    }
-
-    private var allResets: some View {
-        Button(action: openResets) {
-            HStack(spacing: 4) {
-                Text("All resets")
-                Image(systemName: "chevron.forward")
-                    .accessibilityHidden(true)
-            }
-            .alloFont(.subheadline)
-        }
-        .buttonStyle(.borderless)
+        .buttonStyle(.plain)
     }
 
     private var resetsAt: Date {

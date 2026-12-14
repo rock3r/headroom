@@ -41,8 +41,7 @@ struct AlloTests {
             needsAttention: false, isInformational: false, isUnlimited: false, usedAmount: nil,
             limitAmount: nil, amountUnit: nil, canAlert: true, alertOn: false, isRecognised: true,
             paceChip: nil, pacePoints: 0, parts: [])
-        let row = MeterRow(label: window.label, window: window, providerId: "copilot",
-                          trailing: "Thu, Nov 19 at 9:42 PM", labelWidth: 96)
+        let row = MeterRow(label: window.label, window: window, trailing: "Thu, Nov 19 at 9:42 PM", labelWidth: 96)
             .environment(AppModel(headroom: headroom))
             .dynamicTypeSize(typeSize)
         let host = UIHostingController(rootView: row)

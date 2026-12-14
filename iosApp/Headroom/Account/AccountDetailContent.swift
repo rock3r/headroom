@@ -9,6 +9,8 @@ struct AccountDetailContent: View {
     /// Scrolls to the resets card, as when a reset reminder opened the account.
     var showsResets = false
     @Environment(AppModel.self) private var model
+    @Environment(\.quotaPalette) private var palette
+    @Environment(\.headroomReduceMotion) private var reduced
     @State private var signingInAgain = false
     @State private var connectingCursor = false
     @State private var redeeming: Redeeming?
@@ -43,8 +45,9 @@ struct AccountDetailContent: View {
                         }
                     }
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 8)
+                    .padding(.vertical, 4)
                     .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
                     if account.signInExpired {
                         SignInExpiredNotice(
                             providerName: account.providerName,
@@ -70,6 +73,7 @@ struct AccountDetailContent: View {
                         LabeledContent("Balance", value: Formats.balance(balance.amount, unit: balance.unit))
                     }
                 }
+                .listRowBackground(palette.surface)
                 if let prompt = account.cursorPrompt {
                     Section("Cursor usage") {
                         if prompt == "readFailed" {
@@ -90,6 +94,7 @@ struct AccountDetailContent: View {
                     }
                 }
                 HistoryChartSection(account: account, history: history)
+                    .listRowBackground(palette.surface)
                 if let resets = account.resets {
                     ResetsCard(
                         account: account,
@@ -106,6 +111,8 @@ struct AccountDetailContent: View {
                 }
             }
             .listSectionSpacing(.compact)
+            .scrollContentBackground(.hidden)
+            .background(palette.canvas)
             // The history is watched while the screen shows, whether or not its section has rows.
             .onAppear { history.show(model.headroom, accountId: account.id) }
             .onChange(of: account.id) { _, id in history.show(model.headroom, accountId: id) }
@@ -113,7 +120,7 @@ struct AccountDetailContent: View {
             .task(id: showsResets) {
                 guard showsResets, account.resets != nil else { return }
                 try? await Task.sleep(for: .milliseconds(300))
-                withAnimation { proxy.scrollTo(Self.resetsAnchor, anchor: .top) }
+                withAnimation(reduced ? nil : .smooth) { proxy.scrollTo(Self.resetsAnchor, anchor: .top) }
             }
         }
         .toolbarTitleDisplayMode(.large)

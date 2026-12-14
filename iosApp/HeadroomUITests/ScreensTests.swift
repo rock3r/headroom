@@ -32,6 +32,19 @@ final class ScreensTests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Weekly · all models"].exists)
     }
 
+    func testReturningFromAnUpcomingResetKeepsBothWindowsAccessible() {
+        app.tabBars.buttons["Resets"].tap()
+        let opus = app.staticTexts["Opus"]
+        XCTAssertTrue(opus.waitForExistence(timeout: 5))
+        opus.tap()
+        let detail = app.navigationBars["Claude"]
+        XCTAssertTrue(detail.waitForExistence(timeout: 5))
+        detail.buttons["Resets"].tap()
+        XCTAssertTrue(opus.waitForExistence(timeout: 5))
+        XCTAssertTrue(opus.isHittable)
+        XCTAssertTrue(app.staticTexts["all models"].isHittable)
+    }
+
     func testDemoResetAlertsShowTheirStateWithoutAllowingChanges() {
         app.tabBars.buttons["Resets"].tap()
 

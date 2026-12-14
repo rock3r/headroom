@@ -5,16 +5,19 @@ import SwiftUI
 struct UpcomingResetRow: View {
     let reset: UpcomingResetUi
     let canToggle: Bool
+    let transitions: Namespace.ID
     @Environment(AppModel.self) private var model
+    @Environment(\.quotaPalette) private var palette
 
     var body: some View {
         let cadence = String(localized: Texts.windowKindResource(reset.kind))
         let title = String(localized: "\(accountName) · \(cadence)")
+        let link = AccountLink(accountId: reset.accountId, sourceWindowId: reset.windowId)
         HStack(spacing: 12) {
-            NavigationLink(value: AccountLink(accountId: reset.accountId)) {
+            AccountNavigationLink(link: link, namespace: transitions) {
                 HStack(spacing: 12) {
-                    ProviderAvatar(provider: model.provider(id: reset.providerId), size: 32)
-                        .accessibilityHidden(true)
+                    ProviderAvatar(provider: model.provider(id: reset.providerId), size: 38)
+                        .accountSource(.badge)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(title)
                             .alloFont(.subheadline, weight: 700)
@@ -48,7 +51,7 @@ struct UpcomingResetRow: View {
                     .accessibilityAddTraits(.isStaticText)
             }
         }
-        .listRowInsets(EdgeInsets(top: 5, leading: 16, bottom: 5, trailing: 16))
+        .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 14))
     }
 
     private var accountName: String {
@@ -72,8 +75,9 @@ struct UpcomingResetRow: View {
 
     private var bell: some View {
         Image(systemName: reset.alertOn ? "bell.fill" : "bell.slash")
-            .foregroundStyle(reset.alertOn ? Color.accentColor : .secondary)
-            .frame(width: canToggle ? 44 : 24, height: canToggle ? 44 : 24)
+            .foregroundStyle(reset.alertOn ? palette.ink : .secondary)
+            .frame(width: 44, height: 44)
+            .background(reset.alertOn ? palette.hero : .secondary.opacity(0.1), in: .rect(cornerRadius: 16))
     }
 
     /// "Sun 09:00 · in 15h 28m".

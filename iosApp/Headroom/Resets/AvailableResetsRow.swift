@@ -6,16 +6,19 @@ import SwiftUI
 struct AvailableResetsRow: View {
     let account: AccountUi
     let canUse: Bool
+    let transitions: Namespace.ID
     let onUse: () -> Void
     let onAsk: () -> Void
     @Environment(AppModel.self) private var model
 
     var body: some View {
         if let resets = account.resets {
+            let link = AccountLink(accountId: account.id, showsResets: true)
             HStack(spacing: 12) {
-                NavigationLink(value: AccountLink(accountId: account.id, showsResets: true)) {
+                AccountNavigationLink(link: link, namespace: transitions) {
                     HStack(spacing: 12) {
                         ProviderAvatar(provider: model.provider(id: account.providerId), size: 32)
+                            .accountSource(.badge)
                         VStack(alignment: .leading, spacing: 2) {
                             HStack(spacing: 4) {
                                 Text("\(account.title) ·")

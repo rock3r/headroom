@@ -7,25 +7,25 @@ struct AccountHeader: View {
     let provider: ProviderUi?
 
     var body: some View {
-        HStack(spacing: 12) {
-            ProviderAvatar(provider: provider)
+        HStack(spacing: 10) {
+            ProviderAvatar(provider: provider, size: 44)
+                .accountSource(.badge)
             VStack(alignment: .leading, spacing: 2) {
                 Text(account.title)
-                    .alloFont(.heading, size: 17, relativeTo: .headline)
-                    .lineLimit(1)
+                    .alloFont(.heading, size: 18, relativeTo: .headline)
+                    .lineLimit(2)
                 // The plan only adds something when it is not the account's name.
                 if let plan = account.plan, plan != account.title {
                     Text(plan)
-                        .alloFont(.subheadline)
+                        .alloFont(.footnote, weight: 500)
                         .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                        .lineLimit(2)
                 }
             }
             Spacer(minLength: 0)
-            ProgressView()
-                .opacity(account.isRefreshing ? 1 : 0)
-                .accessibilityLabel("Updating")
-                .accessibilityHidden(!account.isRefreshing)
+            if account.isRefreshing {
+                ProgressView().controlSize(.small).accessibilityLabel("Updating")
+            }
         }
     }
 }

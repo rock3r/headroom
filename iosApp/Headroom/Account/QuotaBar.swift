@@ -11,39 +11,39 @@ struct QuotaBar: View {
     var wavy = false
     /// Waits this long before moving to a new value, so bars can refill one after another.
     var delay = 0.0
-    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
-    @Environment(AppModel.self) private var model
+    @Environment(\.headroomReduceMotion) private var reduceMotion
 
     var body: some View {
+        let fill = window.needsAttention && !wavy ? Color.red : color
         ZStack {
-            Capsule().fill(.quaternary)
+            LeadingFraction(fraction: 1 - fraction, gap: fraction > 0 ? 4 : 0)
+                .fill(fill.opacity(0.18))
+                .frame(height: 6)
+                .rotationEffect(.degrees(180))
             if wavy {
-                TimelineView(.animation(paused: reduceMotion)) { context in
+                TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { context in
                     WavyFraction(
                         fraction: fraction,
                         phase: reduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate * 2
                     )
-                    .stroke(Color.red, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                    .stroke(fill, style: StrokeStyle(lineWidth: 4.5, lineCap: .round))
                 }
             } else {
                 LeadingFraction(fraction: fraction)
-                    .fill(window.needsAttention ? .red : color)
+                    .fill(fill)
+                    .frame(height: 6)
             }
             if showsPace, let expected = window.expectedPercent?.doubleValue {
                 PaceTick(fraction: (showsLeft ? 100 - expected : expected) / 100)
-                    .fill(.primary.opacity(0.6))
+                    .fill(.primary.opacity(0.8))
             }
         }
-        .frame(height: 8)
+        .frame(height: 12)
         .animation(reduceMotion ? nil : .smooth(duration: 0.6).delay(delay), value: fraction)
         .accessibilityHidden(true)
     }
 
     private var fraction: Double {
         (showsLeft ? window.leftPercent : window.usedPercent) / 100
-    }
-
-    private var reduceMotion: Bool {
-        systemReduceMotion || model.settings?.reduceMotion == true
     }
 }

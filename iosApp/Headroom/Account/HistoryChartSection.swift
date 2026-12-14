@@ -7,6 +7,7 @@ struct HistoryChartSection: View {
     let account: AccountUi
     let history: HistoryChartModel
     @Environment(AppModel.self) private var model
+    @Environment(\.openingAccount) private var opening
     @State private var domain = Date.now ... Date.now.addingTimeInterval(7 * 86_400)
     /// The preset the chart sits on, or nil once the user drags it away.
     @State private var placedRange: String?
@@ -61,16 +62,23 @@ struct HistoryChartSection: View {
                     }
                     .pickerStyle(.segmented)
                 }
-                HistoryChart(
-                    chart: chart,
-                    shown: history.shownWindows,
-                    lead: history.leadWindow,
-                    series: history.series,
-                    showsLeft: model.showsLeft,
-                    providerId: account.providerId,
-                    domain: $domain,
-                    onPan: { placedRange = nil }
-                )
+                // Reserve the plot's space now. Laying out its marks can stall the opening zoom.
+                Group {
+                    if opening {
+                        ProgressView().frame(maxWidth: .infinity)
+                    } else {
+                        HistoryChart(
+                            chart: chart,
+                            shown: history.shownWindows,
+                            lead: history.leadWindow,
+                            series: history.series,
+                            showsLeft: model.showsLeft,
+                            providerId: account.providerId,
+                            domain: $domain,
+                            onPan: { placedRange = nil }
+                        )
+                    }
+                }
                 .frame(height: 196)
                 .animation(.smooth(duration: 0.35), value: history.shownIds)
 
