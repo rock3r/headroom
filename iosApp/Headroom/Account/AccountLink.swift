@@ -10,4 +10,9 @@ struct AccountLink: Hashable {
     var source: AccountLink {
         AccountLink(accountId: accountId, showsResets: showsResets, sourceWindowId: sourceWindowId)
     }
+
+    /// Whether `other` already shows this screen, wherever it was opened from.
+    func isShown(by other: AccountLink?) -> Bool {
+        other?.accountId == accountId && other?.showsResets == showsResets
+    }
 }

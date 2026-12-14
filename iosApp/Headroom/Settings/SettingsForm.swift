@@ -53,7 +53,7 @@ struct SettingsForm: View {
                 }
                 Toggle(isOn: Binding(get: { settings.reduceMotion }, set: { settingsApi.setReduceMotion(enabled: $0) })) {
                     Text("Reduce motion")
-                    Text("Short fades instead of moving transitions, and no looping animations. Always on when animations are off on your device.")
+                    Text("No zooming or springy transitions, and no looping animations. Always on when animations are off on your device.")
                         .alloFont(.subheadline)
                 }
             }

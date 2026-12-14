@@ -72,11 +72,13 @@ struct HeroRing: View {
         // Leave space for the round caps so the track never shows through the wave.
         let gap = fraction == 0 ? 0 : (width + 4) / (.pi * (diameter - 2 * inset - width))
         return ZStack {
-            Circle()
-                .trim(from: min(fraction + gap, 1 - gap), to: 1 - gap)
-                .stroke(color.opacity(0.18), style: stroke)
-                .rotationEffect(.degrees(-90))
-                .padding(wavy ? 3 : 0)
+            if let track = Self.track(fraction: fraction, gap: gap) {
+                Circle()
+                    .trim(from: track.lowerBound, to: track.upperBound)
+                    .stroke(color.opacity(0.18), style: stroke)
+                    .rotationEffect(.degrees(-90))
+                    .padding(wavy ? 3 : 0)
+            }
             PolarShape(lobes: 16, depth: wavy ? 0.035 : 0)
                 .trim(from: 0, to: fraction)
                 .stroke(color, style: stroke)
@@ -89,6 +91,13 @@ struct HeroRing: View {
         .animation(reduced ? nil : origin == nil ? .spring(duration: 0.62, bounce: 0.4).delay(0.12) : .snappy(duration: 0.2),
                    value: origin == nil)
         .animation(reduced ? nil : .smooth, value: shown(window))
+    }
+
+    /// The unfilled part of a ring, or nil when the quota leaves no room for it.
+    nonisolated static func track(fraction: Double, gap: Double) -> ClosedRange<Double>? {
+        let start = fraction + gap, end = 1 - gap
+        // An empty trim with round caps still draws a dot, so leave the track out instead.
+        return start < end ? start ... end : nil
     }
 
     private func legend(_ title: LocalizedStringKey, color: Color) -> some View {

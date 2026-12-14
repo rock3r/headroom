@@ -14,28 +14,15 @@ struct NextResetCard: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(next.kind == "weekly" ? "Next weekly reset" : "Next reset")
-                    .alloFont(.subheadline, weight: 700)
-                TimelineView(.everyMinute) { context in
-                    let countdown = Formats.countdown(to: resetsAt, now: context.date)
-                    Text(countdown)
-                        .alloFont(.number, size: 46, relativeTo: .largeTitle)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                        .contentTransition(.numericText(countsDown: true))
-                        .animation(reduced ? nil : .snappy, value: countdown)
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 12) {
+                details
+                if typeSize <= .xLarge {
+                    ResetClock(date: resetsAt)
                 }
-                Text("\(next.accountTitle) · \(Formats.long(resetsAt))")
-                    .alloFont(.footnote)
-                    .fixedSize(horizontal: false, vertical: true)
-                if showsActions { actions.padding(.top, 6) }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            if typeSize <= .xLarge {
-                ResetClock(date: resetsAt)
-            }
+            // The actions get the card's full width, so the clock never squeezes them.
+            if showsActions { actions }
         }
         .padding(.horizontal, 18)
         .padding(.top, 16)
@@ -43,6 +30,26 @@ struct NextResetCard: View {
         .foregroundStyle(palette.ink)
         .background(palette.hero)
         .clipShape(.rect(cornerRadius: 30))
+    }
+
+    private var details: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(next.kind == "weekly" ? "Next weekly reset" : "Next reset")
+                .alloFont(.subheadline, weight: 700)
+            TimelineView(.everyMinute) { context in
+                let countdown = Formats.countdown(to: resetsAt, now: context.date)
+                Text(countdown)
+                    .alloFont(.number, size: 46, relativeTo: .largeTitle)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .contentTransition(.numericText(countsDown: true))
+                    .animation(reduced ? nil : .snappy, value: countdown)
+            }
+            Text("\(next.accountTitle) · \(Formats.long(resetsAt))")
+                .alloFont(.footnote)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var actions: some View {

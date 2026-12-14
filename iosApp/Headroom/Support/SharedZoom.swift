@@ -9,6 +9,7 @@ struct SharedZoom<ID: Hashable>: ViewModifier {
     let source: ID
     let namespace: Namespace.ID
     @Environment(\.headroomReduceMotion) private var reduced
+    @State private var reducedOnOpen: Bool?
 
     func body(content: Content) -> some View {
         // AnyNavigationTransition and .crossFade come with the iOS 27 SDK; Xcode 26 builds keep the fallback.
@@ -25,11 +26,17 @@ struct SharedZoom<ID: Hashable>: ViewModifier {
         #endif
     }
 
-    @ViewBuilder private func fallback(_ content: Content) -> some View {
-        if reduced {
-            content
-        } else {
-            content.navigationTransition(.zoom(sourceID: source, in: namespace))
+    /// Before iOS 27, switching between the zoom and no transition swaps the screen's view type, which
+    /// rebuilds it. Keep the choice made when the screen opened, so toggling Reduce Motion in Settings
+    /// doesn't reset Settings itself, or cancel a sign-in.
+    private func fallback(_ content: Content) -> some View {
+        Group {
+            if reducedOnOpen ?? reduced {
+                content
+            } else {
+                content.navigationTransition(.zoom(sourceID: source, in: namespace))
+            }
         }
+        .onAppear { reducedOnOpen = reducedOnOpen ?? reduced }
     }
 }

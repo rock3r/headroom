@@ -17,8 +17,14 @@ struct AccountZoom: ViewModifier {
     func body(content: Content) -> some View {
         let animate = link.layout != nil && !reduced
         GeometryReader { proxy in
+            // The zoom scales the whole screen, bars included, so measure from its top edge rather
+            // than below the navigation bar. This also stays put while the large title collapses.
+            let frame = proxy.frame(in: .global), insets = proxy.safeAreaInsets
             content
-                .environment(\.detailBounds, proxy.frame(in: .global))
+                .environment(\.detailBounds, CGRect(
+                    x: frame.minX - insets.leading, y: frame.minY - insets.top,
+                    width: frame.width + insets.leading + insets.trailing,
+                    height: frame.height + insets.top + insets.bottom))
                 .environment(\.collapsedAccount, expanded || reduced ? nil : link.layout)
                 .environment(\.openingAccount, animate && !settled)
         }

@@ -117,6 +117,11 @@ struct OverviewView: View {
     }
 
     private func open(_ link: AccountLink) {
-        if sizeClass == .regular { selected = link } else { path = [link] }
+        // Opening the account already on screen would push it again and lose its scroll position.
+        if sizeClass == .regular {
+            if !link.isShown(by: selected) { selected = link }
+        } else if path.count != 1 || !link.isShown(by: path.last) {
+            path = [link]
+        }
     }
 }
