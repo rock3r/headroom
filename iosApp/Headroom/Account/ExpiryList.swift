@@ -6,7 +6,7 @@ struct ExpiryList: View {
     let lines: [ExpiryLineUi]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 3) {
             ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
                 Text(text(line))
             }

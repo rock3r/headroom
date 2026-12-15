@@ -42,7 +42,7 @@ struct SignInView: View {
 
     private var title: LocalizedStringKey {
         switch mode {
-        case .add: "Add account"
+        case .add: model.signInStep is SignInUiIdle ? "" : "Add account"
         case .again: "Sign in again"
         }
     }

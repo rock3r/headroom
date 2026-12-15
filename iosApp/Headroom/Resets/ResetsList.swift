@@ -6,7 +6,9 @@ struct ResetsList: View {
     let tab: ResetsTabUi
     let onUse: (AccountUi) -> Void
     let onAsk: (AccountUi) -> Void
+    @Namespace private var transitions
     @Environment(AppModel.self) private var model
+    @Environment(\.quotaPalette) private var palette
 
     var body: some View {
         if #available(iOS 26, *) {
@@ -31,22 +33,28 @@ struct ResetsList: View {
                     .listRowBackground(Color.clear)
             }
             if !tab.withResets.isEmpty {
-                Section("Available resets") {
+                Section {
                     ForEach(tab.withResets) { account in
-                        AvailableResetsRow(account: account, canUse: !tab.isDemo,
+                        AvailableResetsRow(account: account, canUse: !tab.isDemo, transitions: transitions,
                             onUse: { onUse(account) }, onAsk: { onAsk(account) })
                     }
+                } header: {
+                    Text("Available resets").sectionTitle()
                 }
+                .listRowBackground(palette.hero)
             }
             if tab.upcoming.isEmpty {
                 Text("No weekly or monthly limits to show yet.")
                     .listRowBackground(Color.clear)
             } else {
-                Section("Upcoming") {
+                Section {
                     ForEach(tab.upcoming) { reset in
-                        UpcomingResetRow(reset: reset, canToggle: !tab.isDemo)
+                        UpcomingResetRow(reset: reset, canToggle: !tab.isDemo, transitions: transitions)
                     }
+                } header: {
+                    Text("Upcoming").sectionTitle()
                 }
+                .listRowBackground(palette.surface)
             }
             if !tab.history.isEmpty {
                 Section {
@@ -55,11 +63,19 @@ struct ResetsList: View {
                     }
                 } header: {
                     Text(model.showsLeft ? "Left when each window reset" : "Used when each window reset")
+                        .sectionTitle()
                 } footer: {
                     ResetHistoryLegend(showsLeft: model.showsLeft)
                 }
+                .listRowBackground(palette.surface)
             }
         }
         .listSectionSpacing(.compact)
+        .scrollContentBackground(.hidden)
+        .background(palette.canvas)
+        .navigationDestination(for: AccountLink.self) { link in
+            AccountDetailView(accountId: link.accountId, showsResets: link.showsResets)
+                .modifier(AccountZoom(link: link, namespace: transitions))
+        }
     }
 }

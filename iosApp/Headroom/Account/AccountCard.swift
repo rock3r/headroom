@@ -10,23 +10,30 @@ struct AccountCard: View {
     var showsDisclosure = false
     var onSignIn: () -> Void = {}
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
+        let header = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading))
+            : AnyLayout(HStackLayout())
         VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .center) {
+            header {
                 AccountHeader(account: account, provider: provider)
                 if let primary = account.primary {
-                    VStack(alignment: .trailing, spacing: 0) {
+                    VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 0) {
                         Text("\(Int((model.showsLeft ? primary.leftPercent : primary.usedPercent).rounded()))%")
-                            .alloFont(.number, size: 30, relativeTo: .title)
+                            .alloFont(.number, size: 32, relativeTo: .title)
                             .contentTransition(.numericText())
+                            .accountSource(.percent)
                         Text(Texts.quotaLabel(primary.kind, left: model.showsLeft))
-                            .alloFont(.caption2)
+                            .alloFont(.caption, weight: 600)
                             .foregroundStyle(.secondary)
+                            .accountSource(.caption)
                     }
+                    .layoutPriority(1)
                     .opacity(account.signInExpired ? 0.55 : 1)
                 }
-                if showsDisclosure {
+                if showsDisclosure && !typeSize.isAccessibilitySize {
                     Image(systemName: "chevron.forward")
                         .alloFont(.caption2, weight: 700)
                         .foregroundStyle(.tertiary)
@@ -51,7 +58,6 @@ struct AccountCard: View {
                     .foregroundStyle(.red)
             }
         }
-        .padding(.vertical, 6)
         .accessibilityElement(children: .combine)
     }
 }

@@ -11,6 +11,9 @@ struct ResetUsageCard: View {
         Section {
             let selected = periods.first(where: { $0.period == period })
             VStack(alignment: .leading, spacing: 14) {
+                Text("Usage limit resets")
+                    .alloFont(.headline)
+                    .accessibilityAddTraits(.isHeader)
                 Picker("Period", selection: $period) {
                     ForEach(periods, id: \.period) { usage in
                         Text(StatsTexts.period(usage.period)).tag(usage.period)
@@ -22,15 +25,17 @@ struct ResetUsageCard: View {
                         Text("No resets were used or expired in this period.")
                             .foregroundStyle(.secondary)
                     } else {
-                        VStack(alignment: .leading, spacing: 8) {
+                        VStack(alignment: .leading, spacing: 6) {
                             HStack(alignment: .firstTextBaseline, spacing: 24) {
                                 number(usage.used, "used")
                                 number(usage.expired, "expired unused")
                             }
                             Text("\(usage.usedInHeadroom) in Headroom, \(usage.usedElsewhere) elsewhere.")
+                                .alloFont(.subheadline)
                                 .foregroundStyle(.secondary)
                             if let givenBack = Self.givenBack(usage.givenBack) {
                                 Text(givenBack)
+                                    .alloFont(.subheadline)
                             }
                         }
                         .accessibilityElement(children: .ignore)
@@ -42,7 +47,7 @@ struct ResetUsageCard: View {
                 ForEach(usage.providers, id: \.providerId) { provider in
                     HStack(alignment: .top, spacing: 10) {
                         ProviderAvatar(provider: model.provider(id: provider.providerId), size: 24)
-                        VStack(alignment: .leading, spacing: 2) {
+                        VStack(alignment: .leading, spacing: 3) {
                             Text(provider.providerName)
                             Text("\(provider.used) used, \(provider.expired) expired")
                                 .alloFont(.footnote)
@@ -57,8 +62,6 @@ struct ResetUsageCard: View {
                     .accessibilityElement(children: .combine)
                 }
             }
-        } header: {
-            Text("Usage limit resets")
         } footer: {
             Text("A reset counts as used when it is gone before its expiry date. Restored quota adds up how much of each limit was used when a reset cleared it. \"About\" means part of it comes from usage synced some time before the reset.")
                 .alloFont(.footnote)
@@ -70,6 +73,7 @@ struct ResetUsageCard: View {
             Text("\(value)")
                 .alloFont(.number, size: 34, relativeTo: .largeTitle)
             Text(label)
+                .alloFont(.subheadline)
                 .foregroundStyle(.secondary)
         }
     }

@@ -5,13 +5,12 @@ import SwiftUI
 struct MeterRow: View {
     let label: String
     let window: WindowUi
-    let providerId: String
     let trailing: String?
     var trailingLabels: [String] = []
     var labelWidth = 58.0
     var showsPace = true
     var wavy = false
-    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.quotaPalette) private var palette
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ScaledMetric(relativeTo: .caption) private var labelScale = 1.0
@@ -52,20 +51,21 @@ struct MeterRow: View {
             : AnyLayout(HStackLayout(spacing: 10))
         return layout {
             Text(label)
-                .alloFont(.caption)
-                .foregroundStyle(.secondary)
+                .alloFont(.caption, weight: 600)
+                .foregroundStyle(.primary.opacity(0.72))
                 .lineLimit(stacked ? nil : 1)
                 .fixedSize(horizontal: false, vertical: stacked)
                 .frame(width: stacked ? nil : labelWidth * labelScale, alignment: .leading)
             QuotaBar(
                 window: window,
-                color: ProviderColors(providerId: providerId, colorScheme: colorScheme).accent,
+                color: palette.accent,
                 showsLeft: model.showsLeft,
                 showsPace: showsPace,
                 wavy: wavy
             )
             // Stack before the labels squeeze the meter into an unreadable sliver.
             .frame(minWidth: stacked ? nil : 40)
+            .accountSource(.meter(window.id))
             if stacked {
                 if let trailing {
                     Text(trailing)
@@ -84,7 +84,7 @@ struct MeterRow: View {
                     }
                 }
                 .alloFont(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.primary.opacity(0.72))
                 .lineLimit(1)
                 .fixedSize()
             }

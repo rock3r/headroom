@@ -8,9 +8,12 @@ struct OverviewList: View {
     var selected: String?
     /// Opens an account beside the list, on a wide screen; nil pushes it instead.
     var onOpen: ((AccountLink) -> Void)?
-    let onAdd: () -> Void
+    let transitions: Namespace.ID
+    let onAdd: (OverviewView.Sheet) -> Void
     let onSignIn: (AccountUi) -> Void
     @Environment(AppModel.self) private var model
+    @Environment(\.quotaPalette) private var palette
+    @Environment(\.headroomReduceMotion) private var reduced
 
     var body: some View {
         if #available(iOS 26, *) {
@@ -21,35 +24,40 @@ struct OverviewList: View {
     }
 
     private var list: some View {
-        List {
-            if #unavailable(iOS 26) {
-                Text(subtitle)
-                    .alloFont(.footnote)
-                    .foregroundStyle(.secondary)
-                    .listRowBackground(Color.clear)
-            }
-            if overview.isDemo {
-                Section {
-                    DemoBanner()
+        ScrollView {
+            LazyVStack(spacing: 10) {
+                if #unavailable(iOS 26) {
+                    Text(subtitle)
+                        .alloFont(.footnote)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
-            }
-            if let next = overview.nextReset {
-                Section {
+                if overview.isDemo {
+                    DemoBanner { onAdd(.banner) }
+                        .matchedTransitionSource(id: OverviewView.Sheet.banner, in: transitions) {
+                            $0.clipShape(.rect(cornerRadius: 20))
+                        }
+                }
+                if let next = overview.nextReset {
                     NextResetCard(next: next, canToggleAlert: !overview.isDemo)
                         .delightAnchor(DelightAnchors.nextReset)
                 }
-            }
-            if overview.accounts.isEmpty {
-                ContentUnavailableView {
-                    Label("No accounts yet", systemImage: "person.crop.circle.badge.plus")
-                } description: {
-                    Text("No accounts yet. Add one to see how much you have left.")
-                } actions: {
-                    Button("Add account", action: onAdd)
-                        .buttonStyle(.borderedProminent)
-                }
-            } else {
-                Section("This week") {
+                if overview.accounts.isEmpty {
+                    ContentUnavailableView {
+                        Label("No accounts yet", systemImage: "person.crop.circle.badge.plus")
+                    } description: {
+                        Text("No accounts yet. Add one to see how much you have left.")
+                    } actions: {
+                        Button("Add account") { onAdd(.empty) }
+                            .buttonStyle(.borderedProminent)
+                            .matchedTransitionSource(id: OverviewView.Sheet.empty, in: transitions)
+                    }
+                } else {
+                    Text("This week")
+                        .sectionTitle()
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.top, 10)
+                        .accessibilityAddTraits(.isHeader)
                     ForEach(overview.accounts) { account in
                         if let onOpen {
                             Button {
@@ -58,19 +66,21 @@ struct OverviewList: View {
                                 card(account)
                             }
                             .buttonStyle(.plain)
-                            .listRowBackground(selected == account.id ? Color.accentColor.opacity(0.15) : nil)
                         } else {
-                            NavigationLink(value: AccountLink(accountId: account.id)) {
+                            AccountNavigationLink(link: AccountLink(accountId: account.id),
+                                                  namespace: transitions, cornerRadius: 26) {
                                 card(account, showsDisclosure: true)
                             }
-                            .navigationLinkIndicatorVisibility(.hidden)
+                            .buttonStyle(.plain)
                         }
                     }
                 }
             }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 16)
         }
-        .listSectionSpacing(.compact)
-        .animation(.default, value: overview.accounts.map(\.id))
+        .background(palette.canvas)
+        .animation(reduced ? nil : .snappy, value: overview.accounts.map(\.id))
     }
 
     private func card(_ account: AccountUi, showsDisclosure: Bool = false) -> some View {
@@ -78,6 +88,9 @@ struct OverviewList: View {
                     showsDisclosure: showsDisclosure) {
             onSignIn(account)
         }
+        .padding(16)
+        .background(selected == account.id ? palette.hero : palette.surface, in: .rect(cornerRadius: 26))
+        .contentShape(.rect(cornerRadius: 26))
         .delightAnchor(account.id)
     }
 

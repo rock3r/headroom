@@ -20,7 +20,7 @@ struct ResetAlertsSection: View {
                 }
             }
         } header: {
-            Text("Reset alerts")
+            Text("Reset alerts").sectionTitle()
         } footer: {
             if account.windows.contains(where: { $0.kind == "session" }) {
                 Text("Session limits never send alerts.")

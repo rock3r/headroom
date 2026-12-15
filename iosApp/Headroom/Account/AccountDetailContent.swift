@@ -9,6 +9,8 @@ struct AccountDetailContent: View {
     /// Scrolls to the resets card, as when a reset reminder opened the account.
     var showsResets = false
     @Environment(AppModel.self) private var model
+    @Environment(\.quotaPalette) private var palette
+    @Environment(\.headroomReduceMotion) private var reduced
     @State private var signingInAgain = false
     @State private var connectingCursor = false
     @State private var redeeming: Redeeming?
@@ -43,8 +45,9 @@ struct AccountDetailContent: View {
                         }
                     }
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 8)
+                    .padding(.vertical, 4)
                     .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
                     if account.signInExpired {
                         SignInExpiredNotice(
                             providerName: account.providerName,
@@ -62,16 +65,19 @@ struct AccountDetailContent: View {
                             .textCase(nil)
                     }
                 }
-                Section("Limits") {
+                Section {
                     ForEach(orderedWindows) { window in
                         DetailWindowRow(window: window, account: account)
                     }
                     if let balance = account.balance {
                         LabeledContent("Balance", value: Formats.balance(balance.amount, unit: balance.unit))
                     }
+                } header: {
+                    Text("Limits").sectionTitle()
                 }
+                .listRowBackground(palette.surface)
                 if let prompt = account.cursorPrompt {
-                    Section("Cursor usage") {
+                    Section {
                         if prompt == "readFailed" {
                             Text("Your Cursor sign-in is connected, but its usage could not be read this time.")
                                 .foregroundStyle(.secondary)
@@ -87,9 +93,12 @@ struct AccountDetailContent: View {
                             }
                             .disabled(isDemo || account.signInExpired)
                         }
+                    } header: {
+                        Text("Cursor usage").sectionTitle()
                     }
                 }
                 HistoryChartSection(account: account, history: history)
+                    .listRowBackground(palette.surface)
                 if let resets = account.resets {
                     ResetsCard(
                         account: account,
@@ -106,6 +115,8 @@ struct AccountDetailContent: View {
                 }
             }
             .listSectionSpacing(.compact)
+            .scrollContentBackground(.hidden)
+            .background(palette.canvas)
             // The history is watched while the screen shows, whether or not its section has rows.
             .onAppear { history.show(model.headroom, accountId: account.id) }
             .onChange(of: account.id) { _, id in history.show(model.headroom, accountId: id) }
@@ -113,7 +124,7 @@ struct AccountDetailContent: View {
             .task(id: showsResets) {
                 guard showsResets, account.resets != nil else { return }
                 try? await Task.sleep(for: .milliseconds(300))
-                withAnimation { proxy.scrollTo(Self.resetsAnchor, anchor: .top) }
+                withAnimation(reduced ? nil : .smooth) { proxy.scrollTo(Self.resetsAnchor, anchor: .top) }
             }
         }
         .toolbarTitleDisplayMode(.large)

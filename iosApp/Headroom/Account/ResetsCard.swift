@@ -44,6 +44,7 @@ struct ResetsCard: View {
             }
         } header: {
             Label("Resets", systemImage: "arrow.counterclockwise")
+                .sectionTitle()
         }
         .opacity(account.signInExpired ? 0.55 : 1)
     }

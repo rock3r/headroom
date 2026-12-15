@@ -41,8 +41,7 @@ struct AlloTests {
             needsAttention: false, isInformational: false, isUnlimited: false, usedAmount: nil,
             limitAmount: nil, amountUnit: nil, canAlert: true, alertOn: false, isRecognised: true,
             paceChip: nil, pacePoints: 0, parts: [])
-        let row = MeterRow(label: window.label, window: window, providerId: "copilot",
-                          trailing: "Thu, Nov 19 at 9:42 PM", labelWidth: 96)
+        let row = MeterRow(label: window.label, window: window, trailing: "Thu, Nov 19 at 9:42 PM", labelWidth: 96)
             .environment(AppModel(headroom: headroom))
             .dynamicTypeSize(typeSize)
         let host = UIHostingController(rootView: row)
@@ -108,6 +107,16 @@ struct AlloTests {
             #expect(largeSize.width > smallSize.width)
             #expect(largeSize.height > smallSize.height)
         }
+    }
+
+    @MainActor @Test(arguments: [Font.TextStyle.body, .subheadline, .footnote, .caption])
+    func `wrapped text keeps Apple's line spacing`(style: Font.TextStyle) {
+        func height(_ text: some View) -> CGFloat {
+            UIHostingController(rootView: text.dynamicTypeSize(.large))
+                .sizeThatFits(in: CGSize(width: 1000, height: 1000)).height
+        }
+        let lines = "Resets Wed, Dec 16\nat 6:13 PM"
+        #expect(height(Text(lines).alloFont(style)) >= height(Text(lines).font(.system(style))) - 0.5)
     }
 
     @Test func `display percentages use proportional digits`() {

@@ -6,7 +6,7 @@ import SwiftUI
 struct DetailWindowRow: View {
     let window: WindowUi
     let account: AccountUi
-    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.quotaPalette) private var palette
     @Environment(AppModel.self) private var model
     @State private var explaining = false
 
@@ -14,7 +14,7 @@ struct DetailWindowRow: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
                 Text(window.label)
-                    .alloFont(.subheadline)
+                    .alloFont(.subheadline, weight: 700)
                 if !window.isRecognised {
                     Button("About this quota", systemImage: "info.circle") { explaining = true }
                         .labelStyle(.iconOnly)
@@ -28,18 +28,19 @@ struct DetailWindowRow: View {
                 }
                 Spacer()
                 Text("\(Int((model.showsLeft ? window.leftPercent : window.usedPercent).rounded()))%")
-                    .alloFont(.number, size: 20, relativeTo: .title3)
-                    .foregroundStyle(window.needsAttention && !account.signInExpired ? .red : .primary)
+                    .alloFont(.number, size: 24, relativeTo: .title2)
+                    .foregroundStyle(window.needsAttention && !account.signInExpired ? palette.onHighlight : .primary)
                     .accessibilityLabel(Texts.percent(window, left: model.showsLeft))
             }
             if window.parts.isEmpty {
                 QuotaBar(
                     window: window,
-                    color: ProviderColors(providerId: account.providerId, colorScheme: colorScheme).accent,
+                    color: window.kind == "session" && !isPrimary ? palette.secondaryAccent : palette.accent,
                     showsLeft: model.showsLeft,
                     showsPace: isPrimary,
                     wavy: isPrimary && window.needsAttention && !account.signInExpired
                 )
+                .accountDestination(.meter(window.id))
             } else {
                 SharedWindowParts(
                     window: window,
@@ -59,6 +60,7 @@ struct DetailWindowRow: View {
             }
             if isPrimary && !account.signInExpired {
                 PaceChipView(window: window)
+                    .accountDestination(.pace)
             }
         }
         .opacity(account.signInExpired ? 0.55 : 1)

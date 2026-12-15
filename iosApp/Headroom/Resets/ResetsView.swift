@@ -25,9 +25,6 @@ struct ResetsView: View {
                 }
             }
             .navigationTitle("Resets")
-            .navigationDestination(for: AccountLink.self) { link in
-                AccountDetailView(accountId: link.accountId, showsResets: link.showsResets)
-            }
         }
         .sheet(item: $redeeming) { request in
             RedeemSheet(account: request.account, askForMore: request.askForMore)

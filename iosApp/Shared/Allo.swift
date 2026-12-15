@@ -47,28 +47,29 @@ enum Allo {
 private struct AlloFont: ViewModifier {
     let role: Allo.Role
     let weight: CGFloat?
+    let leadingRatio: CGFloat
     @ScaledMetric private var size: CGFloat
     @Environment(\.legibilityWeight) private var legibilityWeight
 
     init(role: Allo.Role, size: CGFloat, relativeTo style: Font.TextStyle, weight: CGFloat? = nil) {
         self.role = role
         self.weight = weight
+        leadingRatio = style.appleLeading / style.appleSize
         _size = ScaledMetric(wrappedValue: size, relativeTo: style)
     }
 
     func body(content: Content) -> some View {
-        content.font(Font(Allo.font(role, size: size, weight: weight, bold: legibilityWeight == .bold)))
+        let font = Allo.font(role, size: size, weight: weight, bold: legibilityWeight == .bold)
+        // SwiftUI applies Apple's leading only to SF, so wrapped Allo lines would sit about 2pt closer.
+        let extra = max(0, leadingRatio * size - font.lineHeight)
+        return content.font(Font(font)).lineSpacing(extra)
     }
 }
 
-extension View {
-    func alloFont(_ role: Allo.Role, size: CGFloat, relativeTo style: Font.TextStyle) -> some View {
-        modifier(AlloFont(role: role, size: size, relativeTo: style))
-    }
-
-    /// Match the existing semantic sizes and Dynamic Type curves, without reverting to SF.
-    func alloFont(_ style: Font.TextStyle, weight: CGFloat? = nil) -> some View {
-        let size: CGFloat = switch style {
+private extension Font.TextStyle {
+    /// Default sizes from Apple's type scale, at the Large content size.
+    var appleSize: CGFloat {
+        switch self {
         case .largeTitle: 34
         case .title: 28
         case .title2: 22
@@ -81,7 +82,39 @@ extension View {
         case .caption2: 11
         @unknown default: 17
         }
-        return modifier(AlloFont(role: style == .headline ? .heading : .text, size: size,
-                                 relativeTo: style, weight: weight))
+    }
+
+    /// Line heights from Apple's type scale, at the Large content size.
+    var appleLeading: CGFloat {
+        switch self {
+        case .largeTitle: 41
+        case .title: 34
+        case .title2: 28
+        case .title3: 25
+        case .headline, .body: 22
+        case .callout: 21
+        case .subheadline: 20
+        case .footnote: 18
+        case .caption: 16
+        case .caption2: 13
+        @unknown default: 22
+        }
+    }
+}
+
+extension View {
+    func alloFont(_ role: Allo.Role, size: CGFloat, relativeTo style: Font.TextStyle) -> some View {
+        modifier(AlloFont(role: role, size: size, relativeTo: style))
+    }
+
+    /// The title above a group of cards: bold and primary on every content screen, as on Android.
+    func sectionTitle() -> some View {
+        alloFont(.title3, weight: 700).foregroundStyle(.primary).textCase(nil)
+    }
+
+    /// Match the existing semantic sizes and Dynamic Type curves, without reverting to SF.
+    func alloFont(_ style: Font.TextStyle, weight: CGFloat? = nil) -> some View {
+        modifier(AlloFont(role: style == .headline ? .heading : .text, size: style.appleSize,
+                          relativeTo: style, weight: weight))
     }
 }

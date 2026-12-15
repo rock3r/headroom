@@ -11,7 +11,7 @@ struct LicencesView: View {
                     NavigationLink {
                         LicenceDetail(library: library, licences: licences)
                     } label: {
-                        VStack(alignment: .leading, spacing: 2) {
+                        VStack(alignment: .leading, spacing: 3) {
                             Text(library.name)
                             Text([library.artifactVersion, library.licenses.compactMap { licences.licenses[$0]?.name }.first]
                                 .compactMap { $0 }.joined(separator: " · "))

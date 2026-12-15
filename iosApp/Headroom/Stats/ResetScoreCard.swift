@@ -5,9 +5,11 @@ import SwiftUI
 struct ResetScoreCard: View {
     let score: ResetScoreUi?
     @State private var availableWidth = 0.0
+    @Environment(\.quotaPalette) private var palette
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        StatCard(title: "Resets without reaching the limit", empty: empty) {
+        StatCard(title: "Resets without reaching the limit", empty: empty, featured: true) {
             if let score {
                 let timeline = score.timeline.map(\.boolValue)
                 let perRow = availableWidth > 0 ? TimelineMarks.perRow(width: availableWidth) : 1
@@ -15,24 +17,34 @@ struct ResetScoreCard: View {
                     ? TimelineMarks.visible(timeline, capacity: TimelineMarks.maxMarks(width: availableWidth))
                     : []
                 let marksHeight = TimelineMarks.height(count: shown.count, perRow: perRow)
-                HStack(alignment: .center) {
-                    VStack(alignment: .leading) {
-                        Text("\(score.clean) of \(score.total)")
-                            .alloFont(.number, size: 34, relativeTo: .largeTitle)
-                        Text("resets came without hitting the limit")
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer()
+                let layout = typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading))
+                    : AnyLayout(HStackLayout())
+                layout {
+                    Text("\(score.clean) of \(score.total)")
+                        .alloFont(.number, size: 42, relativeTo: .largeTitle)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                        .minimumScaleFactor(0.55)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     VStack(spacing: 0) {
                         Text("\(score.streak)")
-                            .alloFont(.number, size: 22, relativeTo: .title2)
+                            .alloFont(.number, size: 26, relativeTo: .title2)
                         Text("in a row")
-                            .alloFont(.caption)
+                            .alloFont(.caption, weight: 600)
                     }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .background(.tint.opacity(0.15), in: .rect(cornerRadius: 14))
+                    .foregroundStyle(palette.contrast)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .frame(minWidth: 84, minHeight: 84)
+                    .background {
+                        if typeSize.isAccessibilitySize {
+                            RoundedRectangle(cornerRadius: 22).fill(palette.secondaryAccent)
+                        } else {
+                            PolarShape(lobes: 9, depth: 0.075).fill(palette.secondaryAccent)
+                        }
+                    }
                 }
+                .foregroundStyle(palette.ink)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(score.total == 1
                     ? "\(score.clean) of 1 reset came without hitting the limit. Current streak: \(score.streak)."
@@ -43,12 +55,13 @@ struct ResetScoreCard: View {
                     .onGeometryChange(for: Double.self) { $0.size.width } action: { availableWidth = $0 }
                     .overlay(alignment: .topLeading) {
                         TimelineMarks(timeline: shown, perRow: perRow)
+                            .tint(palette.accent)
                     }
                 Text(availableWidth > 0
                     ? Self.legend(shownCount: shown.count, totalCount: timeline.count)
                     : String(localized: "One mark per reset, oldest first. Squares hit the limit."))
                     .alloFont(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.ink)
             }
         }
     }

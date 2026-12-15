@@ -13,7 +13,7 @@ struct SignInExpiredRow: View {
 
     var body: some View {
         HStack {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 3) {
                 Text(title)
                     .alloFont(.subheadline, weight: 700)
                     .foregroundStyle(.red)
