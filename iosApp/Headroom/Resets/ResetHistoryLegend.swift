@@ -5,26 +5,27 @@ struct ResetHistoryLegend: View {
     let showsLeft: Bool
 
     var body: some View {
-        HStack(spacing: 12) {
-            Label("Past resets", systemImage: "square.fill")
-                .foregroundStyle(.tint.opacity(0.55))
-            Label(showsLeft ? "Ran out" : "Hit the limit", systemImage: "square.fill")
-                .foregroundStyle(.red)
-            Label("This window so far", systemImage: "square.fill")
-                .foregroundStyle(.tint)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) { entries }
+            VStack(alignment: .leading, spacing: 6) { entries }
         }
-        .labelStyle(LegendLabelStyle())
+        .alloFont(.caption)
+        .foregroundStyle(.primary)
     }
-}
 
-/// A small coloured square, then the text in the footer's colour.
-private struct LegendLabelStyle: LabelStyle {
-    func makeBody(configuration: Configuration) -> some View {
+    @ViewBuilder private var entries: some View {
+        entry("Past resets", color: .tint.opacity(0.55))
+        entry(showsLeft ? "Ran out" : "Hit the limit", color: .red)
+        entry("This window so far", color: .tint)
+    }
+
+    private func entry(_ title: LocalizedStringKey, color: some ShapeStyle) -> some View {
         HStack(spacing: 4) {
-            configuration.icon
+            Image(systemName: "square.fill")
                 .font(.caption2)
-            configuration.title
-                .foregroundStyle(.secondary)
+                .foregroundStyle(color)
+                .accessibilityHidden(true)
+            Text(title)
         }
     }
 }
