@@ -283,7 +283,7 @@ class DetailTest {
                         selectedWindowIds = null,
                         now = currentNow,
                         dataFrom = FIXED_NOW,
-                    )
+                    ),
                 )
             val primary = model.primaryShownWindow!!
             latestSentence =
@@ -360,7 +360,7 @@ class DetailTest {
                     selectedWindowIds = setOf("seven_day"),
                     now = FIXED_NOW,
                     dataFrom = FIXED_NOW,
-                )
+                ),
             )
         val memo =
             DescriptionMemo(
@@ -411,7 +411,7 @@ class DetailTest {
                 mapOf(
                     "seven_day" to listOf(UsagePoint(FIXED_NOW, 50.0, resetsAt = r2)),
                     "seven_day_opus" to listOf(UsagePoint(FIXED_NOW, 30.0, resetsAt = r2)),
-                )
+                ),
             )
 
         rule.setContent {
@@ -425,7 +425,7 @@ class DetailTest {
                         selectedWindowIds = selectedIds,
                         now = FIXED_NOW,
                         dataFrom = FIXED_NOW,
-                    )
+                    ),
                 )
             HeadroomTheme(dynamicColor = false) {
                 UsageHistoryChart(

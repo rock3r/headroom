@@ -11,12 +11,13 @@ import androidx.compose.remote.creation.compose.state.deltaFromReferenceInMinute
 import androidx.compose.remote.creation.compose.state.floor
 import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.remote.creation.compose.state.rs
+import androidx.compose.remote.creation.compose.state.toRemoteString
 import kotlin.time.Instant
 
 /**
  * The only place in the widget module that calls restricted Remote Compose APIs.
  *
- * Remote Compose 1.0.0-alpha20 keeps two things the widgets need `@RestrictTo(LIBRARY_GROUP)`:
+ * Remote Compose 1.0.0-alpha25 keeps two things the widgets need `@RestrictTo(LIBRARY_GROUP)`:
  * - time expressions, so the countdown ticks inside the widget player without the app waking up
  *   every minute;
  * - drawing text on a canvas. The Android 16 widget player blanks the whole document when a layout
@@ -37,7 +38,7 @@ internal object RestrictedRemoteApis {
      * less than a day is left, or [whenPassed] once the time has passed. The player evaluates it
      * against its own clock and repaints once a minute.
      */
-    // RemoteLong(Long) and deltaFromReferenceInMinutes are restricted in alpha20; see above.
+    // RemoteLong(Long) and deltaFromReferenceInMinutes are restricted in alpha25; see above.
     @SuppressLint("RestrictedApi")
     fun liveCountdown(resetsAt: Instant, whenPassed: String): RemoteString {
         val totalMinutes =
@@ -56,7 +57,7 @@ internal object RestrictedRemoteApis {
     }
 
     /** Draws [text] centred on ([x], [y]). */
-    // drawAnchoredText is restricted in alpha20; see above.
+    // drawAnchoredText is restricted in alpha25; see above.
     @SuppressLint("RestrictedApi")
     fun RemoteDrawScope.drawCentredText(
         text: RemoteString,

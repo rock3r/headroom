@@ -58,7 +58,11 @@ class SignInExpiredTest {
             HeadroomTheme(dynamicColor = false) {
                 HeadroomApp(
                     graph =
-                        testGraph(rule.activity, realAccounts = accounts, signInController = signIn)
+                        testGraph(
+                            rule.activity,
+                            realAccounts = accounts,
+                            signInController = signIn,
+                        ),
                 )
             }
         }
@@ -97,7 +101,7 @@ class SignInExpiredTest {
                     useUnmergedTree = true,
                 )
                 .fetchSemanticsNodes()
-                .isNotEmpty()
+                .isNotEmpty(),
         )
         // Grok is over its limit's pace and fresh, so it stays wavy and unfaded.
         rule
@@ -183,7 +187,7 @@ class SignInExpiredTest {
                             rule.activity,
                             realAccounts = listOf(opencode),
                             signInController = signIn,
-                        )
+                        ),
                 )
             }
         }
@@ -195,7 +199,7 @@ class SignInExpiredTest {
             .onNode(
                 inCard(openCodeCard) and
                     hasText(
-                        "This API key has expired. Create a new key in the OpenCode Console, then replace it here."
+                        "This API key has expired. Create a new key in the OpenCode Console, then replace it here.",
                     ),
                 useUnmergedTree = true,
             )
@@ -209,7 +213,7 @@ class SignInExpiredTest {
         rule.onNodeWithTag(DETAIL_TAG).assertIsDisplayed()
         rule
             .onNodeWithText(
-                "This API key has expired. Create a new key in the OpenCode Console, then replace it here."
+                "This API key has expired. Create a new key in the OpenCode Console, then replace it here.",
             )
             .assertIsDisplayed()
         rule
@@ -234,7 +238,7 @@ class SignInExpiredTest {
                             rule.activity,
                             realAccounts = listOf(opencode),
                             signInController = signIn,
-                        )
+                        ),
                 )
             }
         }

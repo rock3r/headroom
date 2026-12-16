@@ -48,7 +48,7 @@ class StatusBarTileAdder(private val context: Context) : TileAdder {
                     StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_NOT_ADDED ->
                         TileAddResult.NotAdded
                     else -> TileAddResult.Failed
-                }
+                },
             )
         }
     }

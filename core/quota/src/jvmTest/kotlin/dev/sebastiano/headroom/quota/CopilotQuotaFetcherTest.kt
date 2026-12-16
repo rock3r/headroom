@@ -97,7 +97,7 @@ class CopilotQuotaFetcherTest {
                             }
                           }
                         }
-                        """
+                        """,
                     )
                     .single()
 
@@ -109,7 +109,7 @@ class CopilotQuotaFetcherTest {
     fun `derives the percentage from used and entitlement`() = runTest {
         val window =
             windowsFor(
-                    """{"quota_snapshots":{"premium_interactions":{"used":25,"entitlement":100}}}"""
+                    """{"quota_snapshots":{"premium_interactions":{"used":25,"entitlement":100}}}""",
                 )
                 .single()
 
@@ -130,7 +130,7 @@ class CopilotQuotaFetcherTest {
                         }
                       }
                     }
-                    """
+                    """,
                 )
                 .single()
 
@@ -148,7 +148,7 @@ class CopilotQuotaFetcherTest {
                     "completions": { "remaining": 0, "entitlement": 0 }
                   }
                 }
-                """
+                """,
             )
 
         assertEquals(listOf("chat"), windows.map { it.id })
@@ -183,7 +183,7 @@ class CopilotQuotaFetcherTest {
     @Test
     fun `maps a malformed reset date to Parse`() = runTest {
         server.enqueueJson(
-            """{"quota_reset_date_utc":"not-a-date","quota_snapshots":{"chat":{"unlimited":true}}}"""
+            """{"quota_reset_date_utc":"not-a-date","quota_snapshots":{"chat":{"unlimited":true}}}""",
         )
 
         val failure = assertIs<QuotaResult.Failure>(fetcher.fetch(credentials()))

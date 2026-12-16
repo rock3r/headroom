@@ -29,8 +29,8 @@ class ResetTrackerTest {
                                 usedPercent = used,
                                 resetsAt = it.resetsAt?.plus(resetShift),
                             )
-                        }
-                )
+                        },
+                ),
         )
     }
 
@@ -87,8 +87,8 @@ class ResetTrackerTest {
                         windows =
                             snapshot.windows.map {
                                 if (it.id == "five_hour") it.copy(usedPercent = 0.0) else it
-                            }
-                    )
+                            },
+                    ),
             )
         }
         assertEquals(emptySet(), tracker.update(sessionReset))

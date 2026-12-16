@@ -75,7 +75,7 @@ class CursorPromptActionTest {
                             state.snapshot?.copy(
                                 cursorLinked = prompt != CursorPrompt.NotLinked,
                                 cursorReadFailed = prompt == CursorPrompt.ReadFailed,
-                            )
+                            ),
                     )
             }
         val summaries =
@@ -165,7 +165,7 @@ class CursorPromptActionTest {
         rule.waitForIdle()
         rule
             .onNodeWithText(
-                "That Cursor account is already connected to Work. Sign in to the Cursor account for this one."
+                "That Cursor account is already connected to Work. Sign in to the Cursor account for this one.",
             )
             .assertIsDisplayed()
 
@@ -175,7 +175,7 @@ class CursorPromptActionTest {
         rule.waitForIdle()
         rule
             .onNodeWithText(
-                "You signed in to a different account. Sign in as ada@cursor.com to update this one."
+                "You signed in to a different account. Sign in as ada@cursor.com to update this one.",
             )
             .assertIsDisplayed()
     }

@@ -76,7 +76,7 @@ class StatsViewModel(
                             history.points(account.id, window).map {
                                 StatsSource(account, window, it)
                             }
-                        }
+                        },
                     ) {
                         it.toList()
                     }

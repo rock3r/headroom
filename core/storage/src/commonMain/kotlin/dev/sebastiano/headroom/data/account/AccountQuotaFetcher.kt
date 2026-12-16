@@ -72,7 +72,7 @@ public class AccountQuotaFetcher(
                         credential.toProviderCredentials(
                             zCode = syncZCodeSignIn(account),
                             cursor = null,
-                        )
+                        ),
                     )
                 }
             }
@@ -91,7 +91,7 @@ public class AccountQuotaFetcher(
                             accountId = account.id,
                             resets = (read as? ResetRead.Known)?.availability,
                             resetsReadFailed = read == ResetRead.Failed,
-                        )
+                        ),
                     )
                 }
                 is QuotaResult.Failure -> {
@@ -133,7 +133,7 @@ public class AccountQuotaFetcher(
         if (account.provider != Provider.Grok) return null
         return try {
             CursorSignIn.Ready(
-                credentials.validCredential(CursorCredential.idFor(account.id)).accessToken
+                credentials.validCredential(CursorCredential.idFor(account.id)).accessToken,
             )
         } catch (failure: AuthException) {
             when (failure) {

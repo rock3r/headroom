@@ -125,13 +125,13 @@ data class UsageHistoryModel(
     val shortestShownWindow: WindowHistorySeries? =
         shownWindows.minWithOrNull(
             compareBy<WindowHistorySeries> { it.summary.end - it.summary.start }
-                .thenBy { !it.isPrimary }
+                .thenBy { !it.isPrimary },
         )
 
     private val shortestAccountWindow: WindowHistorySeries? =
         windows.minWithOrNull(
             compareBy<WindowHistorySeries> { it.summary.end - it.summary.start }
-                .thenBy { !it.isPrimary }
+                .thenBy { !it.isPrimary },
         )
 
     private val oldestPointAt: Instant =
@@ -508,7 +508,7 @@ private fun appendPaceMarks(
                                     name = "pace:$startMs:$endMs",
                                     values = values,
                                     color = PACE_COLOR_SLOT,
-                                )
+                                ),
                             ),
                         curve = Curve.Linear,
                         gaps = Gaps.Connect,

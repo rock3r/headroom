@@ -63,7 +63,7 @@ class ClaudeResetsTest {
                             rule.activity,
                             realAccounts = DemoData.accounts(FIXED_NOW),
                             resetProvider = provider,
-                        )
+                        ),
                 )
             }
         }

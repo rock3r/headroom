@@ -47,7 +47,7 @@ public class OpenCodeGoQuotaFetcher(
                 planLabel = PLAN_LABEL,
                 windows = windows,
                 fetchedAt = clock.now(),
-            )
+            ),
         )
     }
 

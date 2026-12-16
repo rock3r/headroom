@@ -68,7 +68,7 @@ class ResetsNavigationTest {
                             rule.activity,
                             realAccounts = DemoData.accounts(FIXED_NOW),
                             resetProvider = provider,
-                        )
+                        ),
                 )
             }
         }

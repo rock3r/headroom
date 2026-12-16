@@ -226,8 +226,8 @@ object ResetScenarios {
                     available = available,
                     scope = ResetScope.of(WindowKind.Session, WindowKind.Weekly),
                     expiries = List(available) { now.plus((3L + it * 7).days) },
-                )
-            )
+                ),
+            ),
         )
 
     fun grokPool(now: Instant): ResetAvailability =
@@ -239,8 +239,8 @@ object ResetScenarios {
                     available = 1,
                     scope = ResetScope.of(WindowKind.Weekly),
                     expiries = listOf(now.plus(5.days)),
-                )
-            )
+                ),
+            ),
         )
 
     fun zaiPools(now: Instant, fiveHour: Int, week: Int): ResetAvailability =
@@ -286,7 +286,7 @@ object ResetScenarios {
                     status = ResetPoolStatus.Queued,
                     timing = ResetTiming.AtLimit,
                 ),
-            )
+            ),
         )
 
     fun claudeAnyTime(now: Instant): ResetAvailability =
@@ -300,15 +300,15 @@ object ResetScenarios {
                     scope = ResetScope.ofWindows("seven_day"),
                     expiries = listOf(now.plus(20.days)),
                     timing = ResetTiming.AnyTime,
-                )
-            )
+                ),
+            ),
         )
 
     /** A grant that works at any time, but that Claude does not allow yet. */
     fun claudeNotUsableYet(now: Instant): ResetAvailability =
         claudeAnyTime(now).let { availability ->
             availability.copy(
-                pools = availability.pools.map { it.copy(status = ResetPoolStatus.NotUsableYet) }
+                pools = availability.pools.map { it.copy(status = ResetPoolStatus.NotUsableYet) },
             )
         }
 
@@ -324,7 +324,7 @@ object ResetScenarios {
                     expiries = listOf(now.plus(12.days)),
                     status = ResetPoolStatus.WaitingForLimit,
                     timing = ResetTiming.AtLimit,
-                )
-            )
+                ),
+            ),
         )
 }

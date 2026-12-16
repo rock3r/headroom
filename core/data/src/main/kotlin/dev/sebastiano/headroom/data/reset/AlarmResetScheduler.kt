@@ -77,7 +77,7 @@ internal class AlarmResetScheduler(
 
     private fun cancel(requestCode: Int) {
         alarmManager.cancel(
-            pendingIntent(requestCode, Intent(context, ResetAlarmReceiver::class.java))
+            pendingIntent(requestCode, Intent(context, ResetAlarmReceiver::class.java)),
         )
     }
 

@@ -82,7 +82,7 @@ private fun PaletteRow(name: String) {
                 Modifier.fillMaxWidth()
                     .height(40.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(colors.surfaceContainerHigh)
+                    .background(colors.surfaceContainerHigh),
         ) {
             RefreshShimmer(progress = { SHIMMER_PROGRESS }, modifier = Modifier.matchParentSize())
         }

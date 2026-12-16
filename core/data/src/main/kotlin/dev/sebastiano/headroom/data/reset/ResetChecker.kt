@@ -51,7 +51,7 @@ internal class ResetChecker(
     }
 
     private fun List<dev.sebastiano.headroom.model.AccountState>.windowOf(
-        alarm: ResetAlarm
+        alarm: ResetAlarm,
     ): QuotaWindow? = firstOrNull {
         it.account.id == alarm.accountId
     }

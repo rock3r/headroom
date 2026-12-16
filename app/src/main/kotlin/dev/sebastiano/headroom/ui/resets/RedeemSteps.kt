@@ -148,7 +148,7 @@ internal fun Confirm(
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (summary.provider.redeemsResetsExperimentally) ExperimentalLabel()
         StepTitle(
-            pluralStringResource(R.plurals.redeem_confirm_title, pool.available, pool.available)
+            pluralStringResource(R.plurals.redeem_confirm_title, pool.available, pool.available),
         )
         Body(ResetCopy.scope(summary.provider, pool))
         val notes =
@@ -182,8 +182,8 @@ internal fun Confirm(
             TextButton(onClick = if (step.canGoBack) actions.onBack else actions.onClose) {
                 Text(
                     stringResource(
-                        if (step.canGoBack) R.string.redeem_back else R.string.redeem_not_now
-                    )
+                        if (step.canGoBack) R.string.redeem_back else R.string.redeem_not_now,
+                    ),
                 )
             }
             Button(

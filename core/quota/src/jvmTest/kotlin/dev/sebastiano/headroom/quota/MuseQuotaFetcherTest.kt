@@ -75,7 +75,7 @@ class MuseQuotaFetcherTest {
         val snapshot =
             snapshotFor(
                 """{"is_subs_active":true,"subs_usage":{"window":{"used_percent":"40",""" +
-                    """"window_duration_mins":90,"resets_at":"1789078632"},"weekly":{"used_percent":"3"}}}"""
+                    """"window_duration_mins":90,"resets_at":"1789078632"},"weekly":{"used_percent":"3"}}}""",
             )
 
         val session = snapshot.windows[0]
@@ -92,7 +92,7 @@ class MuseQuotaFetcherTest {
     fun `an idle active subscription keeps its plan without inventing windows`() = runTest {
         val snapshot =
             snapshotFor(
-                """{"subs_tier_name":"Muse Code Everyday Usage","is_subs_active":true,"subs_usage":null}"""
+                """{"subs_tier_name":"Muse Code Everyday Usage","is_subs_active":true,"subs_usage":null}""",
             )
 
         assertEquals("Muse Code Everyday Usage", snapshot.planLabel)
@@ -114,7 +114,7 @@ class MuseQuotaFetcherTest {
         val snapshot =
             snapshotFor(
                 """{"is_subs_active":true,"subs_usage":{"window":{},""" +
-                    """"weekly":{"used_percent":20,"resets_at":1789344000}}}"""
+                    """"weekly":{"used_percent":20,"resets_at":1789344000}}}""",
             )
 
         assertEquals(listOf("weekly"), snapshot.windows.map { it.id })

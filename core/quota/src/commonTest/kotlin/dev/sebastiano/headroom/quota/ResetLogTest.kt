@@ -23,7 +23,7 @@ class ResetLogTest {
         }
         assertFalse("other.person@example.org" in redacted)
         assertTrue("\"access_token\"" in redacted)
-        assertTrue("\"code\":\"reset\"" in redacted)
+        assertTrue(""" "code":"reset" """.trim() in redacted)
         assertTrue("\"resets_left\":2" in redacted)
     }
 
@@ -32,7 +32,7 @@ class ResetLogTest {
         val redacted =
             ResetLogRedaction.body(
                 "Authorization: Bearer abc.def.ghi X-Bigmodel-Authorization: " +
-                    "0123456789abcdef0123456789abcdef0123"
+                    "0123456789abcdef0123456789abcdef0123",
             )
 
         assertFalse("abc.def.ghi" in redacted)

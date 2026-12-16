@@ -1,6 +1,6 @@
 package dev.sebastiano.headroom.widget.render
 
-import androidx.compose.remote.creation.compose.action.valueChange
+import androidx.compose.remote.creation.compose.action.valueChangeAction
 import androidx.compose.remote.creation.compose.layout.RemoteAlignment
 import androidx.compose.remote.creation.compose.layout.RemoteArrangement
 import androidx.compose.remote.creation.compose.layout.RemoteBox
@@ -18,15 +18,16 @@ import androidx.compose.remote.creation.compose.modifier.height
 import androidx.compose.remote.creation.compose.modifier.padding
 import androidx.compose.remote.creation.compose.modifier.semantics
 import androidx.compose.remote.creation.compose.modifier.width
+import androidx.compose.remote.creation.compose.state.MutableRemoteBoolean
 import androidx.compose.remote.creation.compose.state.RemoteString
 import androidx.compose.remote.creation.compose.state.RemoteTextUnit
 import androidx.compose.remote.creation.compose.state.rc
-import androidx.compose.remote.creation.compose.state.rememberMutableRemoteBoolean
 import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.remote.creation.compose.state.rs
+import androidx.compose.remote.creation.compose.text.RemoteFontWeight
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import dev.sebastiano.headroom.widget.Gauge
 import dev.sebastiano.headroom.widget.WidgetUiState
 
@@ -52,7 +53,7 @@ internal fun SingleRingWidget(
     val session = state.session
     val colors = render.colorsFor(gauge)
     val strings = render.strings
-    val showSession = rememberMutableRemoteBoolean(false)
+    val showSession = remember { MutableRemoteBoolean(false) }
 
     val mainColor = colors.accent(gauge.provider)
     val sessionColor = colors.secondaryAccent(gauge.provider)
@@ -86,7 +87,7 @@ internal fun SingleRingWidget(
             .joinToString(" ")
     val ringModifier =
         if (session != null) {
-            RemoteModifier.fillMaxSize().clickable(valueChange(showSession, !showSession))
+            RemoteModifier.fillMaxSize().clickable(valueChangeAction(showSession, !showSession))
         } else {
             RemoteModifier.fillMaxSize()
         }
@@ -154,7 +155,7 @@ private fun RingNumber(
     RemoteBox(
         modifier
             .width(render.px(NUMBER_BOX_WIDTH))
-            .height((bigPx * NUMBER_LINE + labelPx * LABEL_LINE).rf)
+            .height((bigPx * NUMBER_LINE + labelPx * LABEL_LINE).rf),
     ) {
         RemoteCanvas(RemoteModifier.fillMaxSize()) {
             with(RestrictedRemoteApis) {
@@ -278,7 +279,7 @@ private fun SmallRing(
                     text = gauge.shownPercent.toString(),
                     color = colors.onSurface,
                     fontSize = render.sp(SMALL_NUMBER),
-                    fontWeight = FontWeight.ExtraBold,
+                    fontWeight = RemoteFontWeight.ExtraBold,
                 )
             }
         }
@@ -287,7 +288,7 @@ private fun SmallRing(
             colors.onSurfaceVariant,
             render.sp(SMALL_NAME),
             modifier = RemoteModifier.padding(top = render.px(NAME_GAP)),
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = RemoteFontWeight.SemiBold,
         )
     }
 }

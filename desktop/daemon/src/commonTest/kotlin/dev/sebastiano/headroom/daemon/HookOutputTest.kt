@@ -33,7 +33,7 @@ class HookOutputTest {
 
                 assertEquals(event, specific.getValue("hookEventName").jsonPrimitive.content)
                 assertTrue(
-                    specific.getValue("additionalContext").jsonPrimitive.content.contains("91%")
+                    specific.getValue("additionalContext").jsonPrimitive.content.contains("91%"),
                 )
                 assertFalse(encoded.contains("decision"))
                 assertFalse(encoded.contains("redeem"))

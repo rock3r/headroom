@@ -25,7 +25,12 @@ class KmpAndroidLibraryConventionPlugin : Plugin<Project> {
             configureKmpTargets()
             extensions.configure<KotlinMultiplatformExtension> {
                 (this as ExtensionAware).extensions.getByType<KotlinMultiplatformAndroidLibraryTarget>().apply {
-                    compileSdk = HeadroomSdk.COMPILE
+                    compileSdk {
+                        version =
+                            release(HeadroomSdk.COMPILE) {
+                                minorApiLevel = HeadroomSdk.COMPILE_MINOR
+                            }
+                    }
                     minSdk = HeadroomSdk.MIN
                 }
             }

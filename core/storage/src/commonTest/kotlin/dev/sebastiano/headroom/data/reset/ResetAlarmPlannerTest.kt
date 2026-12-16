@@ -69,7 +69,7 @@ class ResetAlarmPlannerTest {
         val withExtras =
             claude.copy(
                 snapshot =
-                    claude.snapshot!!.copy(windows = claude.snapshot!!.windows + credit + unknown)
+                    claude.snapshot!!.copy(windows = claude.snapshot!!.windows + credit + unknown),
             )
 
         val alarms = ResetAlarmPlanner.plan(listOf(withExtras), now) { _, _ -> true }

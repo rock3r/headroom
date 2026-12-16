@@ -33,7 +33,7 @@ class CursorQuotaReaderTest {
             buildMap {
                 put(PERIOD_TARGET, period)
                 sand?.let { put(SAND_TARGET, it) }
-            }
+            },
         )
     }
 
@@ -113,7 +113,7 @@ class CursorQuotaReaderTest {
                 jsonResponse(
                     """{"currentPeriodStart":"2026-10-11T19:49:11.555Z",""" +
                         """"nextResetTimestampUtc":"2026-10-18T19:49:11.555Z",""" +
-                        """"includedLimitZero":true}"""
+                        """"includedLimitZero":true}""",
                 ),
         )
 
@@ -131,7 +131,7 @@ class CursorQuotaReaderTest {
                     """{"billingCycleStart":"1793679013383","billingCycleEnd":"1794283813383",""" +
                         """"planUsage":{"remainingBonus":false,"autoPercentUsed":60.108342361863485,""" +
                         """"totalPercentUsed":60.108342361863485},""" +
-                        """"spendLimitUsage":{"limitType":"user"},"enabled":true}"""
+                        """"spendLimitUsage":{"limitType":"user"},"enabled":true}""",
                 ),
             sand = jsonResponse(fixture("cursor/sand_usage_status.json")),
         )

@@ -1,6 +1,6 @@
 package dev.sebastiano.headroom.data.db
 
-import androidx.room.Room
+import androidx.room3.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.CoroutineDispatcher
@@ -14,7 +14,7 @@ import okio.Path
  * database: closing the native SQLite under a running query crashes the test process.
  */
 internal fun inMemoryDatabase(
-    queryDispatcher: CoroutineDispatcher = Dispatchers.Unconfined
+    queryDispatcher: CoroutineDispatcher = Dispatchers.Unconfined,
 ): HeadroomDatabase =
     Room.inMemoryDatabaseBuilder<HeadroomDatabase>()
         .setDriver(BundledSQLiteDriver())

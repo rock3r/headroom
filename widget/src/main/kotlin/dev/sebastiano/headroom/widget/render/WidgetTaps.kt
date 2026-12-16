@@ -2,7 +2,8 @@ package dev.sebastiano.headroom.widget.render
 
 import android.app.PendingIntent
 import android.content.Context
-import androidx.compose.remote.creation.compose.action.Action
+import androidx.compose.remote.creation.compose.action.RemoteAction
+import androidx.compose.remote.creation.compose.action.hostAction
 import dev.sebastiano.headroom.widget.Gauge
 import dev.sebastiano.headroom.widget.WidgetIntents
 
@@ -21,30 +22,30 @@ internal class WidgetTaps(private val context: Context, private val appWidgetId:
         get() = intents.toMap()
 
     /** A refresh broadcast for this widget. The app runs a sync and then updates the widget. */
-    fun refresh(): Action {
+    fun refresh(): RemoteAction {
         intents.getOrPut(REFRESH_ID) { WidgetIntents.refresh(context, appWidgetId) }
-        return WidgetTapAction(REFRESH_ID)
+        return hostAction(REFRESH_ID)
     }
 
     /** Opens the app, at [accountId] when it is set. */
-    fun openApp(accountId: String?): Action {
+    fun openApp(accountId: String?): RemoteAction {
         val id =
             accountIds.getOrPut(accountId) {
                 if (accountId == null) OPEN_APP_ID
                 else FIRST_ACCOUNT_ID + accountIds.count { it.key != null }
             }
         intents.getOrPut(id) { WidgetIntents.openApp(context, appWidgetId, accountId) }
-        return WidgetTapAction(id)
+        return hostAction(id)
     }
 
     /** Opens [gauge]'s account, or its sign-in when its sign-in expired. */
-    fun open(gauge: Gauge): Action {
+    fun open(gauge: Gauge): RemoteAction {
         if (!gauge.stale) return openApp(gauge.accountId)
         val id = signInIds.getOrPut(gauge.accountId) { FIRST_SIGN_IN_ID + signInIds.size }
         intents.getOrPut(id) {
             WidgetIntents.openApp(context, appWidgetId, gauge.accountId, signInAgain = true)
         }
-        return WidgetTapAction(id)
+        return hostAction(id)
     }
 
     private companion object {

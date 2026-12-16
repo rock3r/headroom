@@ -35,12 +35,12 @@ internal class AlertStates(private val on: Map<Pair<String, String>, Boolean>) {
                 flowOf(Defaults)
             } else {
                 combine(
-                    windows.map { (accountId, window) -> preferences.isEnabled(accountId, window) }
+                    windows.map { (accountId, window) -> preferences.isEnabled(accountId, window) },
                 ) { enabled ->
                     AlertStates(
                         windows.zip(enabled.toList()).associate { (key, on) ->
                             (key.first to key.second.id) to on
-                        }
+                        },
                     )
                 }
             }

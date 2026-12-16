@@ -137,7 +137,7 @@ internal class AndroidResetReminderNotifier(
                 )
                 .apply {
                     description = context.getString(R.string.reset_reminder_channel_description)
-                }
+                },
         )
     }
 

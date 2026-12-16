@@ -92,7 +92,7 @@ class GrokOAuthTest {
                 code = 200,
                 body =
                     """{"access_token":"xa","refresh_token":"xr","expires_in":3600,"id_token":"$idToken"}""",
-            )
+            ),
         )
         val signIn = BrowserOAuthFlow(grok, io).start(null)
         val state = queryPairs(signIn.authorizeUrl).toMap().getValue("state")
@@ -126,7 +126,7 @@ class GrokOAuthTest {
     @Test
     fun `a sign-in without a refresh token is refused`() = runTest {
         server.enqueue(
-            MockResponse(code = 200, body = """{"access_token":"xa","expires_in":3600}""")
+            MockResponse(code = 200, body = """{"access_token":"xa","expires_in":3600}"""),
         )
         assertFailsWith<AuthException.InvalidResponse> {
             grok.exchange("c", "http://127.0.0.1:$port/callback", Pkce.generate(), "s")
@@ -136,7 +136,7 @@ class GrokOAuthTest {
     @Test
     fun `refresh keeps the old refresh token when none comes back`() = runTest {
         server.enqueue(
-            MockResponse(code = 200, body = """{"access_token":"new","expires_in":60}""")
+            MockResponse(code = 200, body = """{"access_token":"new","expires_in":60}"""),
         )
         val old =
             TokenSet(Provider.Grok, CredentialKind.OAuth, "old", "old-refresh", now)

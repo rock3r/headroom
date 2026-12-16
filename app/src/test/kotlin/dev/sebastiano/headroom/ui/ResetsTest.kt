@@ -125,11 +125,11 @@ class ResetsTest {
         showScreen(
             demoState(
                 pastResets =
-                    mapOf(("demo-claude" to "seven_day") to listOf(82.0, 95.0, 100.0, 88.0, 100.0))
-            )
+                    mapOf(("demo-claude" to "seven_day") to listOf(82.0, 95.0, 100.0, 88.0, 100.0)),
+            ),
         )
         assertChartRow(
-            "Claude · Weekly · all models: 82%, 95%, 100%, 88%, 100% at past resets, 71% now"
+            "Claude · Weekly · all models: 82%, 95%, 100%, 88%, 100% at past resets, 71% now",
         )
         assertChartRow("Claude · Weekly · Opus: no past resets yet, 52% now")
         assertChartRow("ChatGPT Codex · Weekly: no past resets yet, 34% now")
@@ -141,7 +141,7 @@ class ResetsTest {
             demoState(
                 pastResets = mapOf(("demo-grok" to "weekly") to listOf(97.0, 100.0)),
                 display = QuotaDisplay.Left,
-            )
+            ),
         )
         assertChartRow("Grok · Weekly credits: 3%, 0% left at past resets, 12% left now")
         assertChartRow("Claude · Weekly · Opus: no past resets yet, 48% left now")
@@ -170,13 +170,13 @@ class ResetsTest {
                     DemoData.accounts(FIXED_NOW).map { it.copy(lastError = QuotaErrorKind.Auth) },
                 pastResets =
                     mapOf(("demo-claude" to "seven_day") to listOf(82.0, 95.0, 100.0, 88.0, 100.0)),
-            )
+            ),
         )
         rule.onNodeWithText("No weekly or monthly limits to show yet.").assertIsDisplayed()
         rule.onNodeWithText("Upcoming").assertDoesNotExist()
         rule.onNodeWithText("Used when each window reset").assertIsDisplayed()
         assertChartRow(
-            "Claude · Weekly · all models: 82%, 95%, 100%, 88%, 100% at past resets, 71% now"
+            "Claude · Weekly · all models: 82%, 95%, 100%, 88%, 100% at past resets, 71% now",
         )
         assertChartRow("ChatGPT Codex · Weekly: no past resets yet, 34% now")
     }

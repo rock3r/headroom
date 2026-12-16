@@ -60,7 +60,7 @@ class IslandSettingsIntentsTest {
         assertEquals(1, started.size)
         assertFalse(openOverlaySettings("dev.sebastiano.headroom") { throw SecurityException() })
         assertFalse(
-            openOverlaySettings("dev.sebastiano.headroom") { throw ActivityNotFoundException() }
+            openOverlaySettings("dev.sebastiano.headroom") { throw ActivityNotFoundException() },
         )
     }
 

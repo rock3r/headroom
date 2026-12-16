@@ -34,7 +34,7 @@ internal fun TileRow(
                     TileAddResult.AlreadyAdded -> R.string.settings_tile_already_added
                     TileAddResult.NotAdded -> R.string.settings_tile_not_added
                     TileAddResult.Failed -> R.string.settings_tile_failed
-                }
+                },
             ),
         leading = {
             Icon(
@@ -68,7 +68,7 @@ internal fun TileSubtitleRow(
                 when (mode) {
                     TileSubtitleMode.NextReset -> R.string.settings_tile_next_reset
                     TileSubtitleMode.TightestQuota -> R.string.settings_tile_tightest
-                }
+                },
             ),
         action = RowAction.Select(selected, onSelect),
         index = index,
@@ -78,7 +78,7 @@ internal fun TileSubtitleRow(
                 when (mode) {
                     TileSubtitleMode.NextReset -> R.string.settings_tile_next_reset_body
                     TileSubtitleMode.TightestQuota -> R.string.settings_tile_tightest_body
-                }
+                },
             ),
         leading = { RadioButton(selected = selected, onClick = null) },
         modifier = modifier.testTag(tileSubtitleTag(mode)),

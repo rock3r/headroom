@@ -133,5 +133,5 @@ fun overviewSortLabel(sort: OverviewSort, display: QuotaDisplay): String =
                 }
             OverviewSort.SoonestResetFirst -> R.string.overview_sort_soonest_reset
             OverviewSort.LatestResetFirst -> R.string.overview_sort_latest_reset
-        }
+        },
     )

@@ -80,7 +80,7 @@ class DemoModeQuotaRepositoryTest {
             assertFalse(repository.isLoaded.value)
 
             real.load(
-                listOf(AccountState(Account("real-1", Provider.Claude, "me"), snapshot = null))
+                listOf(AccountState(Account("real-1", Provider.Claude, "me"), snapshot = null)),
             )
             runCurrent()
             assertTrue(repository.isLoaded.value)

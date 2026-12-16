@@ -141,7 +141,7 @@ internal class ResetReminders(
                 record.lastDay,
                 now,
                 zone(),
-            )
+            ),
         )
     }
 
@@ -198,7 +198,7 @@ internal class ResetReminders(
                         it > now
                     },
                 lastDay = now.toLocalDateTime(zone()).date,
-            )
+            ),
         )
     }
 

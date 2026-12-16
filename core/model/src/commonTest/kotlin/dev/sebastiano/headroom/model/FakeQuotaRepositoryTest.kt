@@ -58,9 +58,11 @@ class FakeQuotaRepositoryTest {
                 else
                     state.copy(
                         snapshot =
-                            state.snapshot?.let { it.copy(windows = it.windows + credit + unknown) }
+                            state.snapshot?.let {
+                                it.copy(windows = it.windows + credit + unknown)
+                            },
                     )
-            }
+            },
         )
 
         repository.resetOnServer("demo-codex", ResetScope.Unknown)

@@ -315,7 +315,7 @@ class JetBrainsAccessOptionsTest {
                         {
                             routes(
                                 orgServiceSwitch =
-                                    jsonResponse("""{"error":"invalid_grant"}""", code = 400)
+                                    jsonResponse("""{"error":"invalid_grant"}""", code = 400),
                             )
                         },
                     "orgsuserinfo: HTTP 500" to
@@ -456,8 +456,8 @@ class JetBrainsAccessOptionsTest {
                         """{"aiAccessOptions":[""" +
                             """{"type":"workspace","aiAccessEnabled":true,""" +
                             """"orgId":"$ORG_ID","orgName":"Example Org",""" +
-                            """"workspaceId":"$WORKSPACE_ID","workspaceName":" "}]}"""
-                    )
+                            """"workspaceId":"$WORKSPACE_ID","workspaceName":" "}]}""",
+                    ),
             )
 
             assertEquals(listOf("Example Org"), fetchSnapshot().windows.map { it.label })
@@ -495,8 +495,8 @@ class JetBrainsAccessOptionsTest {
             options =
                 jsonResponse(
                     """{"aiAccessOptions":[""" +
-                        """{"type":"workspace","aiAccessEnabled":true,"licenseId":"$OPTION_LICENSE"}]}"""
-                )
+                        """{"type":"workspace","aiAccessEnabled":true,"licenseId":"$OPTION_LICENSE"}]}""",
+                ),
         )
 
         val snapshot = fetchSnapshot()
@@ -514,8 +514,8 @@ class JetBrainsAccessOptionsTest {
                     """{"aiAccessOptions":[""" +
                         """{"type":"license","aiAccessEnabled":false,"licenseId":"$OPTION_LICENSE"},""" +
                         """{"type":"workspace","aiAccessEnabled":true,"licenseId":" "},""" +
-                        """{"type":"workspace","aiAccessEnabled":true}]}"""
-                )
+                        """{"type":"workspace","aiAccessEnabled":true}]}""",
+                ),
         )
 
         val snapshot = fetchSnapshot()
@@ -648,7 +648,7 @@ class JetBrainsAccessOptionsTest {
                 jsonResponse(
                     """{"error":"invalid_grant","error_description":"$REFRESH_TOKEN is bad"}""",
                     code = 400,
-                )
+                ),
         )
         fetchSnapshot()
         routes(options = MockResponse(code = 403, body = """{"message":"sam@example.com"}"""))
@@ -668,7 +668,7 @@ class JetBrainsAccessOptionsTest {
                 jsonResponse(
                     """{"error":"invalid_grant","error_description":"$REFRESH_TOKEN is bad"}""",
                     code = 400,
-                )
+                ),
         )
         fetchSnapshot()
         routes(orgsUserInfo = MockResponse(code = 403, body = """{"message":"sam@example.com"}"""))

@@ -60,8 +60,8 @@ public object ResetLogRedaction {
         )
     private val secretField =
         Regex(
-            "(\"(?:${SECRET_FIELDS.joinToString("|") { Regex.escape(it) }})\"\\s*:\\s*)" +
-                "(\"(?:[^\"\\\\]|\\\\.)*\"|[^,}\\]\\s]+)",
+            """("(?:${SECRET_FIELDS.joinToString("|") { Regex.escape(it) }})"\s*:\s*)""" +
+                """("(?:[^"\\]|\\.)*"|[^,}\]\s]+)""",
             RegexOption.IGNORE_CASE,
         )
     private val bearer = Regex("(?i)(bearer\\s+)\\S+")

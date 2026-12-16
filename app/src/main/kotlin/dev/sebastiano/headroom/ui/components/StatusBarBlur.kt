@@ -81,7 +81,7 @@ fun StatusBarBlurBox(
                     Modifier.fillMaxWidth()
                         .height(with(density) { covered.toDp() } + FadeMargin)
                         .testTag(STATUS_BAR_BLUR_TAG)
-                        .hazeBlur(input = HazeInput.Sources(hazeState), style = style)
+                        .hazeBlur(input = HazeInput.Sources(hazeState), style = style),
             )
         }
     }
@@ -105,7 +105,7 @@ private fun statusBarBlurStyle(surface: Color, fadeStart: Float, visibility: Flo
                 startY = fadeStart,
                 startIntensity = 1f,
                 endIntensity = 0f,
-            )
+            ),
         )
         alpha(visibility)
     }

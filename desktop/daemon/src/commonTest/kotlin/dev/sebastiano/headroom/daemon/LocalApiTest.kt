@@ -77,7 +77,7 @@ class LocalApiTest {
             )
 
         assertEquals(200, read.status)
-        assertTrue(read.body.contains("\"ref\":\"claude-1\""))
+        assertTrue(read.body.contains(""" "ref":"claude-1" """.trim()))
         assertEquals(404, redeem.status)
         assertNull(LocalApi.route("POST", "/v1/resets/redeem"))
         assertEquals(LocalRoute.Quotas, LocalApi.route("GET", "/v1/quotas"))

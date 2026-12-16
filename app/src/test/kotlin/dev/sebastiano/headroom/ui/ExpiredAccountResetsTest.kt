@@ -70,7 +70,7 @@ class ExpiredAccountResetsTest {
                             rule.activity,
                             realAccounts = accounts,
                             resetProvider = provider,
-                        )
+                        ),
                 )
             }
         }

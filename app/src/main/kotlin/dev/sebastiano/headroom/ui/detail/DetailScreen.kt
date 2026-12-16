@@ -230,7 +230,7 @@ private fun DetailTopBar(
         val avatar =
             sharedElements?.run {
                 Modifier.sharedAvatar(
-                    transitionScope.rememberSharedContentState(avatar(account.id))
+                    transitionScope.rememberSharedContentState(avatar(account.id)),
                 )
             } ?: Modifier
         ProviderAvatar(
@@ -294,7 +294,7 @@ private fun HeroRing(
                         modifier =
                             sharedElements?.run {
                                 Modifier.sharedValue(
-                                    transitionScope.rememberSharedContentState(value(account.id))
+                                    transitionScope.rememberSharedContentState(value(account.id)),
                                 )
                             } ?: Modifier,
                     )

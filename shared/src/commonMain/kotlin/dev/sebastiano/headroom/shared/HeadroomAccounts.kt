@@ -84,7 +84,7 @@ internal constructor(
                 combine(
                     windows.map { window ->
                         sources.history(accountId, window).map { window.id to it }
-                    }
+                    },
                 ) { pairs ->
                     pairs.toMap()
                 }

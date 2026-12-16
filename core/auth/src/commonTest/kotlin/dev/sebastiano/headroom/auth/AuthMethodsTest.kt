@@ -35,14 +35,14 @@ class AuthMethodsTest {
     @Test
     fun `only Claude offers a page with a code to paste`() {
         assertTrue(
-            assertIs<AuthMethod.Browser>(methods.forProvider(Provider.Claude)).offersCodePage
+            assertIs<AuthMethod.Browser>(methods.forProvider(Provider.Claude)).offersCodePage,
         )
         assertFalse(assertIs<AuthMethod.Browser>(methods.forProvider(Provider.Grok)).offersCodePage)
         assertFalse(
-            assertIs<AuthMethod.Browser>(methods.forProvider(Provider.Codex)).offersCodePage
+            assertIs<AuthMethod.Browser>(methods.forProvider(Provider.Codex)).offersCodePage,
         )
         assertFalse(
-            assertIs<AuthMethod.Browser>(methods.forProvider(Provider.JetBrains)).offersCodePage
+            assertIs<AuthMethod.Browser>(methods.forProvider(Provider.JetBrains)).offersCodePage,
         )
     }
 

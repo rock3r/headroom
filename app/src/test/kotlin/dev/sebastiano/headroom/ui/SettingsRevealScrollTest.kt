@@ -31,7 +31,7 @@ class SettingsRevealScrollTest {
         rule.setContent {
             HeadroomTheme(dynamicColor = false) {
                 HeadroomApp(
-                    graph = testGraph(rule.activity, settings = InMemorySettingsRepository())
+                    graph = testGraph(rule.activity, settings = InMemorySettingsRepository()),
                 )
             }
         }

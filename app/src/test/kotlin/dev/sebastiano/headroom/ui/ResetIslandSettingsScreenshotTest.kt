@@ -42,7 +42,7 @@ class ResetIslandSettingsScreenshotTest {
                             rule.activity,
                             settings = InMemorySettingsRepository(AppSettings(resetIsland = on)),
                             resetIsland = island,
-                        )
+                        ),
                 )
             }
         }

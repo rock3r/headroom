@@ -71,7 +71,7 @@ class ReducedMotionTest {
         rule.setContent {
             HeadroomTheme(dynamicColor = false) {
                 HeadroomApp(
-                    graph = testGraph(rule.activity, realAccounts = DemoData.accounts(FIXED_NOW))
+                    graph = testGraph(rule.activity, realAccounts = DemoData.accounts(FIXED_NOW)),
                 )
             }
         }

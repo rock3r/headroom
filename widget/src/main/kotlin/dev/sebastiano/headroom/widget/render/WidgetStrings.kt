@@ -40,7 +40,7 @@ internal class WidgetStrings(
                 GaugeWindow.Weekly -> R.string.widget_window_weekly
                 GaugeWindow.Monthly -> R.string.widget_window_monthly
                 GaugeWindow.Other -> R.string.widget_window_other
-            }
+            },
         )
 
     fun reset(label: ResetLabel): String =
@@ -120,7 +120,7 @@ internal class WidgetStrings(
                 EmptyReason.NoAccounts -> R.string.widget_empty_no_accounts
                 EmptyReason.NoData -> R.string.widget_empty_no_data
                 EmptyReason.NoSessionLimit -> R.string.widget_empty_no_session
-            }
+            },
         )
 
     /** The "+N more" row of the Bars widget, and what a screen reader says for it. */

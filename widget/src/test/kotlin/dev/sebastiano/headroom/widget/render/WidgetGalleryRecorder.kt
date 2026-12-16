@@ -21,7 +21,10 @@ import java.io.File
 import java.time.ZoneOffset
 import java.util.Locale
 import kotlin.time.Instant
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -60,7 +63,11 @@ class WidgetGalleryRecorder {
         // The lock screen is always dark, so it has one picture.
         record(expiredShots.filter { it.host == WidgetHostCategory.HomeScreen }, suffix = "-dark")
 
-    private fun record(shots: List<Shot>, suffix: String = "") = runTest {
+    private fun record(
+        shots: List<Shot>,
+        suffix: String = "",
+        ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    ) = runTest {
         val outDir = System.getProperty(OUTPUT_PROPERTY)
         assumeTrue("Set $OUTPUT_PROPERTY to record the gallery", !outDir.isNullOrBlank())
         val dir = File(checkNotNull(outDir)).apply { mkdirs() }
@@ -75,8 +82,11 @@ class WidgetGalleryRecorder {
                 WidgetUiState.from(accounts, shot.config, now, shot.size, shot.host, shot.display)
             val document = WidgetRenderer.capture(context, state, APP_WIDGET_ID, shot.size, strings)
             val widget = WidgetRenderer.remoteViews(document).draw(shot.size)
-            File(dir, "${shot.name}$suffix.png").outputStream().use {
-                onWallpaper(widget).compress(Bitmap.CompressFormat.PNG, FULL_QUALITY, it)
+            val image = onWallpaper(widget)
+            withContext(ioDispatcher) {
+                File(dir, "${shot.name}$suffix.png").outputStream().use {
+                    image.compress(Bitmap.CompressFormat.PNG, FULL_QUALITY, it)
+                }
             }
         }
     }
@@ -267,7 +277,7 @@ class WidgetGalleryRecorder {
                     WidgetConfig(WidgetStyle.Bars),
                     WidgetSize(320f, 140f),
                     manyAccounts = true,
-                )
+                ),
             )
     }
 }

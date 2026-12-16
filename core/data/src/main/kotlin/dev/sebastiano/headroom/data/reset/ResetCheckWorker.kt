@@ -56,7 +56,7 @@ internal class ResetCheckWorker(
                             KEY_EXPECTED to alarm.expectedResetAt.toEpochMilliseconds(),
                             KEY_USED to alarm.usedBefore,
                             KEY_ATTEMPT to attempt,
-                        )
+                        ),
                     )
             if (delay == null) {
                 builder.setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)

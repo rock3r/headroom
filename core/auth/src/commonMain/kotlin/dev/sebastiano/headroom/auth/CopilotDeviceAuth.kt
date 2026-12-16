@@ -62,7 +62,7 @@ internal class CopilotDeviceAuth(
             error == "access_denied" -> DevicePoll.Denied("GitHub sign-in was denied")
             error != null ->
                 throw AuthException.SignInFailed(
-                    "GitHub sign-in failed: ${json.string("error_description") ?: error}"
+                    "GitHub sign-in failed: ${json.string("error_description") ?: error}",
                 )
             !response.isSuccessful -> throw response.rejected(context)
             else -> DevicePoll.Authorized(copilotToken(json.requireString("access_token", context)))
@@ -90,7 +90,7 @@ internal class CopilotDeviceAuth(
                                     CopilotClientIdentity.EDITOR_PLUGIN_VERSION,
                                 "Copilot-Integration-Id" to CopilotClientIdentity.INTEGRATION_ID,
                             ),
-                    )
+                    ),
                 )
                 .successJson(context)
         val expiresAt =

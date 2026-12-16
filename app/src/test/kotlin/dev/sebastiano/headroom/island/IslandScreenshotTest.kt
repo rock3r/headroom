@@ -53,7 +53,7 @@ class IslandScreenshotTest {
                     Modifier.fillMaxWidth()
                         .height(SCENE_HEIGHT)
                         .background(Color(BACKDROP))
-                        .testTag(SCENE_TAG)
+                        .testTag(SCENE_TAG),
                 ) {
                     CameraHole()
                     WindowFrame(geometry) { ResetIslandSurface(geometry, stage, request) }
@@ -73,7 +73,7 @@ class IslandScreenshotTest {
         Box(
             Modifier.offset { IntOffset(left, top) }
                 .size(with(density) { hole.width.toDp() }, with(density) { hole.height.toDp() })
-                .background(Color.Black, CircleShape)
+                .background(Color.Black, CircleShape),
         )
     }
 

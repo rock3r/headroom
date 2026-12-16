@@ -57,7 +57,7 @@ internal class ZCodeAuth(
         val authorizeUrl = data.requireString("authorize_url", context)
         if (!authorizeUrl.isHttps()) {
             throw AuthException.InvalidResponse(
-                "$context returned a sign-in page that is not https"
+                "$context returned a sign-in page that is not https",
             )
         }
         // A time that has already passed stays an expiry, so the sign-in times out at once rather
@@ -87,7 +87,7 @@ internal class ZCodeAuth(
                     url = pollUrl + urlEncode(grant.deviceCode),
                     headers =
                         mapOf("Accept" to JSON, "Authorization" to "Bearer ${grant.pollToken}"),
-                )
+                ),
             )
         if (!response.isSuccessful) {
             return if (response.status in RETRYABLE_STATUSES || response.status >= SERVER_ERROR) {
@@ -131,7 +131,7 @@ internal class ZCodeAuth(
         val accountId = user?.string("id") ?: jwtClaims(zCodeJwt)?.string("sub")
         val label = user?.string("email") ?: user?.string("name")
         return DevicePoll.Authorized(
-            tokensFor(ZCodeTokens(zAiToken, zCodeJwt), accountId = accountId, label = label)
+            tokensFor(ZCodeTokens(zAiToken, zCodeJwt), accountId = accountId, label = label),
         )
     }
 

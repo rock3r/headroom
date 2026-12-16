@@ -94,7 +94,7 @@ internal class AndroidResetNotifier(
                     badge = accountBadge(name, otherNames),
                     usedBefore = usedBefore,
                     description = context.getString(islandRes, name),
-                )
+                ),
             )
         val channelId = if (onIsland) QUIET_CHANNEL_ID else CHANNEL_ID
         ensureChannels()
@@ -122,7 +122,7 @@ internal class AndroidResetNotifier(
                             context.getString(R.string.reset_action_open),
                             openAppIntent(),
                         )
-                        .build()
+                        .build(),
                 )
                 .addAction(
                     Notification.Action.Builder(
@@ -135,7 +135,7 @@ internal class AndroidResetNotifier(
                                 id,
                             ),
                         )
-                        .build()
+                        .build(),
                 )
                 .build()
         manager.notify(id, notification)
@@ -160,7 +160,7 @@ internal class AndroidResetNotifier(
                     context.getString(R.string.reset_channel_name),
                     NotificationManager.IMPORTANCE_HIGH,
                 )
-                .apply { description = context.getString(R.string.reset_channel_description) }
+                .apply { description = context.getString(R.string.reset_channel_description) },
         )
         manager.createNotificationChannel(
             NotificationChannel(
@@ -168,7 +168,9 @@ internal class AndroidResetNotifier(
                     context.getString(R.string.reset_quiet_channel_name),
                     NotificationManager.IMPORTANCE_LOW,
                 )
-                .apply { description = context.getString(R.string.reset_quiet_channel_description) }
+                .apply {
+                    description = context.getString(R.string.reset_quiet_channel_description)
+                },
         )
     }
 

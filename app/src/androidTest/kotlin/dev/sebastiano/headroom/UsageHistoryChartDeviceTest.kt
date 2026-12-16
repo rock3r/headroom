@@ -209,11 +209,12 @@ class UsageHistoryChartDeviceTest {
         label: String,
         chart: androidx.compose.ui.test.SemanticsNodeInteraction,
     ) {
+        val durationsLock = Any()
         val durationsNs = ArrayList<Long>(256)
         val listener = Window.OnFrameMetricsAvailableListener { _, metrics, _ ->
             val totalNs = metrics.getMetric(FrameMetrics.TOTAL_DURATION)
             if (totalNs > 0L) {
-                synchronized(durationsNs) { durationsNs += totalNs }
+                synchronized(durationsLock) { durationsNs += totalNs }
             }
         }
         rule.runOnUiThread {
@@ -234,7 +235,7 @@ class UsageHistoryChartDeviceTest {
                 rule.activity.window.removeOnFrameMetricsAvailableListener(listener)
             }
         }
-        val sorted = synchronized(durationsNs) { durationsNs.sorted() }
+        val sorted = synchronized(durationsLock) { durationsNs.sorted() }
         if (sorted.isNotEmpty()) {
             val p50Ms = sorted[sorted.size / 2] / 1_000_000.0
             val p95Ms = sorted[(sorted.size * 95) / 100] / 1_000_000.0

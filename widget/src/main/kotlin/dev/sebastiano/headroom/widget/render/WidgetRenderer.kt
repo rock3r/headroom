@@ -4,9 +4,9 @@ import android.app.PendingIntent
 import android.content.Context
 import android.os.Build
 import android.widget.RemoteViews
+import androidx.compose.remote.creation.compose.capture.Profile
 import androidx.compose.remote.creation.compose.capture.captureSingleRemoteDocument
-import androidx.compose.remote.creation.compose.capture.createCreationDisplayInfo
-import androidx.compose.remote.creation.compose.capture.createProfile
+import androidx.compose.remote.creation.compose.capture.createRemoteCreationDisplayInfo
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
 import androidx.compose.runtime.Composable
@@ -76,8 +76,8 @@ public object WidgetRenderer {
         val captured =
             captureSingleRemoteDocument(
                 context = context,
-                creationDisplayInfo = createCreationDisplayInfo(context, pixels),
-                profile = createProfile(docApiLevel = DOCUMENT_API_LEVEL),
+                creationDisplayInfo = createRemoteCreationDisplayInfo(context, pixels),
+                profile = Profile(docApiLevel = DOCUMENT_API_LEVEL),
             ) {
                 HeadroomWidget(state, render)
             }

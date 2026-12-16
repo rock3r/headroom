@@ -39,7 +39,7 @@ private fun hook(args: List<String>) {
     val agent = if (args.contains("codex")) AgentHook.Codex else AgentHook.ClaudeCode
     val stdin = generateSequence { readlnOrNull() }.joinToString("\n")
     println(
-        PersistentAdvisories(FileStateStore(statePath())).respond(agent, stdin, Clock.System.now())
+        PersistentAdvisories(FileStateStore(statePath())).respond(agent, stdin, Clock.System.now()),
     )
 }
 
@@ -118,7 +118,7 @@ private fun connect(args: List<String>) {
             if (connected > 0) {
                 println(
                     "Claude connected: $connected sign-in(s) approved for this binary. " +
-                        "Refreshes now read them without a prompt."
+                        "Refreshes now read them without a prompt.",
                 )
             } else {
                 exitProcess(1)
@@ -126,7 +126,7 @@ private fun connect(args: List<String>) {
         }
         "codex" ->
             println(
-                "Codex needs no keychain approval: its CLI keeps the sign-in in a mode 0600 file."
+                "Codex needs no keychain approval: its CLI keeps the sign-in in a mode 0600 file.",
             )
         else -> println(CONNECT_USAGE)
     }
@@ -236,8 +236,11 @@ private const val CONNECT_USAGE =
         "  the only command that may show the keychain prompt; click Always Allow once and\n" +
         "  refreshes read the sign-in without prompting. A denial is never retried automatically."
 
-private const val HOOKS_USAGE =
-    "usage: headroomd hooks preview|install|uninstall [--command CMD]\n" +
-        "  preview   show the merge into each agent's hook config, writing nothing\n" +
-        "  install   merge the Headroom hook into Claude's settings.json and Codex's hooks.json\n" +
-        "  uninstall remove the Headroom hook group, leaving every other hook and setting in place"
+private val HOOKS_USAGE =
+    """
+    usage: headroomd hooks preview|install|uninstall [--command CMD]
+      preview   show the merge into each agent's hook config, writing nothing
+      install   merge the Headroom hook into Claude's settings.json and Codex's hooks.json
+      uninstall remove the Headroom hook group, leaving every other hook and setting in place
+    """
+        .trimIndent()

@@ -1,3 +1,7 @@
+// `kotlinx.coroutines.IO` is an extension required by Kotlin/Native (iOS/macOS) targets, even
+// though JVM resolves `Dispatchers.IO` as a member and detekt's JVM pass reports the import unused.
+@file:Suppress("UnusedImport")
+
 package dev.sebastiano.headroom.auth
 
 import kotlin.time.Duration
@@ -94,7 +98,7 @@ private constructor(
             if (deadline.hasPassedNow()) {
                 close()
                 outcome.completeExceptionally(
-                    AuthException.TimedOut("Sign-in was not finished in time")
+                    AuthException.TimedOut("Sign-in was not finished in time"),
                 )
                 return
             }
@@ -227,7 +231,7 @@ private constructor(
             val sockets =
                 candidates.firstNotNullOfOrNull { port -> bindAll(port, withIpv6) }
                     ?: throw AuthException.SignInFailed(
-                        "No free local port for the sign-in listener"
+                        "No free local port for the sign-in listener",
                     )
             return LoopbackServer(sockets, config, expectedState, returnUrl, ioDispatcher)
         }

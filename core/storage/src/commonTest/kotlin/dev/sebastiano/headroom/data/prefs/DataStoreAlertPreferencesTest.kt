@@ -25,7 +25,7 @@ class DataStoreAlertPreferencesTest {
         DataStoreAlertPreferences(
             PreferenceDataStoreFactory.createWithPath(scope = backgroundScope) {
                 folder.path / "alerts.preferences_pb"
-            }
+            },
         )
 
     @Test

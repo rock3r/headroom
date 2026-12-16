@@ -207,7 +207,7 @@ class ClaudeResetRedeemTest {
         status =
             jsonResponse(
                 fixture("claude/usage_cedar_ember.json")
-                    .replaceFirst("\"resets_left\": 1", "\"resets_left\": \"one\"")
+                    .replaceFirst("\"resets_left\": 1", """ "resets_left": "one" """.trim()),
             )
 
         assertEquals(RedeemOutcome.Failed(QuotaErrorKind.Parse), redeem())
@@ -352,7 +352,7 @@ class ClaudeResetRedeemTest {
     fun `the log names only short result and reason codes`() = runTest {
         redeem =
             jsonResponse(
-                """{"result":"failed for user@example.com","reason":"Org 1234 has no seat left"}"""
+                """{"result":"failed for user@example.com","reason":"Org 1234 has no seat left"}""",
             )
         redeem()
 

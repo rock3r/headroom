@@ -85,7 +85,7 @@ fun AccountCard(
     val container =
         sharedElements?.run {
             Modifier.sharedContainer(
-                transitionScope.rememberSharedContentState(SharedElements.cardKey(account.id))
+                transitionScope.rememberSharedContentState(SharedElements.cardKey(account.id)),
             )
         } ?: Modifier
     Surface(
@@ -310,7 +310,9 @@ private fun CardTop(
         val avatar =
             sharedElements?.run {
                 Modifier.sharedAvatar(
-                    transitionScope.rememberSharedContentState(SharedElements.avatarKey(account.id))
+                    transitionScope.rememberSharedContentState(
+                        SharedElements.avatarKey(account.id),
+                    ),
                 )
             } ?: Modifier
         ProviderAvatar(provider = account.provider, modifier = avatar)
@@ -348,8 +350,8 @@ private fun CardTop(
                         sharedElements?.run {
                             Modifier.sharedValue(
                                 transitionScope.rememberSharedContentState(
-                                    SharedElements.valueKey(account.id)
-                                )
+                                    SharedElements.valueKey(account.id),
+                                ),
                             )
                         } ?: Modifier,
                 )

@@ -70,12 +70,12 @@ private fun RemotePathScope.addAbsolute(node: PathNode, t: LogoTransform): Boole
 /** Adds a relative [node]. */
 private fun RemotePathScope.addRelative(node: PathNode, t: LogoTransform) {
     when (node) {
-        is PathNode.RelativeMoveTo -> relativeMoveTo(t.by(node.dx), t.by(node.dy))
-        is PathNode.RelativeLineTo -> relativeLineTo(t.by(node.dx), t.by(node.dy))
-        is PathNode.RelativeHorizontalTo -> relativeHorizontalTo(t.by(node.dx))
-        is PathNode.RelativeVerticalTo -> relativeVerticalTo(t.by(node.dy))
+        is PathNode.RelativeMoveTo -> moveToRelative(t.by(node.dx), t.by(node.dy))
+        is PathNode.RelativeLineTo -> lineToRelative(t.by(node.dx), t.by(node.dy))
+        is PathNode.RelativeHorizontalTo -> horizontalLineToRelative(t.by(node.dx))
+        is PathNode.RelativeVerticalTo -> verticalLineToRelative(t.by(node.dy))
         is PathNode.RelativeCurveTo ->
-            relativeCurveTo(
+            curveToRelative(
                 t.by(node.dx1),
                 t.by(node.dy1),
                 t.by(node.dx2),
@@ -84,18 +84,18 @@ private fun RemotePathScope.addRelative(node: PathNode, t: LogoTransform) {
                 t.by(node.dy3),
             )
         is PathNode.RelativeReflectiveCurveTo ->
-            relativeReflectiveCurveTo(
+            reflectiveCurveToRelative(
                 t.by(node.dx1),
                 t.by(node.dy1),
                 t.by(node.dx2),
                 t.by(node.dy2),
             )
         is PathNode.RelativeQuadTo ->
-            relativeQuadTo(t.by(node.dx1), t.by(node.dy1), t.by(node.dx2), t.by(node.dy2))
+            quadToRelative(t.by(node.dx1), t.by(node.dy1), t.by(node.dx2), t.by(node.dy2))
         is PathNode.RelativeReflectiveQuadTo ->
-            relativeReflectiveQuadTo(t.by(node.dx), t.by(node.dy))
+            reflectiveQuadToRelative(t.by(node.dx), t.by(node.dy))
         is PathNode.RelativeArcTo ->
-            relativeArcTo(
+            arcToRelative(
                 t.by(node.horizontalEllipseRadius),
                 t.by(node.verticalEllipseRadius),
                 node.theta.rf,

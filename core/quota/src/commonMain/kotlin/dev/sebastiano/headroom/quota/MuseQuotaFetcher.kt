@@ -82,7 +82,7 @@ public class MuseQuotaFetcher(
                 planLabel = usage.planLabel,
                 windows = usage.windows,
                 fetchedAt = clock.now(),
-            )
+            ),
         )
     }
 

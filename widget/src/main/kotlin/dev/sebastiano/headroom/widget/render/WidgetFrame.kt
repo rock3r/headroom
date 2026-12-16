@@ -2,6 +2,7 @@ package dev.sebastiano.headroom.widget.render
 
 import androidx.compose.remote.creation.compose.layout.RemoteAlignment
 import androidx.compose.remote.creation.compose.layout.RemoteBox
+import androidx.compose.remote.creation.compose.layout.RemoteBoxScope
 import androidx.compose.remote.creation.compose.layout.RemoteCanvas
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
 import androidx.compose.remote.creation.compose.layout.RemoteText
@@ -20,12 +21,11 @@ import androidx.compose.remote.creation.compose.state.RemoteTextUnit
 import androidx.compose.remote.creation.compose.state.rc
 import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.remote.creation.compose.state.rs
+import androidx.compose.remote.creation.compose.text.RemoteFontWeight
+import androidx.compose.remote.creation.compose.text.RemoteTextAlign
+import androidx.compose.remote.creation.compose.text.RemoteTextOverflow
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.sp
 import dev.sebastiano.headroom.model.Provider
 import dev.sebastiano.headroom.model.logo
 import dev.sebastiano.headroom.widget.style
@@ -38,7 +38,7 @@ internal fun WidgetCard(
     modifier: RemoteModifier = RemoteModifier,
     cornerDesign: Float = CARD_CORNER,
     contentAlignment: RemoteAlignment = RemoteAlignment.Center,
-    content: @Composable () -> Unit,
+    content: @Composable RemoteBoxScope.() -> Unit,
 ) {
     RemoteBox(
         modifier =
@@ -61,8 +61,8 @@ internal fun WidgetText(
     color: Color,
     fontSize: RemoteTextUnit,
     modifier: RemoteModifier = RemoteModifier,
-    fontWeight: FontWeight = FontWeight.Bold,
-    textAlign: TextAlign = TextAlign.Center,
+    fontWeight: RemoteFontWeight = RemoteFontWeight.Bold,
+    textAlign: RemoteTextAlign = RemoteTextAlign.Center,
 ) {
     RemoteText(
         text = text.rs,
@@ -71,7 +71,7 @@ internal fun WidgetText(
         fontSize = fontSize,
         fontWeight = fontWeight,
         textAlign = textAlign,
-        overflow = TextOverflow.Ellipsis,
+        overflow = RemoteTextOverflow.Ellipsis,
         maxLines = 1,
     )
 }
@@ -157,8 +157,8 @@ internal fun EmptyWidget(
             text = text.rs,
             color = render.colors.onSurfaceVariant.rc,
             fontSize = render.sp(EMPTY_TEXT),
-            fontWeight = FontWeight.Medium,
-            textAlign = TextAlign.Center,
+            fontWeight = RemoteFontWeight.Medium,
+            textAlign = RemoteTextAlign.Center,
         )
     }
 }

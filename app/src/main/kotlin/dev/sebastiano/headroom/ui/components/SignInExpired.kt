@@ -153,7 +153,7 @@ fun SignInExpiredRow(
                 modifier =
                     Modifier.weight(1f).padding(start = 10.dp, end = 8.dp).clearAndSetSemantics {
                         contentDescription = description
-                    }
+                    },
             ) {
                 Text(
                     text = title,

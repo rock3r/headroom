@@ -87,7 +87,7 @@ internal class ZCodeResetApi(
                     mapOf(
                         "idempotency_key" to JsonPrimitive(attemptKey),
                         "reset_type" to JsonPrimitive(type.wireValue),
-                    )
+                    ),
                 )
                 .toString()
         val answer = send(call, post(signIn, useUrl, body))
@@ -107,7 +107,7 @@ internal class ZCodeResetApi(
                 is Envelope.Malformed -> ZCodeUse.Failed(QuotaErrorKind.Parse)
             }
         call.done(
-            "${answer.summary}, ${type.wireValue}, key $attemptKey, replay $isReplay: $outcome"
+            "${answer.summary}, ${type.wireValue}, key $attemptKey, replay $isReplay: $outcome",
         )
         return outcome
     }
@@ -151,7 +151,7 @@ internal class ZCodeResetApi(
                     when (answer.code) {
                         NO_OPPORTUNITY ->
                             ZCodeAsk(
-                                AskOutcome.NotYet(answer.data?.let { instantOf(it, NEXT_TRY_AT) })
+                                AskOutcome.NotYet(answer.data?.let { instantOf(it, NEXT_TRY_AT) }),
                             )
                         THROTTLED_CODE -> ZCodeAsk(AskOutcome.Throttled)
                         // A dependency of the server failed: the same ask may be sent again.

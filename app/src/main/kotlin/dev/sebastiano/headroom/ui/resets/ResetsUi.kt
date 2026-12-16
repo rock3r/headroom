@@ -478,6 +478,6 @@ internal fun Modifier.sharedRow(shared: SharedElements?, accountId: String): Mod
 internal fun Modifier.sharedRowAvatar(shared: SharedElements?, accountId: String): Modifier =
     shared?.run {
         this@sharedRowAvatar.sharedAvatar(
-            transitionScope.rememberSharedContentState(avatar(accountId))
+            transitionScope.rememberSharedContentState(avatar(accountId)),
         )
     } ?: this

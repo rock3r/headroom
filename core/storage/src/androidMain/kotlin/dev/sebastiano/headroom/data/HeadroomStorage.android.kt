@@ -3,7 +3,8 @@ package dev.sebastiano.headroom.data
 import android.content.Context
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.preferencesDataStoreFile
-import androidx.room.Room
+import androidx.room3.Room
+import androidx.sqlite.driver.AndroidSQLiteDriver
 import dev.sebastiano.headroom.data.db.HeadroomDatabase
 import dev.sebastiano.headroom.data.db.addAllMigrations
 import kotlinx.coroutines.CoroutineScope
@@ -17,6 +18,7 @@ public fun openHeadroomStorage(context: Context, scope: CoroutineScope): Headroo
     val database =
         Room.databaseBuilder(appContext, HeadroomDatabase::class.java, HeadroomDatabase.NAME)
             .addAllMigrations()
+            .setDriver(AndroidSQLiteDriver())
             .build()
     return HeadroomStorage(
         database = database,

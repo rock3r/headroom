@@ -55,7 +55,7 @@ class BoundedReadsTest {
                 BoundedReads.run(deadline) {
                     busy(400.milliseconds)
                     "secret"
-                }
+                },
             )
         }
 
@@ -74,7 +74,7 @@ class BoundedReadsTest {
             BoundedReads.run(50.milliseconds) {
                 busy(400.milliseconds)
                 "first"
-            }
+            },
         )
         // The single worker serves jobs in order, so this read waits behind everything the
         // earlier tests abandoned (a few seconds at most) before it runs. A generous deadline
@@ -101,7 +101,7 @@ class BoundedReadsTest {
             }
         }
         println(
-            "cancellation-based caller returned after ${started.elapsedNow()} with value $value"
+            "cancellation-based caller returned after ${started.elapsedNow()} with value $value",
         )
     }
 

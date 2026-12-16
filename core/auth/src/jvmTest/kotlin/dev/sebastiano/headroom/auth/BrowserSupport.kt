@@ -27,7 +27,7 @@ internal suspend fun browserGet(
                 Request.Builder()
                     .url(url)
                     .apply { headers.forEach { (name, value) -> header(name, value) } }
-                    .build()
+                    .build(),
             )
             .execute()
             .use { BrowserReply(it.code, it.body.string(), it.header("Location")) }

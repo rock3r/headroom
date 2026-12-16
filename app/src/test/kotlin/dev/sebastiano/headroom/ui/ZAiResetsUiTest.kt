@@ -68,7 +68,7 @@ class ZAiResetsUiTest {
                             rule.activity,
                             realAccounts = DemoData.manyAccounts(FIXED_NOW),
                             resetProvider = provider,
-                        )
+                        ),
                 )
             }
         }

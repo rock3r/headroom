@@ -20,7 +20,7 @@ class DataStorePromptDismissalsTest {
         DataStorePromptDismissals(
             PreferenceDataStoreFactory.createWithPath(scope = backgroundScope) {
                 folder.path / "prompts.preferences_pb"
-            }
+            },
         )
 
     @Test

@@ -58,7 +58,7 @@ public class KimiQuotaFetcher(
                 planLabel = planLabel(root),
                 windows = windows,
                 fetchedAt = clock.now(),
-            )
+            ),
         )
     }
 

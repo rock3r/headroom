@@ -120,7 +120,7 @@ class RedeemSheetZCodeSignInTest {
                     accountId = state.account.id,
                     error = SignInError.DifferentAccount,
                     otherAccount = "Work",
-                )
+                ),
             )
         val provider =
             object : ResetProvider {
@@ -154,8 +154,8 @@ class RedeemSheetZCodeSignInTest {
         rule
             .onNode(
                 hasText(
-                    "That ZCode account is already connected to Work. Sign in to the ZCode account for this one."
-                ) and hasAnyAncestor(isDialog())
+                    "That ZCode account is already connected to Work. Sign in to the ZCode account for this one.",
+                ) and hasAnyAncestor(isDialog()),
             )
             .assertExists()
 
@@ -170,8 +170,8 @@ class RedeemSheetZCodeSignInTest {
         rule
             .onNode(
                 hasText(
-                    "You signed in to a different account. Sign in as ada@example.com to update this one."
-                ) and hasAnyAncestor(isDialog())
+                    "You signed in to a different account. Sign in as ada@example.com to update this one.",
+                ) and hasAnyAncestor(isDialog()),
             )
             .assertExists()
     }
@@ -231,7 +231,7 @@ class RedeemSheetZCodeSignInTest {
                             realAccounts = DemoData.manyAccounts(FIXED_NOW),
                             resetProvider = provider,
                             zCodeSignIn = zCode,
-                        )
+                        ),
                 )
             }
         }

@@ -41,7 +41,7 @@ class QuotaCacheTest {
         assertEquals(40.0, first.snapshot?.windows?.single()?.usedPercent)
         assertEquals(40.0, second.snapshot?.windows?.single()?.usedPercent)
         assertEquals(QuotaErrorKind.Network, second.error)
-        assertTrue(report.contains("\"freshness\":\"Stale\""))
+        assertTrue(report.contains(""" "freshness":"Stale" """.trim()))
         assertFalse(report.contains("token"))
         assertFalse(report.contains("redeem"))
     }
@@ -65,7 +65,7 @@ class QuotaCacheTest {
             "{}",
             responder.respond(
                 AgentHook.ClaudeCode,
-                "{\"hook_event_name\":\"UserPromptSubmit\"}",
+                """{"hook_event_name":"UserPromptSubmit"}""",
                 now,
             ),
         )
@@ -87,7 +87,7 @@ class QuotaCacheTest {
             "{}",
             responder.respond(
                 AgentHook.ClaudeCode,
-                "{\"hook_event_name\":\"UserPromptSubmit\"}",
+                """{"hook_event_name":"UserPromptSubmit"}""",
                 now,
             ),
         )
@@ -108,7 +108,7 @@ class QuotaCacheTest {
             "{}",
             responder.respond(
                 AgentHook.ClaudeCode,
-                "{\"hook_event_name\":\"UserPromptSubmit\"}",
+                """{"hook_event_name":"UserPromptSubmit"}""",
                 now,
             ),
         )
@@ -132,7 +132,7 @@ class QuotaCacheTest {
                         usedPercent = usedPercent,
                         resetsAt = resetsAt,
                         length = 7.days,
-                    )
+                    ),
                 ),
             fetchedAt = fetchedAt,
         )
@@ -144,7 +144,7 @@ class QuotaCacheTest {
         }
         val cache = QuotaCache(source)
         cache.refresh(
-            listOf(DaemonAccount(Provider.Claude, "acct-1", ProviderCredentials("token")))
+            listOf(DaemonAccount(Provider.Claude, "acct-1", ProviderCredentials("token"))),
         )
         val responder =
             HookResponder(readings = { kotlinx.coroutines.runBlocking { cache.current() } })
@@ -182,7 +182,7 @@ class QuotaCacheTest {
                         usedPercent = usedPercent,
                         resetsAt = resetsAt,
                         length = 7.days,
-                    )
+                    ),
                 ),
             fetchedAt = now,
         )

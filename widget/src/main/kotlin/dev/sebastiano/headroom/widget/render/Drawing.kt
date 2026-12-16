@@ -8,15 +8,15 @@ import androidx.compose.remote.creation.compose.shapes.drawOutline
 import androidx.compose.remote.creation.compose.state.RemoteColor
 import androidx.compose.remote.creation.compose.state.RemoteFloat
 import androidx.compose.remote.creation.compose.state.RemotePaint
+import androidx.compose.remote.creation.compose.state.RemotePaintingStyle
+import androidx.compose.remote.creation.compose.state.RemoteStrokeCap
+import androidx.compose.remote.creation.compose.state.RemoteStrokeJoin
 import androidx.compose.remote.creation.compose.state.min as remoteMin
 import androidx.compose.remote.creation.compose.state.rc
 import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.remote.creation.compose.state.rs
 import androidx.compose.remote.creation.compose.text.RemoteTypeface
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PaintingStyle
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import dev.sebastiano.headroom.model.ProviderLogo
 import dev.sebastiano.headroom.widget.PolarShape
 import kotlin.math.cos
@@ -257,15 +257,15 @@ internal fun textPaint(color: Color, sizePx: Float, bold: Boolean) = RemotePaint
 
 private fun strokePaint(color: RemoteColor, width: RemoteFloat) = RemotePaint {
     this.color = color
-    style = PaintingStyle.Stroke
+    style = RemotePaintingStyle.Stroke
     strokeWidth = width
-    strokeCap = StrokeCap.Round
-    strokeJoin = StrokeJoin.Round
+    strokeCap = RemoteStrokeCap.Round
+    strokeJoin = RemoteStrokeJoin.Round
 }
 
 private fun fillPaint(color: RemoteColor) = RemotePaint {
     this.color = color
-    style = PaintingStyle.Fill
+    style = RemotePaintingStyle.Fill
 }
 
 private const val FULL_TURN = 360f

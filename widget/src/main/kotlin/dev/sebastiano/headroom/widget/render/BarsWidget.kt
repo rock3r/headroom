@@ -22,9 +22,9 @@ import androidx.compose.remote.creation.compose.state.asRemoteTextUnit
 import androidx.compose.remote.creation.compose.state.rc
 import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.remote.creation.compose.state.rs
+import androidx.compose.remote.creation.compose.text.RemoteFontWeight
+import androidx.compose.remote.creation.compose.text.RemoteTextAlign
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
 import dev.sebastiano.headroom.widget.Gauge
 import dev.sebastiano.headroom.widget.WidgetUiState
@@ -53,7 +53,7 @@ internal fun BarsWidget(
                 RemoteModifier.fillMaxSize()
                     .then(
                         if (metrics.scrolls) RemoteModifier.verticalScroll(scrollState)
-                        else RemoteModifier
+                        else RemoteModifier,
                     )
                     .padding(
                         horizontal = render.fixedPx(HORIZONTAL_PADDING * metrics.textScale),
@@ -99,8 +99,8 @@ private fun MoreRow(
             fontSize = (NAME_SP * scale).sp.asRemoteTextUnit(),
             modifier =
                 RemoteModifier.padding(start = render.fixedPx((AVATAR_DP + ROW_SPACING) * scale)),
-            fontWeight = FontWeight.SemiBold,
-            textAlign = TextAlign.Start,
+            fontWeight = RemoteFontWeight.SemiBold,
+            textAlign = RemoteTextAlign.Start,
         )
     }
 }
@@ -161,8 +161,8 @@ private fun BarRow(
                     text = gauge.name,
                     color = colors.onSurface,
                     fontSize = (NAME_SP * scale).sp.asRemoteTextUnit(),
-                    fontWeight = FontWeight.SemiBold,
-                    textAlign = TextAlign.Start,
+                    fontWeight = RemoteFontWeight.SemiBold,
+                    textAlign = RemoteTextAlign.Start,
                 )
             }
             val reset = gauge.reset
@@ -172,16 +172,16 @@ private fun BarRow(
                     color = render.colors.signIn,
                     fontSize =
                         ((if (twoLines) RESET_SP else NAME_SP) * scale).sp.asRemoteTextUnit(),
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Start,
+                    fontWeight = RemoteFontWeight.Bold,
+                    textAlign = RemoteTextAlign.Start,
                 )
             } else if (metrics.showResetLine && reset != null) {
                 WidgetText(
                     text = strings.reset(reset),
                     color = colors.onSurfaceVariant,
                     fontSize = (RESET_SP * scale).sp.asRemoteTextUnit(),
-                    fontWeight = FontWeight.Medium,
-                    textAlign = TextAlign.Start,
+                    fontWeight = RemoteFontWeight.Medium,
+                    textAlign = RemoteTextAlign.Start,
                 )
             }
         }
@@ -190,7 +190,7 @@ private fun BarRow(
         RemoteBox(
             RemoteModifier.weight(1f.rf)
                 .padding(horizontal = render.fixedPx(ROW_SPACING * scale))
-                .height(render.fixedPx(BAR_HEIGHT * metrics.scale))
+                .height(render.fixedPx(BAR_HEIGHT * metrics.scale)),
         ) {
             RemoteCanvas(RemoteModifier.fillMaxSize()) {
                 drawGaugeBar(
@@ -207,8 +207,8 @@ private fun BarRow(
             color = colors.onSurface,
             fontSize = (VALUE_SP * scale).sp.asRemoteTextUnit(),
             modifier = RemoteModifier.width(render.fixedPx(VALUE_WIDTH * scale)),
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.End,
+            fontWeight = RemoteFontWeight.Bold,
+            textAlign = RemoteTextAlign.End,
         )
     }
 }

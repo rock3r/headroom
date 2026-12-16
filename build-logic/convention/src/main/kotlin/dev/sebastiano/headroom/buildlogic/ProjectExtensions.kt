@@ -12,6 +12,7 @@ internal fun VersionCatalog.library(alias: String) = findLibrary(alias).get()
 
 internal object HeadroomSdk {
     const val COMPILE = 37
+    const val COMPILE_MINOR = 2
     const val TARGET = 37
     const val MIN = 36
     const val JVM_TOOLCHAIN = 21

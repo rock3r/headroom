@@ -64,7 +64,7 @@ internal class RoomQuotaRepository(
                 planLabel = null,
                 fetchedAtEpochMs = null,
                 lastError = null,
-            )
+            ),
         )
     }
 

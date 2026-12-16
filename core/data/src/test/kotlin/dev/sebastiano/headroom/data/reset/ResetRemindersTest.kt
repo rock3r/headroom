@@ -52,8 +52,8 @@ class ResetRemindersTest {
                                     available = expiries.size,
                                     scope = ResetScope.Unknown,
                                     expiries = expiries.toList(),
-                                )
-                            )
+                                ),
+                            ),
                         ),
                 ),
         )
@@ -299,7 +299,7 @@ class ResetRemindersTest {
                     listOf(
                         codex(tomorrow),
                         other.copy(snapshot = other.snapshot!!.copy(resetsReadFailed = true)),
-                    )
+                    ),
                 )
 
             val outcome = reminders(repository).remind()

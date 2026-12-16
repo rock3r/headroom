@@ -53,7 +53,7 @@ class AccountQuotaFetcherTest {
                     "Pro",
                     emptyList(),
                     Instant.fromEpochSeconds(0),
-                )
+                ),
             )
         }
     }
@@ -188,7 +188,7 @@ class AccountQuotaFetcherTest {
                 QuotaErrorKind.Auth,
                 assertIs<QuotaResult.Failure>(
                         fetcherFor(fetcher, refreshers = mapOf(Provider.Claude to rejected))
-                            .fetch(account)
+                            .fetch(account),
                     )
                     .kind,
             )
@@ -196,7 +196,7 @@ class AccountQuotaFetcherTest {
                 QuotaErrorKind.Network,
                 assertIs<QuotaResult.Failure>(
                         fetcherFor(fetcher, refreshers = mapOf(Provider.Claude to offline))
-                            .fetch(account)
+                            .fetch(account),
                     )
                     .kind,
             )
@@ -357,7 +357,7 @@ class AccountQuotaFetcherTest {
                                     old.refreshToken,
                                     null,
                                 )
-                            }
+                            },
                     ),
                 ),
                 QuotaFetchers(listOf(RecordingFetcher(Provider.Grok))),
@@ -509,7 +509,7 @@ class AccountQuotaFetcherTest {
                             "Pro",
                             emptyList(),
                             Instant.fromEpochSeconds(0),
-                        )
+                        ),
                     )
                 }
             }

@@ -23,7 +23,7 @@ class CursorPromptMappingTest {
                         state.snapshot?.copy(
                             cursorLinked = cursorLinked,
                             cursorReadFailed = cursorReadFailed,
-                        )
+                        ),
                 )
         }
 
@@ -49,7 +49,7 @@ class CursorPromptMappingTest {
         val grok = summaries.first { it.provider == Provider.Grok }
         assertEquals(CursorPrompt.NotLinked, grok.cursorPrompt)
         assertTrue(
-            summaries.filterNot { it.provider == Provider.Grok }.all { it.cursorPrompt == null }
+            summaries.filterNot { it.provider == Provider.Grok }.all { it.cursorPrompt == null },
         )
     }
 

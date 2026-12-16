@@ -131,7 +131,7 @@ internal class AndroidSignInNotifier(
                             action(account),
                             intent,
                         )
-                        .build()
+                        .build(),
                 )
                 .build()
         manager.notify(TAG, notificationId(account.account.id), notification)
@@ -190,7 +190,7 @@ internal class AndroidSignInNotifier(
             account.account.provider.usesApiKey ||
                 account.authReason == AuthFailureReason.KeyExpired
         return context.getString(
-            if (isApiKey) R.string.sign_in_api_key_action else R.string.sign_in_expired_action
+            if (isApiKey) R.string.sign_in_api_key_action else R.string.sign_in_expired_action,
         )
     }
 
@@ -219,7 +219,7 @@ internal class AndroidSignInNotifier(
                     context.getString(R.string.sign_in_channel_name),
                     NotificationManager.IMPORTANCE_DEFAULT,
                 )
-                .apply { description = context.getString(R.string.sign_in_channel_description) }
+                .apply { description = context.getString(R.string.sign_in_channel_description) },
         )
     }
 

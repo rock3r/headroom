@@ -54,7 +54,7 @@ class MuseDeviceAuthTest {
                         """"verification_uri":"https://auth.meta.com/device",""" +
                         """"verification_uri_complete":"https://auth.meta.com/device?user_code=MUSE-1",""" +
                         """"expires_in":900,"interval":0}""",
-            )
+            ),
         )
 
         val grant = muse.requestCode()
@@ -78,7 +78,7 @@ class MuseDeviceAuthTest {
                 body =
                     """{"user_code":"M","device_code":"d",""" +
                         """"verification_uri":"https://example.com/device"}""",
-            )
+            ),
         )
         assertFailsWith<AuthException.InvalidResponse> { muse.requestCode() }
     }
@@ -115,7 +115,7 @@ class MuseDeviceAuthTest {
             MockResponse(
                 code = 400,
                 body = """{"error":"invalid_client","error_description":"x"}""",
-            )
+            ),
         )
         assertFailsWith<AuthException.Rejected> { muse.poll(grant()) }
     }
@@ -126,7 +126,7 @@ class MuseDeviceAuthTest {
             MockResponse(
                 code = 200,
                 body = """{"access_token":"dca:token","token_type":"Bearer"}""",
-            )
+            ),
         )
         server.enqueue(
             MockResponse(
@@ -135,7 +135,7 @@ class MuseDeviceAuthTest {
                     """{"api_key":"LLM|key","user_email":"sam@example.com",""" +
                         """"user_full_name":"Sam","subs_tier_name":"Muse Code Power Usage",""" +
                         """"is_subs_active":true}""",
-            )
+            ),
         )
 
         val tokens = (muse.poll(grant()) as DevicePoll.Authorized).tokens
@@ -160,7 +160,10 @@ class MuseDeviceAuthTest {
     fun `approval falls back to the full name when the key call names no email`() = runTest {
         server.enqueue(MockResponse(code = 200, body = """{"access_token":"dca:token"}"""))
         server.enqueue(
-            MockResponse(code = 200, body = """{"api_key":"LLM|key","user_full_name":"Sam Meta"}""")
+            MockResponse(
+                code = 200,
+                body = """{"api_key":"LLM|key","user_full_name":"Sam Meta"}""",
+            ),
         )
 
         val tokens = (muse.poll(grant()) as DevicePoll.Authorized).tokens
@@ -177,7 +180,7 @@ class MuseDeviceAuthTest {
             MockResponse(
                 code = 200,
                 body = """{"user_id":"u-42","user_email":"sam@example.com"}""",
-            )
+            ),
         )
 
         val tokens = (muse.poll(grant()) as DevicePoll.Authorized).tokens
@@ -192,7 +195,7 @@ class MuseDeviceAuthTest {
             MockResponse(
                 code = 200,
                 body = """{"access_token":"dca:token","expires_in":3600}""",
-            )
+            ),
         )
         server.enqueue(MockResponse(code = 200, body = """{"user_email":"sam@example.com"}"""))
 

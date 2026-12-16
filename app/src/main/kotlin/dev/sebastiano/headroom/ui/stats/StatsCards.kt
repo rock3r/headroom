@@ -50,8 +50,6 @@ import dev.sebastiano.headroom.model.stats.ResetScore
 import dev.sebastiano.headroom.model.stats.Sparkline
 import dev.sebastiano.headroom.model.stats.StatAccount
 import dev.sebastiano.headroom.model.stats.Stats
-import dev.sebastiano.headroom.model.stats.biggestDay
-import dev.sebastiano.headroom.model.stats.closestCall
 import dev.sebastiano.headroom.model.stats.persona
 import dev.sebastiano.headroom.ui.ResetFormatter
 import java.time.format.TextStyle
@@ -120,7 +118,7 @@ internal fun ResetsCard(score: ResetScore?, modifier: Modifier = Modifier) {
                             )
                         } else {
                             stringResource(R.string.stats_resets_legend)
-                        }
+                        },
                     )
                 }
             }
@@ -229,7 +227,7 @@ internal fun HeatmapCard(
             val days = coverage?.days
             EmptyStat(
                 if (days == null) stringResource(R.string.stats_heatmap_empty)
-                else pluralStringResource(R.plurals.stats_heatmap_empty_days, days, days)
+                else pluralStringResource(R.plurals.stats_heatmap_empty_days, days, days),
             )
             return@StatCard
         }
@@ -293,7 +291,7 @@ private fun personaLabel(persona: Persona): String =
             Persona.EveningHacker -> R.string.stats_persona_evening
             Persona.NightOwl -> R.string.stats_persona_night_owl
             Persona.WeekendWarrior -> R.string.stats_persona_weekend
-        }
+        },
     )
 
 /** The closest call and the biggest day, side by side. */

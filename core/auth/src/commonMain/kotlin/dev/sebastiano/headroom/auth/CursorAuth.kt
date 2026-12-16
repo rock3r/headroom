@@ -75,7 +75,7 @@ internal class CursorAuth(
                             ),
                         ),
                     headers = mapOf("Accept" to JSON),
-                )
+                ),
             )
         if (!response.isSuccessful) {
             return if (
@@ -100,7 +100,7 @@ internal class CursorAuth(
             return DevicePoll.Denied("Cursor sign-in finished without the account's tokens")
         }
         return DevicePoll.Authorized(
-            tokens(accessToken, refreshToken, data.string("authId"), context)
+            tokens(accessToken, refreshToken, data.string("authId"), context),
         )
     }
 
@@ -114,7 +114,7 @@ internal class CursorAuth(
                         "grant_type" to "refresh_token",
                         "client_id" to CLIENT_ID,
                         "refresh_token" to checkNotNull(credential.refreshToken),
-                    )
+                    ),
                 ),
             )
         val root = response.successJson(context)

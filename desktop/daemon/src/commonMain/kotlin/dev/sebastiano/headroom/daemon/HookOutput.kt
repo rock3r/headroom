@@ -26,7 +26,7 @@ public object HookOutput {
                     put("hookEventName", event)
                     put("additionalContext", text(notice))
                 }
-            }
+            },
         )
     }
 

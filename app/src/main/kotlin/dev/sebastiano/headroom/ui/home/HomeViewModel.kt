@@ -217,7 +217,7 @@ class HomeViewModel(
             Pair<
                 AccountWindowsSelection?,
                 Map<String, List<dev.sebastiano.headroom.model.UsagePoint>>,
-            >
+            >,
         > =
         selectedAccountWindows.flatMapLatest { selection ->
             if (selection == null || selection.options.isEmpty()) {
@@ -226,7 +226,7 @@ class HomeViewModel(
                 combine(
                     selection.options.map { window ->
                         usageHistory.points(selection.accountId, window).map { window.id to it }
-                    }
+                    },
                 ) { pairs ->
                     selection to pairs.toMap()
                 }

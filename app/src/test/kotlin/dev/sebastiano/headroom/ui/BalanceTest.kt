@@ -69,7 +69,7 @@ class BalanceTest {
     @Test
     fun `an account with only a balance shows it on the detail screen`() {
         showDetail(
-            account(Provider.JetBrains, "sam@example.com", "Junie", QuotaBalance(12.5, "USD"))
+            account(Provider.JetBrains, "sam@example.com", "Junie", QuotaBalance(12.5, "USD")),
         )
 
         rule.onNodeWithText("Balance").assertIsDisplayed()

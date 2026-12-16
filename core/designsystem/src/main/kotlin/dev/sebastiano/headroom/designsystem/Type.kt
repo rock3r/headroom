@@ -25,7 +25,7 @@ private fun flex(weight: Int, width: Float = NORMAL_WIDTH, roundness: Float = BO
                     FontVariation.width(width),
                     FontVariation.Setting(ROUNDNESS_AXIS, roundness),
                 ),
-        )
+        ),
     )
 
 private fun style(

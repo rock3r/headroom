@@ -104,7 +104,7 @@ open class HeadroomApplication :
         DataStoreWidgetConfigStore(
             PreferenceDataStoreFactory.create(scope = appScope) {
                 preferencesDataStoreFile(WIDGETS_STORE)
-            }
+            },
         )
     }
 

@@ -43,7 +43,7 @@ aboutLibraries {
                     "androidx\\.sqlite:sqlite-framework",
                     ".*-bom",
                 )
-                .map { it.toPattern() }
+                .map { it.toPattern() },
         )
     }
 }

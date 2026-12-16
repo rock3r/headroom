@@ -158,7 +158,7 @@ internal class CodexResets(
                 buildMap {
                     put("redeem_request_id", JsonPrimitive(attemptKey))
                     creditId?.let { put("credit_id", JsonPrimitive(it)) }
-                }
+                },
             )
             .toString()
 

@@ -192,7 +192,7 @@ internal fun WindowFrame(geometry: IslandGeometry, content: @Composable () -> Un
     Box(Modifier.fillMaxSize()) {
         Box(
             Modifier.offset { IntOffset(geometry.window.left, geometry.window.top) }
-                .size(size.first, size.second)
+                .size(size.first, size.second),
         ) {
             content()
         }

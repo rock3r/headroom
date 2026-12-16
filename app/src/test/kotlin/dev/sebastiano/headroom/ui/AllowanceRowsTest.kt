@@ -88,7 +88,7 @@ class AllowanceRowsTest {
                     window("jb:ws:b", "Alumni", WindowKind.Monthly, 0.0),
                     window("jb:ws:c", "Team", WindowKind.Monthly, 5.0),
                 ),
-            )
+            ),
         )
 
         for (name in listOf("AI Pro", "Alumni", "Team")) {
@@ -105,7 +105,7 @@ class AllowanceRowsTest {
                     window("seven_day", "All models", WindowKind.Weekly, 40.0),
                     window("seven_day_sonnet", "Sonnet only", WindowKind.Weekly, 10.0),
                 ),
-            )
+            ),
         )
 
         rule.onAllNodesWithText("Sonnet only").assertCountEquals(0)

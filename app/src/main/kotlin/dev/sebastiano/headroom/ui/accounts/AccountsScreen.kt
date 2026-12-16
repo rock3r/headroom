@@ -371,7 +371,7 @@ private fun Announcement(message: String) {
             Modifier.size(1.dp).clearAndSetSemantics {
                 contentDescription = message
                 liveRegion = LiveRegionMode.Polite
-            }
+            },
     )
 }
 

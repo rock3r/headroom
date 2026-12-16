@@ -96,7 +96,7 @@ class StoreSnapshotTest {
                 )
             val resets =
                 ResetAvailability(
-                    listOf(ResetPool("week", "Weekly", 1, ResetScope.of(WindowKind.Weekly)))
+                    listOf(ResetPool("week", "Weekly", 1, ResetScope.of(WindowKind.Weekly))),
                 )
             var fetched = zAiSnapshot.copy(resets = resets)
             val repo = repo({ QuotaResult.Success(fetched) }, backgroundScope)

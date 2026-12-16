@@ -63,7 +63,7 @@ class CredentialStateTest {
         rule
             .onNodeWithTag(fieldTag)
             .assert(
-                SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString(""))
+                SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("")),
             )
     }
 

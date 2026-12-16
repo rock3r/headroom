@@ -1,3 +1,7 @@
+// `kotlinx.coroutines.IO` is an extension required by Kotlin/Native (iOS/macOS) targets, even
+// though JVM resolves `Dispatchers.IO` as a member and detekt's JVM pass reports the import unused.
+@file:Suppress("UnusedImport")
+
 package dev.sebastiano.headroom.auth
 
 import dev.sebastiano.headroom.model.Provider

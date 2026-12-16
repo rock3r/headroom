@@ -47,10 +47,10 @@ class ResetMomentTest {
                                         usedPercent = 0.0,
                                         resetsAt = it.resetsAt?.plus(7.days),
                                     )
-                                }
-                        )
+                                },
+                        ),
                 )
-            }
+            },
         )
         rule.waitForIdle()
         rule.onNodeWithText("Just reset", useUnmergedTree = true).assertExists()

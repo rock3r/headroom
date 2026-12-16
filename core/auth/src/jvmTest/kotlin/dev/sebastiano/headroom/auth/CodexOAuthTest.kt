@@ -27,7 +27,7 @@ class CodexOAuthTest {
 
     private val idToken =
         fakeJwt(
-            """{"email":"sam@example.com","https://api.openai.com/auth":{"chatgpt_account_id":"acct-123"}}"""
+            """{"email":"sam@example.com","https://api.openai.com/auth":{"chatgpt_account_id":"acct-123"}}""",
         )
 
     @BeforeTest
@@ -105,7 +105,7 @@ class CodexOAuthTest {
                 code = 200,
                 body =
                     """{"access_token":"ca","refresh_token":"cr","id_token":"$idToken","expires_in":864000}""",
-            )
+            ),
         )
         val signIn = BrowserOAuthFlow(codex, io).start(null)
         val state = queryPairs(signIn.authorizeUrl).toMap().getValue("state")
@@ -144,7 +144,7 @@ class CodexOAuthTest {
     fun `the account id falls back to the access token claim`() = runTest {
         val access = fakeJwt("""{"https://api.openai.com/auth":{"chatgpt_account_id":"acct-9"}}""")
         server.enqueue(
-            MockResponse(code = 200, body = """{"access_token":"$access","refresh_token":"r"}""")
+            MockResponse(code = 200, body = """{"access_token":"$access","refresh_token":"r"}"""),
         )
 
         val tokens = codex.exchange("a", codex.loopbackRedirectUri(port), Pkce.generate(), "s")
@@ -156,7 +156,7 @@ class CodexOAuthTest {
     @Test
     fun `a sign-in without a ChatGPT account id is refused`() = runTest {
         server.enqueue(
-            MockResponse(code = 200, body = """{"access_token":"plain","refresh_token":"r"}""")
+            MockResponse(code = 200, body = """{"access_token":"plain","refresh_token":"r"}"""),
         )
 
         assertFailsWith<AuthException.InvalidResponse> {
@@ -171,7 +171,7 @@ class CodexOAuthTest {
                 code = 200,
                 body =
                     """{"access_token":"new","refresh_token":"new-r","id_token":"$idToken","expires_in":100}""",
-            )
+            ),
         )
         val old =
             TokenSet(Provider.Codex, CredentialKind.OAuth, "old", "old-r", now).toCredential("c")

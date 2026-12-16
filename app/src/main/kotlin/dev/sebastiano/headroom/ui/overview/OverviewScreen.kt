@@ -123,7 +123,7 @@ fun OverviewScreen(
                 modifier =
                     Modifier.fillMaxSize()
                         .windowInsetsPadding(
-                            WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
+                            WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
                         )
                         .testTag(OVERVIEW_LIST_TAG),
                 contentPadding =

@@ -94,7 +94,7 @@ class ResetPrototypeScreenshotTest {
                                         latency = Duration.ZERO,
                                     ),
                                 prototypes = prototypeTools,
-                            )
+                            ),
                     )
                 }
             }
@@ -170,7 +170,7 @@ class ResetPrototypeScreenshotTest {
                 rule
                     .onRoot()
                     .captureRoboImage(
-                        "build/transition/$name-$phase-${index.toString().padStart(2, '0')}.png"
+                        "build/transition/$name-$phase-${index.toString().padStart(2, '0')}.png",
                     )
             }
         }
@@ -354,9 +354,9 @@ class ResetPrototypeScreenshotTest {
                                     FIXED_NOW.plus(4.days),
                                     FIXED_NOW.plus(9.days),
                                     FIXED_NOW.plus(9.days),
-                                )
-                        )
-                    )
+                                ),
+                        ),
+                    ),
                 ),
             )
         }

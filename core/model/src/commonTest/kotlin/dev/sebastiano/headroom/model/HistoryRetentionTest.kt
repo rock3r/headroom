@@ -340,19 +340,19 @@ class HistoryRetentionTest {
             ResetBoundary.isReset(
                 previous,
                 point(now, usedPercent = 43.0, resetsAt = baseReset.plus(5.seconds)),
-            )
+            ),
         )
         assertFalse(
             ResetBoundary.isReset(
                 previous,
                 point(now, usedPercent = 43.0, resetsAt = baseReset.plus(1.hours)),
-            )
+            ),
         )
         assertFalse(
             ResetBoundary.isReset(
                 previous,
                 point(now, usedPercent = 43.0, resetsAt = baseReset.minus(2.hours)),
-            )
+            ),
         )
 
         // Advancing resetsAt beyond 1 hour (or 1/24 of windowLength when longer) is a reset.
@@ -360,21 +360,21 @@ class HistoryRetentionTest {
             ResetBoundary.isReset(
                 previous,
                 point(now, usedPercent = 43.0, resetsAt = baseReset.plus(1.hours + 1.seconds)),
-            )
+            ),
         )
         assertFalse(
             ResetBoundary.isReset(
                 previous,
                 point(now, usedPercent = 43.0, resetsAt = baseReset.plus(6.hours)),
                 windowLength = 7.days,
-            )
+            ),
         )
         assertTrue(
             ResetBoundary.isReset(
                 previous,
                 point(now, usedPercent = 43.0, resetsAt = baseReset.plus(7.days)),
                 windowLength = 7.days,
-            )
+            ),
         )
 
         // A drop of at least MIN_DROP_POINTS is a reset even without a resetsAt advance.
@@ -382,7 +382,7 @@ class HistoryRetentionTest {
             ResetBoundary.isReset(
                 previous,
                 point(now, usedPercent = 37.0, resetsAt = baseReset.minus(3.seconds)),
-            )
+            ),
         )
     }
 }

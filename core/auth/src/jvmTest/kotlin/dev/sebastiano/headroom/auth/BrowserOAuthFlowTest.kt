@@ -358,7 +358,7 @@ class BrowserOAuthFlowTest {
         assertNull(signIn.manualAuthorizeUrl)
 
         signIn.submitPastedCode(
-            "http://127.0.0.1:$port/callback?code=from-url&state=${stateOf(signIn)}"
+            "http://127.0.0.1:$port/callback?code=from-url&state=${stateOf(signIn)}",
         )
         signIn.awaitTokens()
 

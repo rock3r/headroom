@@ -67,7 +67,7 @@ internal class ClaudeResets(
                 else
                     "${availability.pools.size} grants, ${availability.availableNow} now, " +
                         "${availability.queued} queued") +
-                program.ineligibleReason?.let { ", ineligible $it" }.orEmpty()
+                program.ineligibleReason?.let { ", ineligible $it" }.orEmpty(),
         )
         return ResetRead.Known(availability)
     }

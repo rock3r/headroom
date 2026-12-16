@@ -46,7 +46,7 @@ class ExpiredSignInScreenshotTest {
                             realAccounts = DemoData.accountsWithExpiredSignIn(FIXED_NOW),
                             settings =
                                 InMemorySettingsRepository(AppSettings(quotaDisplay = display)),
-                        )
+                        ),
                 )
             }
         }

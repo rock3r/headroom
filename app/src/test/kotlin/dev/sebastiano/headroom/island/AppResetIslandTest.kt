@@ -85,7 +85,7 @@ class AppResetIslandTest {
                         0.25f,
                         "Claude weekly limit reset",
                         serial = 1,
-                    )
+                    ),
                 ),
                 seen,
             )
@@ -172,7 +172,13 @@ class AppResetIslandTest {
         assertEquals(true, island.show(reset("Claude weekly limit reset", Provider.Claude)))
         assertEquals(
             listOf(
-                IslandRequest(Provider.Claude, null, 0.25f, "Claude weekly limit reset", serial = 1)
+                IslandRequest(
+                    Provider.Claude,
+                    null,
+                    0.25f,
+                    "Claude weekly limit reset",
+                    serial = 1,
+                ),
             ),
             overlay.shown,
         )

@@ -52,7 +52,7 @@ public class CodexQuotaFetcher(
                 planLabel = root.nonBlankStringOrNull("plan_type")?.let(::displayPlanLabel),
                 windows = windows,
                 fetchedAt = clock.now(),
-            )
+            ),
         )
     }
 

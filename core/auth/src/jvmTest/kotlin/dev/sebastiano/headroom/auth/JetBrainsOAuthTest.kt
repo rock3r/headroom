@@ -67,7 +67,7 @@ class JetBrainsOAuthTest {
             assertEquals("offline_access openid jb-authn-service", values["scope"])
             assertTrue(
                 Regex("^http://localhost:623(4[5-9]|5\\d|6[0-4])$")
-                    .matches(values.getValue("redirect_uri"))
+                    .matches(values.getValue("redirect_uri")),
             )
         }
     }
@@ -80,7 +80,7 @@ class JetBrainsOAuthTest {
                 code = 200,
                 body =
                     """{"access_token":"ja","refresh_token":"jr","expires_in":3600,"id_token":"$idToken"}""",
-            )
+            ),
         )
         val signIn = BrowserOAuthFlow(jetBrains, io).start(null)
         val values = queryPairs(signIn.authorizeUrl).toMap()
@@ -119,7 +119,7 @@ class JetBrainsOAuthTest {
     @Test
     fun `refresh posts the refresh token`() = runTest {
         server.enqueue(
-            MockResponse(code = 200, body = """{"access_token":"new","expires_in":600}""")
+            MockResponse(code = 200, body = """{"access_token":"new","expires_in":600}"""),
         )
         val old =
             TokenSet(Provider.JetBrains, CredentialKind.OAuth, "old", "jr", now).toCredential("j")
@@ -146,7 +146,7 @@ class JetBrainsOAuthTest {
             MockResponse(
                 code = 200,
                 body = """{"access_token":"new","expires_in":600,"id_token":"$newIdToken"}""",
-            )
+            ),
         )
         val old =
             TokenSet(
@@ -167,7 +167,7 @@ class JetBrainsOAuthTest {
     @Test
     fun `refresh keeps the stored ID token when the response has none`() = runTest {
         server.enqueue(
-            MockResponse(code = 200, body = """{"access_token":"new","expires_in":600}""")
+            MockResponse(code = 200, body = """{"access_token":"new","expires_in":600}"""),
         )
         val old =
             TokenSet(

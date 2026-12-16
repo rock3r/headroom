@@ -30,7 +30,7 @@ class CredentialCodecTest {
     fun `optional fields may be missing`() {
         val decoded =
             CredentialCodec.decode(
-                """{"provider":"zai","accountId":"z","kind":"ApiKey","accessToken":"key"}"""
+                """{"provider":"zai","accountId":"z","kind":"ApiKey","accessToken":"key"}""",
             )
         assertEquals(Provider.ZAi, decoded.provider)
         assertEquals(null, decoded.expiresAt)
@@ -42,7 +42,7 @@ class CredentialCodecTest {
         assertFailsWith<AuthException.InvalidResponse> { CredentialCodec.decode("{") }
         assertFailsWith<AuthException.InvalidResponse> {
             CredentialCodec.decode(
-                """{"provider":"nope","accountId":"z","kind":"ApiKey","accessToken":"key"}"""
+                """{"provider":"nope","accountId":"z","kind":"ApiKey","accessToken":"key"}""",
             )
         }
     }

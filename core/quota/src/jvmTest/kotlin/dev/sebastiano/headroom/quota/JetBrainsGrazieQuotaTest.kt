@@ -61,7 +61,7 @@ class JetBrainsGrazieQuotaTest {
                 ACCESS to access,
                 QUOTA to quota,
                 REFILL to refill,
-            )
+            ),
         )
     }
 
@@ -93,7 +93,7 @@ class JetBrainsGrazieQuotaTest {
                         usedAmount = 0.000125,
                         limitAmount = 0.0005,
                         amountUnit = "credits",
-                    )
+                    ),
                 ),
                 snapshot.windows,
             )
@@ -153,8 +153,8 @@ class JetBrainsGrazieQuotaTest {
             routes(
                 refill =
                     jsonResponse(
-                        """{"current":{"tariff":{"period":{"millis":$millis}},"next":1777593600000}}"""
-                    )
+                        """{"current":{"tariff":{"period":{"millis":$millis}},"next":1777593600000}}""",
+                    ),
             )
 
             val window = fetchSnapshot().windows.single()
@@ -192,8 +192,8 @@ class JetBrainsGrazieQuotaTest {
         routes(
             refill =
                 jsonResponse(
-                    """{"current":{"tariff":{"period":{"millis":604800000}},"next":1777593600000}}"""
-                )
+                    """{"current":{"tariff":{"period":{"millis":604800000}},"next":1777593600000}}""",
+                ),
         )
 
         assertEquals("Weekly", fetchSnapshot().windows.single().label)
@@ -212,7 +212,7 @@ class JetBrainsGrazieQuotaTest {
     fun `accepts credits as plain numbers`() = runTest {
         routes(
             quota =
-                jsonResponse("""{"current":{"current":12.5,"maximum":50,"until":1777550400000}}""")
+                jsonResponse("""{"current":{"current":12.5,"maximum":50,"until":1777550400000}}"""),
         )
 
         assertEquals(25.0, fetchSnapshot().windows.single().usedPercent)
@@ -234,8 +234,8 @@ class JetBrainsGrazieQuotaTest {
         routes(
             quota =
                 jsonResponse(
-                    """{"current":{"current":{"amount":"60"},"maximum":{"amount":"50"}}}"""
-                )
+                    """{"current":{"current":{"amount":"60"},"maximum":{"amount":"50"}}}""",
+                ),
         )
 
         assertEquals(100.0, fetchSnapshot().windows.single().usedPercent)

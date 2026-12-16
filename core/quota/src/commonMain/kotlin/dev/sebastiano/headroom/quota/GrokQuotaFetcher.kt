@@ -80,7 +80,7 @@ public class GrokQuotaFetcher(
                 cursorLinked = cursor.linked,
                 cursorReadFailed = cursor.readFailed,
                 sharesCursorPool = usage.sharedPool,
-            )
+            ),
         )
     }
 
@@ -144,7 +144,7 @@ public class GrokQuotaFetcher(
                     url = "$baseUrl$SETTINGS_PATH",
                     headers = headers,
                     timeout = USER_TIMEOUT,
-                )
+                ),
             ) ?: return null
         return parseOrNull {
             quotaJson
@@ -161,7 +161,7 @@ public class GrokQuotaFetcher(
                     url = "$baseUrl$USER_PATH",
                     headers = headers,
                     timeout = USER_TIMEOUT,
-                )
+                ),
             ) ?: return null
         return parseOrNull {
             grokPlanLabel(subscriptionTier(quotaJson.parseToJsonElement(body).jsonObject))

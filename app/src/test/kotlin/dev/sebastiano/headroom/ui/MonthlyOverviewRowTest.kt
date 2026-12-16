@@ -212,7 +212,7 @@ class MonthlyOverviewRowTest {
                                     isSecondary = true,
                                 ),
                             ),
-                        )
+                        ),
                     ),
                     now,
                     emptyMap(),
@@ -291,7 +291,7 @@ class MonthlyOverviewRowTest {
             account(
                 Provider.Copilot,
                 listOf(monthly, monthly.copy(id = "chat", label = "Chat", usedPercent = 10.0)),
-            )
+            ),
         )
 
         rule.onAllNodesWithText("Monthly").assertCountEquals(1)
@@ -309,7 +309,7 @@ class MonthlyOverviewRowTest {
                     weekly,
                     monthly.copy(id = "cursor-models", label = "Cursor Models", isSecondary = true),
                 ),
-            )
+            ),
         )
 
         rule.onAllNodesWithText("Monthly").assertCountEquals(0)
@@ -328,7 +328,7 @@ class MonthlyOverviewRowTest {
                     weekly,
                     monthly.copy(id = "extra_usage", label = "Extra usage", resetsAt = null),
                 ),
-            )
+            ),
         )
 
         rule.onAllNodesWithText("Monthly").assertCountEquals(0)
@@ -351,7 +351,7 @@ class MonthlyOverviewRowTest {
                         isSecondary = true,
                     ),
                 ),
-            )
+            ),
         )
 
         rule.onAllNodesWithText("Session").assertCountEquals(1)
@@ -370,7 +370,7 @@ class MonthlyOverviewRowTest {
                     weekly.copy(id = "jb:combined", label = "Combined"),
                     monthly.copy(id = "jb:license:a", label = "AI Pro", isSecondary = true),
                 ),
-            )
+            ),
         )
 
         rule.onAllNodesWithText("Monthly").assertCountEquals(0)

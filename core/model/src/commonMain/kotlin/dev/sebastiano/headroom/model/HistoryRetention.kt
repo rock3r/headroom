@@ -12,7 +12,7 @@ import kotlin.time.Instant
  */
 public enum class HistoryRetention(
     /** The oldest point kept at any resolution. Anything older is deleted. */
-    public val maxAge: Duration
+    public val maxAge: Duration,
 ) {
     /**
      * A year of history: every point for [FULL_RESOLUTION_SPAN], then one per hour up to 31 days,

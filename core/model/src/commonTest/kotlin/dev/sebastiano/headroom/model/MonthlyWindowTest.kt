@@ -92,7 +92,7 @@ class MonthlyWindowTest {
         val unknownMonthly = monthly.copy(id = "unknown", isRecognised = false)
 
         assertNull(
-            state(Provider.OpenCodeGo, weekly, unlimitedMonthly, unknownMonthly).monthlyWindow
+            state(Provider.OpenCodeGo, weekly, unlimitedMonthly, unknownMonthly).monthlyWindow,
         )
     }
 
@@ -145,7 +145,7 @@ class MonthlyWindowTest {
     fun `returns null when the account has no monthly window`() {
         assertNull(state(Provider.Claude, session, weekly).monthlyWindow)
         assertNull(
-            AccountState(Account("a1", Provider.OpenCodeGo, "sam"), snapshot = null).monthlyWindow
+            AccountState(Account("a1", Provider.OpenCodeGo, "sam"), snapshot = null).monthlyWindow,
         )
     }
 }

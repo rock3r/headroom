@@ -79,7 +79,7 @@ public fun resetUsage(
         ResetPeriod.entries.associateWith { period ->
             val start = now.minus(period.length)
             usage(events.filter { it.at >= start })
-        }
+        },
     )
 }
 

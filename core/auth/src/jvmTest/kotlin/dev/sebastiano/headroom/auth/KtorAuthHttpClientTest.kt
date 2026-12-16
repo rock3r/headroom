@@ -45,7 +45,7 @@ class KtorAuthHttpClientTest {
                     headers = mapOf("Accept" to "application/json"),
                     body = "a=1&b=2",
                     contentType = "application/x-www-form-urlencoded",
-                )
+                ),
             )
 
         assertEquals(201, response.status)
@@ -87,14 +87,14 @@ class KtorAuthHttpClientTest {
                 .code(200)
                 .body("0123456789")
                 .throttleBody(1, 300, TimeUnit.MILLISECONDS)
-                .build()
+                .build(),
         )
         val client = KtorAuthHttpClient(timeout = 1.seconds)
 
         try {
             assertFailsWith<AuthException.Network> {
                 client.execute(
-                    AuthHttpRequest(method = "GET", url = server.url("/slow").toString())
+                    AuthHttpRequest(method = "GET", url = server.url("/slow").toString()),
                 )
             }
         } finally {
@@ -132,7 +132,7 @@ class KtorAuthHttpClientTest {
     fun `POST redirects retain the body only for 307 and 308`() = runTest {
         for (status in listOf(300, 301, 302, 303, 307, 308)) {
             server.enqueue(
-                MockResponse.Builder().code(status).addHeader("Location", "/moved").build()
+                MockResponse.Builder().code(status).addHeader("Location", "/moved").build(),
             )
             server.enqueue(MockResponse(code = 200, body = "done"))
 
@@ -143,7 +143,7 @@ class KtorAuthHttpClientTest {
                         url = server.url("/token").toString(),
                         body = "grant_type=refresh_token",
                         contentType = "application/x-www-form-urlencoded",
-                    )
+                    ),
                 )
 
             assertEquals(200, response.status)
@@ -170,7 +170,7 @@ class KtorAuthHttpClientTest {
                 MockResponse.Builder()
                     .code(307)
                     .addHeader("Location", destination.url("/token"))
-                    .build()
+                    .build(),
             )
             destination.enqueue(MockResponse(code = 200, body = "done"))
 
@@ -182,7 +182,7 @@ class KtorAuthHttpClientTest {
                         headers = mapOf("Authorization" to "Bearer fixture-token"),
                         body = "{}",
                         contentType = "application/json",
-                    )
+                    ),
                 )
 
             assertEquals(200, response.status)
@@ -208,7 +208,7 @@ class KtorAuthHttpClientTest {
                         method = "POST",
                         url = server.url("/token").toString(),
                         body = "{}",
-                    )
+                    ),
                 )
 
             assertEquals(200, response.status)

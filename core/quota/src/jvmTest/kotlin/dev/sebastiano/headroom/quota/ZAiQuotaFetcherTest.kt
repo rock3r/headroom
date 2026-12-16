@@ -95,7 +95,7 @@ class ZAiQuotaFetcherTest {
     fun `falls back to the quota level when no subscription is valid`() = runTest {
         respond(
             subscription =
-                jsonResponse("""{"data":[{"productName":"GLM Coding Max","status":"EXPIRED"}]}""")
+                jsonResponse("""{"data":[{"productName":"GLM Coding Max","status":"EXPIRED"}]}"""),
         )
 
         assertEquals("Lite", fetchSnapshot().planLabel)
@@ -114,7 +114,7 @@ class ZAiQuotaFetcherTest {
     @Test
     fun `uses the percentage when the amounts are missing, on a 0 to 100 scale`() = runTest {
         respond(
-            quota = quotaWith("""{"type":"TOKENS_LIMIT","unit":3,"number":5,"percentage":0.5}""")
+            quota = quotaWith("""{"type":"TOKENS_LIMIT","unit":3,"number":5,"percentage":0.5}"""),
         )
 
         val window = fetchSnapshot().windows.single()
@@ -128,8 +128,8 @@ class ZAiQuotaFetcherTest {
         respond(
             quota =
                 quotaWith(
-                    """{"unit":6,"number":1,"usage":100,"currentValue":50,"nextResetTime":1775728800}"""
-                )
+                    """{"unit":6,"number":1,"usage":100,"currentValue":50,"nextResetTime":1775728800}""",
+                ),
         )
 
         val window = fetchSnapshot().windows.single()

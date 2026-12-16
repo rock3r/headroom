@@ -1,12 +1,12 @@
 package dev.sebastiano.headroom.data.db
 
-import androidx.room.ColumnInfo
-import androidx.room.Embedded
-import androidx.room.Entity
-import androidx.room.ForeignKey
-import androidx.room.Index
-import androidx.room.PrimaryKey
-import androidx.room.Relation
+import androidx.room3.ColumnInfo
+import androidx.room3.Embedded
+import androidx.room3.Entity
+import androidx.room3.ForeignKey
+import androidx.room3.Index
+import androidx.room3.PrimaryKey
+import androidx.room3.Relation
 
 @Entity(tableName = "accounts")
 internal data class AccountEntity(
@@ -52,7 +52,7 @@ internal data class AccountEntity(
                 parentColumns = ["id"],
                 childColumns = ["accountId"],
                 onDelete = ForeignKey.CASCADE,
-            )
+            ),
         ],
 )
 internal data class WindowEntity(
@@ -89,7 +89,7 @@ internal data class WindowEntity(
                 parentColumns = ["id"],
                 childColumns = ["accountId"],
                 onDelete = ForeignKey.CASCADE,
-            )
+            ),
         ],
     indices = [Index("atEpochMs")],
 )
@@ -116,7 +116,7 @@ internal data class UsagePointEntity(
                 parentColumns = ["id"],
                 childColumns = ["accountId"],
                 onDelete = ForeignKey.CASCADE,
-            )
+            ),
         ],
     indices =
         [Index("accountId"), Index("atEpochMs"), Index(value = ["attemptKey"], unique = true)],
@@ -142,5 +142,6 @@ internal data class ResetEventEntity(
 
 internal data class AccountWithWindows(
     @Embedded val account: AccountEntity,
-    @Relation(parentColumn = "id", entityColumn = "accountId") val windows: List<WindowEntity>,
+    @Relation(parentColumns = ["id"], entityColumns = ["accountId"])
+    val windows: List<WindowEntity>,
 )

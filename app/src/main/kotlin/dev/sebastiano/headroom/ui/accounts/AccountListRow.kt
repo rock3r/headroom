@@ -213,7 +213,7 @@ private fun LiftableSegment(
                         )
                     clip = true
                 }
-                .drawBehind { drawRect(color) }
+                .drawBehind { drawRect(color) },
     ) {
         content()
     }
@@ -259,7 +259,7 @@ private fun AccountRowContent(
                     shape = RoundedCornerShape(corner.coerceAtLeast(0.dp))
                     clip = true
                 }
-                .drawBehind { drawRect(container) }
+                .drawBehind { drawRect(container) },
     ) {
         AccountHeader(account, mode, placement, actions, drag)
         AnimatedVisibility(
@@ -308,7 +308,7 @@ private fun AccountHeader(
                             Modifier.clickable(enabled = false, onClick = onEdit)
                         AccountRowMode.ReadOnly,
                         AccountRowMode.Editing -> Modifier.semantics(mergeDescendants = true) {}
-                    }
+                    },
                 )
                 .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,

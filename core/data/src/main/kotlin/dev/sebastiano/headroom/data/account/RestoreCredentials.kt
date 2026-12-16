@@ -129,7 +129,7 @@ public class RestoreCredentials(
         try {
             val clearRequest =
                 ClearCredentialStateRequest(
-                    ClearCredentialStateRequest.TYPE_CLEAR_RESTORE_CREDENTIAL
+                    ClearCredentialStateRequest.TYPE_CLEAR_RESTORE_CREDENTIAL,
                 )
             credentialManager.clearCredentialState(clearRequest)
         } catch (e: ClearCredentialException) {
@@ -255,13 +255,13 @@ public class RestoreCredentials(
                         buildJsonObject {
                             put("type", "public-key")
                             put("alg", ALG_ES256)
-                        }
+                        },
                     )
                     add(
                         buildJsonObject {
                             put("type", "public-key")
                             put("alg", ALG_RS256)
-                        }
+                        },
                     )
                 },
             )

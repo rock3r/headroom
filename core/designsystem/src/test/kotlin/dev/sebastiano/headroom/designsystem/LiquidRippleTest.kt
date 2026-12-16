@@ -48,7 +48,7 @@ class LiquidRippleTest {
             Box(
                 Modifier.align(Alignment.BottomEnd).size(48.dp).testTag(BUTTON).clickable {
                     buttonClicks++
-                }
+                },
             )
         }
     }

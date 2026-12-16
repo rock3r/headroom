@@ -67,7 +67,7 @@ class ResetExpiriesTest {
                 listOf(
                     pool(1, emptyList(), "now"),
                     pool(3, emptyList(), "later", ResetPoolStatus.Queued),
-                )
+                ),
             )
 
         assertFalse(single.showsSummary)
@@ -83,9 +83,9 @@ class ResetExpiriesTest {
                     listOf(
                         pool(0, emptyList(), "now"),
                         pool(2, emptyList(), "later", ResetPoolStatus.Queued),
-                    )
+                    ),
                 )
-                .holdsNone
+                .holdsNone,
         )
     }
 
@@ -99,7 +99,7 @@ class ResetExpiriesTest {
                 listOf(
                     pool(1, emptyList(), "now"),
                     pool(3, emptyList(), "later", ResetPoolStatus.Queued),
-                )
+                ),
             )
 
         assertTrue(ready.notes.isEmpty())
@@ -115,7 +115,7 @@ class ResetExpiriesTest {
             ResetAvailability(listOf(pool(1, emptyList(), status = ResetPoolStatus.NotUsableYet)))
         val waiting =
             ResetAvailability(
-                listOf(pool(2, emptyList(), status = ResetPoolStatus.WaitingForLimit))
+                listOf(pool(2, emptyList(), status = ResetPoolStatus.WaitingForLimit)),
             )
 
         assertEquals(0, notYet.availableNow)

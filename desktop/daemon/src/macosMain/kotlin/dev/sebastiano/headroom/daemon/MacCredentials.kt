@@ -109,7 +109,7 @@ public object MacCredentials {
                         "${waitMillis / MILLIS_PER_SECOND}s: the item may be open in Keychain Access, or " +
                         "macOS is holding the decision for an unapproved reader. No prompt was shown and " +
                         "nothing was retried. Close the item's window and refresh again, or run " +
-                        "'headroomd connect claude' when you can approve it."
+                        "'headroomd connect claude' when you can approve it.",
                 ),
             )
     }

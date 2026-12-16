@@ -34,7 +34,7 @@ class DelightsPreviewTest {
             HeadroomTheme(dynamicColor = false) {
                 DelightsHost(refreshShimmer = shimmer, resetConfetti = confetti) {
                     HeadroomApp(
-                        graph = testGraph(rule.activity, settings = InMemorySettingsRepository())
+                        graph = testGraph(rule.activity, settings = InMemorySettingsRepository()),
                     )
                 }
             }

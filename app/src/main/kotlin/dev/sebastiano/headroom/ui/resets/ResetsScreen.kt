@@ -103,7 +103,7 @@ fun ResetsScreen(
             modifier =
                 Modifier.fillMaxSize()
                     .windowInsetsPadding(
-                        WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
+                        WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
                     )
                     .testTag(RESETS_TAG),
             contentPadding =
@@ -162,7 +162,7 @@ fun ResetsScreen(
                             when (state.display) {
                                 QuotaDisplay.Used -> R.string.resets_history
                                 QuotaDisplay.Left -> R.string.resets_history_left
-                            }
+                            },
                         ),
                         width,
                     )
@@ -382,7 +382,7 @@ private fun AlertToggle(
             painter =
                 painterResource(
                     if (checked) HeadroomIcons.NotificationsActiveFilled
-                    else HeadroomIcons.NotificationsOff
+                    else HeadroomIcons.NotificationsOff,
                 ),
             contentDescription = null,
         )

@@ -59,7 +59,7 @@ class GrokQuotaFetcherTest {
                 settings?.let { put(SETTINGS_TARGET, it) }
                 cursorPeriod?.let { put(CURSOR_PERIOD_TARGET, it) }
                 cursorSand?.let { put(CURSOR_SAND_TARGET, it) }
-            }
+            },
         )
     }
 
@@ -179,7 +179,7 @@ class GrokQuotaFetcherTest {
                         "currentPeriod": { "end": "2026-04-07T09:00:00Z" }
                       }
                     }
-                    """
+                    """,
                 ),
             monthly = jsonResponse("""{"config":{}}"""),
         )
@@ -213,8 +213,8 @@ class GrokQuotaFetcherTest {
                       "creditUsagePercent": 12,
                       "currentPeriod": { "end": "2026-04-07T09:00:00Z" }
                     }
-                    """
-                )
+                    """,
+                ),
         )
 
         assertEquals(12.0, fetchSnapshot().windows.single().usedPercent)
@@ -282,7 +282,7 @@ class GrokQuotaFetcherTest {
 
         val snapshot =
             assertIs<QuotaResult.Success>(
-                    fetcher.fetch(credentials(CursorSignIn.Ready("cursor-token")))
+                    fetcher.fetch(credentials(CursorSignIn.Ready("cursor-token"))),
                 )
                 .snapshot
 
@@ -302,7 +302,7 @@ class GrokQuotaFetcherTest {
 
         val snapshot =
             assertIs<QuotaResult.Success>(
-                    fetcher.fetch(credentials(CursorSignIn.Ready("cursor-token")))
+                    fetcher.fetch(credentials(CursorSignIn.Ready("cursor-token"))),
                 )
                 .snapshot
 
@@ -319,7 +319,7 @@ class GrokQuotaFetcherTest {
 
         val snapshot =
             assertIs<QuotaResult.Success>(
-                    fetcher.fetch(credentials(CursorSignIn.Ready("cursor-token")))
+                    fetcher.fetch(credentials(CursorSignIn.Ready("cursor-token"))),
                 )
                 .snapshot
 
@@ -341,7 +341,7 @@ class GrokQuotaFetcherTest {
 
         val snapshot =
             assertIs<QuotaResult.Success>(
-                    fetcher.fetch(credentials(CursorSignIn.Ready("cursor-token")))
+                    fetcher.fetch(credentials(CursorSignIn.Ready("cursor-token"))),
                 )
                 .snapshot
 
@@ -367,7 +367,7 @@ class GrokQuotaFetcherTest {
 
         val snapshot =
             assertIs<QuotaResult.Success>(
-                    fetcher.fetch(credentials(CursorSignIn.Ready("cursor-token")))
+                    fetcher.fetch(credentials(CursorSignIn.Ready("cursor-token"))),
                 )
                 .snapshot
 
@@ -415,8 +415,8 @@ class GrokQuotaFetcherTest {
                             """{"product":"GrokChat","usagePercent":10.0},""" +
                             """{"product":"GrokVoiceMode","usagePercent":20.0},""" +
                             """{"product":"Api","usagePercent":0.0},""" +
-                            """{"product":"GrokBot"}]}}"""
-                    )
+                            """{"product":"GrokBot"}]}}""",
+                    ),
             )
 
             val parts = fetchSnapshot().windows.single().parts
@@ -441,7 +441,7 @@ class GrokQuotaFetcherTest {
 
         val snapshot =
             assertIs<QuotaResult.Success>(
-                    fetcher.fetch(credentials(CursorSignIn.Ready("cursor-token")))
+                    fetcher.fetch(credentials(CursorSignIn.Ready("cursor-token"))),
                 )
                 .snapshot
 

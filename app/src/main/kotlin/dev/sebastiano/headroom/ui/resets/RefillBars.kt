@@ -96,7 +96,7 @@ private fun RefillBar(
         modifier =
             Modifier.fillMaxWidth()
                 .graphicsLayer { alpha = if (dimmed) DIMMED_ALPHA else 1f }
-                .clearAndSetSemantics { contentDescription = description }
+                .clearAndSetSemantics { contentDescription = description },
     ) {
         if (animationsEnabled()) {
             AnimatedBar(window.label, target, display, working, workingText, staggerIndex)
@@ -199,7 +199,7 @@ private fun Bar(fraction: Float, gloss: () -> Float) {
                         cornerRadius = radius,
                     )
                 }
-            }
+            },
     ) {
         BarGloss(progress = gloss, modifier = Modifier.matchParentSize())
     }

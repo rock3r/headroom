@@ -133,8 +133,8 @@ class RestoreCredentialsTest {
             executor.execute {
                 callback.onResult(
                     GetCredentialResponse(
-                        Credential.createFrom(RestoreCredential.TYPE_RESTORE_CREDENTIAL, bundle)
-                    )
+                        Credential.createFrom(RestoreCredential.TYPE_RESTORE_CREDENTIAL, bundle),
+                    ),
                 )
             }
         }
@@ -223,7 +223,7 @@ class RestoreCredentialsTest {
                 sharedRestorePrefs.getBoolean(
                     RestoreCredentials.KEY_HAS_SYNCED_RESTORE_CREDENTIAL,
                     false,
-                )
+                ),
             )
 
             // Simulate migrating to a new phone: sharedRestorePrefs and sharedTokenPrefs are
@@ -295,7 +295,7 @@ class RestoreCredentialsTest {
                 restorePrefs.getBoolean(
                     RestoreCredentials.KEY_HAS_SYNCED_RESTORE_CREDENTIAL,
                     false,
-                )
+                ),
             )
 
             // Once E2EE becomes available, a subsequent reconciliation upgrades to cloud backup.
@@ -307,7 +307,7 @@ class RestoreCredentialsTest {
                 restorePrefs.getBoolean(
                     RestoreCredentials.KEY_HAS_SYNCED_RESTORE_CREDENTIAL,
                     false,
-                )
+                ),
             )
         }
 
@@ -461,7 +461,7 @@ class RestoreCredentialsTest {
                 restorePrefs.getBoolean(
                     RestoreCredentials.KEY_HAS_SYNCED_RESTORE_CREDENTIAL,
                     false,
-                )
+                ),
             )
 
             restore.clearRestoreCredential()
@@ -475,7 +475,7 @@ class RestoreCredentialsTest {
                 restorePrefs.getBoolean(
                     RestoreCredentials.KEY_HAS_SYNCED_RESTORE_CREDENTIAL,
                     false,
-                )
+                ),
             )
             assertFalse(restorePrefs.contains(RestoreCredentials.KEY_WRAPPED_KEYSET))
         }

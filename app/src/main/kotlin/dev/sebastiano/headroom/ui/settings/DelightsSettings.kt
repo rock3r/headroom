@@ -36,7 +36,7 @@ const val RESET_ISLAND_TAG: String = "reset-island"
  * Display over other apps is allowed. The first row gets [firstModifier], the others [modifier].
  */
 @Suppress(
-    "LongParameterList"
+    "LongParameterList",
 ) // Each delight's state and actions; grouping them would only hide it.
 internal fun LazyListScope.delightRows(
     refreshShimmer: Boolean,

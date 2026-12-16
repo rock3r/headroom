@@ -157,7 +157,7 @@ class ZAiResetsTest {
                 .forEach { fiveHour ->
                     server.enqueueJson(
                         """{"code":0,"data":{"available_five_hour_resets":$fiveHour,""" +
-                            """"available_week_resets":[]}}"""
+                            """"available_week_resets":[]}}""",
                     )
                     assertEquals(ResetRead.Failed, resets.read(credentials()), fiveHour)
                 }
@@ -401,7 +401,7 @@ class ZAiResetsTest {
     fun `rate limiting keeps the attempt`() = runTest {
         server.enqueueJson(fixture("zai/reset_status.json"))
         server.enqueue(
-            jsonResponse("").newBuilder().code(429).addHeader("Retry-After", "30").build()
+            jsonResponse("").newBuilder().code(429).addHeader("Retry-After", "30").build(),
         )
         assertEquals(RedeemOutcome.RateLimited(FIXED_NOW + 30.seconds), redeem())
 
@@ -482,7 +482,7 @@ class ZAiResetsTest {
     fun `a decline names the next try, and asking again before it stays local`() = runTest {
         val next = FIXED_NOW.plus(3.hours)
         server.enqueueJson(
-            """{"code":3301,"msg":"no opportunity","data":{"next_try_at":${next.toEpochMilliseconds()}}}"""
+            """{"code":3301,"msg":"no opportunity","data":{"next_try_at":${next.toEpochMilliseconds()}}}""",
         )
 
         assertEquals(AskOutcome.NotYet(next), resets.ask(credentials()))

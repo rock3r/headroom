@@ -160,7 +160,7 @@ internal class JetBrainsAiQuotaReader(
                     "${read.size} quota windows: " +
                         read.joinToString { (source, window) ->
                             "${source.logName} ${formatPercent(window.usedPercent)}"
-                        }
+                        },
                 )
                 return read.map { it.second }.sortedByDescending { it.usedPercent }
             }
@@ -399,7 +399,7 @@ internal class JetBrainsAiQuotaReader(
             refill(refillStep)?.objectOrNull("current") ?: return missing(refillStep, "current")
         val resetsAt =
             (schedule.longOrNull("next") ?: current.longOrNull("until"))?.let(
-                Instant::fromEpochMilliseconds
+                Instant::fromEpochMilliseconds,
             )
         val period =
             schedule
@@ -426,7 +426,7 @@ internal class JetBrainsAiQuotaReader(
             .also { window ->
                 log(
                     "${tagged(tag, "Quota window")}: ${formatPercent(window.usedPercent)} used, " +
-                        "kind ${window.kind}, resets at ${window.resetsAt}, period ${window.length}"
+                        "kind ${window.kind}, resets at ${window.resetsAt}, period ${window.length}",
                 )
             }
     }
