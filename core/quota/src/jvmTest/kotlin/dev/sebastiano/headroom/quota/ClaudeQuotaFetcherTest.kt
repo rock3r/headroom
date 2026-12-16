@@ -158,7 +158,7 @@ class ClaudeQuotaFetcherTest {
     fun `works out a credit's percentage from its dollars when utilization is missing`() = runTest {
         server.enqueueJson(
             """{"iguana_necktie":{"utilization":null,"resets_at":null,""" +
-                """"limit_dollars":100,"used_dollars":25}}"""
+                """"limit_dollars":100,"used_dollars":25}}""",
         )
         server.enqueueJson("{}")
 

@@ -30,7 +30,7 @@ class IslandTouchTest {
             Box(
                 Modifier.size(300.dp, 60.dp)
                     .islandTouch(onTap = { taps++ }, onSwipeUp = { swipesUp++ })
-                    .testTag(PILL)
+                    .testTag(PILL),
             )
         }
     }

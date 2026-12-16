@@ -162,7 +162,7 @@ internal fun List<AccountState>.withGrokReset(): List<AccountState> = map { stat
                 windows =
                     snapshot.windows.map {
                         it.copy(usedPercent = 1.0, resetsAt = it.resetsAt?.plus(7.days))
-                    }
-            )
+                    },
+            ),
     )
 }

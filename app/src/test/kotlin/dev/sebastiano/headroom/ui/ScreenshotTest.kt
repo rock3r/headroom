@@ -15,7 +15,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.percentOffset
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
@@ -100,7 +99,7 @@ class ScreenshotTest {
                                 signInController = signIn,
                                 demo = demo,
                                 settings = settings,
-                            )
+                            ),
                     )
                 }
             }
@@ -143,7 +142,7 @@ class ScreenshotTest {
     fun overviewSortMenu() {
         launch(
             settings =
-                InMemorySettingsRepository(AppSettings(overviewSort = OverviewSort.MostUsedFirst))
+                InMemorySettingsRepository(AppSettings(overviewSort = OverviewSort.MostUsedFirst)),
         )
         // With the clock paused, the scroll never goes idle once the blur runs, so let it run.
         rule.mainClock.autoAdvance = true

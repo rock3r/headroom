@@ -189,7 +189,10 @@ private fun DeviceCodeStep(state: SignInState.DeviceCode, actions: AccountsActio
                     ) {
                         ButtonIcon(HeadroomIcons.OpenInNew)
                         Text(
-                            stringResource(R.string.signin_device_open, host(state.verificationUrl))
+                            stringResource(
+                                R.string.signin_device_open,
+                                host(state.verificationUrl),
+                            ),
                         )
                     }
                 }

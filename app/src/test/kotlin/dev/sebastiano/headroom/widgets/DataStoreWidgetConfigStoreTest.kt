@@ -22,7 +22,7 @@ class DataStoreWidgetConfigStoreTest {
             DataStoreWidgetConfigStore(
                 PreferenceDataStoreFactory.create(scope = backgroundScope) {
                     File(folder.root, "widgets.preferences_pb")
-                }
+                },
             )
         val config =
             WidgetConfig(WidgetStyle.Bars, listOf("a", "b"), WidgetWindow.Session, ColourMode.Mono)

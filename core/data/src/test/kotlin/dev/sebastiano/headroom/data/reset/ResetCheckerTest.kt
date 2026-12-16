@@ -105,8 +105,8 @@ class ResetCheckerTest {
                                     usedPercent = 0.0,
                                     resetsAt = it.resetsAt!!.plus(7.days),
                                 )
-                            }
-                    )
+                            },
+                    ),
             )
         }
     }

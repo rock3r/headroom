@@ -193,7 +193,7 @@ class AccountReorderTest {
                     SemanticsMatcher.expectValue(
                         SemanticsProperties.LiveRegion,
                         LiveRegionMode.Polite,
-                    )
+                    ),
             )
             .assertExists()
 

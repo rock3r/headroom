@@ -202,5 +202,5 @@ private fun periodName(period: ResetPeriod): String =
             ResetPeriod.FourWeeks -> R.string.stats_reset_usage_four_weeks
             ResetPeriod.ThreeMonths -> R.string.stats_reset_usage_three_months
             ResetPeriod.TwelveMonths -> R.string.stats_reset_usage_twelve_months
-        }
+        },
     )

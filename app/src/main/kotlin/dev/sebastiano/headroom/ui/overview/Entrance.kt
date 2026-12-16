@@ -60,7 +60,7 @@ fun StaggeredEntrance(
             modifier.graphicsLayer {
                 alpha = progress.value
                 translationY = (1f - progress.value) * offset
-            }
+            },
     ) {
         content()
     }

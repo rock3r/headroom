@@ -67,7 +67,7 @@ class SettingsTest {
         rule.setContent {
             HeadroomTheme(dynamicColor = false) {
                 HeadroomApp(
-                    graph = testGraph(rule.activity, settings = settings, widgetPinner = pinner)
+                    graph = testGraph(rule.activity, settings = settings, widgetPinner = pinner),
                 )
             }
         }
@@ -169,7 +169,7 @@ class SettingsTest {
         rule
             .onNodeWithText(
                 "Keeps a year of usage for the charts, in less detail as it gets older. " +
-                    "Turn off to keep only the last 60 days."
+                    "Turn off to keep only the last 60 days.",
             )
             .assertIsDisplayed()
         assertTrue(settings.settings.value.keepLongHistory)

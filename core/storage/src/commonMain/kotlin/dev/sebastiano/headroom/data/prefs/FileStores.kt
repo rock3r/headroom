@@ -81,7 +81,7 @@ public class FileResetAttemptStore(path: Path) : ResetAttemptStore {
         file.write(
             attempts.map {
                 StoredAttempt(it.accountId, it.poolId, it.key, it.at.toEpochMilliseconds())
-            }
+            },
         )
     }
 

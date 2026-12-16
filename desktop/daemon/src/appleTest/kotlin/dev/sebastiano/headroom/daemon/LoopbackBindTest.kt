@@ -52,9 +52,10 @@ class LoopbackBindTest {
 
     @Test
     fun theHeaderTerminatorIsOnlyRecognisedOnceComplete() {
-        val partial = "GET /v1/quotas HTTP/1.1\r\nHost: 127.0.0.1".encodeToByteArray()
+        val crlf = "\r\n"
+        val partial = "GET /v1/quotas HTTP/1.1${crlf}Host: 127.0.0.1".encodeToByteArray()
         assertFalse(LoopbackHttp.hasHeaderEnd(partial, partial.size))
-        val complete = "GET /v1/quotas HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n".encodeToByteArray()
+        val complete = "GET /v1/quotas HTTP/1.1${crlf}Host: 127.0.0.1$crlf$crlf".encodeToByteArray()
         assertTrue(LoopbackHttp.hasHeaderEnd(complete, complete.size))
         val splitEnd = "x\r\n\r".encodeToByteArray()
         assertFalse(LoopbackHttp.hasHeaderEnd(splitEnd, splitEnd.size))

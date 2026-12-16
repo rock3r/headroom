@@ -30,7 +30,7 @@ class ResetCenterAskTest {
     private fun pools(cards: Int) =
         ResetAvailability(
             listOf(
-                ResetPool("five_hour", "5-hour limit", cards, ResetScope.of(WindowKind.Session))
+                ResetPool("five_hour", "5-hour limit", cards, ResetScope.of(WindowKind.Session)),
             ),
             canAskForMore = true,
         )

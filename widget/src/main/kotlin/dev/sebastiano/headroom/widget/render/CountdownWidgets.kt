@@ -22,8 +22,8 @@ import androidx.compose.remote.creation.compose.shapes.RemoteRoundedCornerShape
 import androidx.compose.remote.creation.compose.state.rc
 import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.remote.creation.compose.state.rs
+import androidx.compose.remote.creation.compose.text.RemoteFontWeight
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.text.font.FontWeight
 import dev.sebastiano.headroom.widget.Gauge
 import dev.sebastiano.headroom.widget.WidgetUiState
 import kotlin.time.Duration
@@ -90,7 +90,7 @@ internal fun CountdownWidget(
                     text = strings.accountAndTime(next),
                     color = colors.onCountdownContainer,
                     fontSize = render.sp(DETAIL),
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = RemoteFontWeight.SemiBold,
                     modifier =
                         RemoteModifier.clickable(render.taps.openApp(next.accountId)).semantics {
                             contentDescription = strings.openAction(next.name).rs
@@ -140,7 +140,7 @@ internal fun LockScreenWidget(
                     text = render.strings.lockScreenFooter(next),
                     color = colors.onSurfaceVariant,
                     fontSize = render.sp(LOCK_FOOTER),
-                    fontWeight = FontWeight.Medium,
+                    fontWeight = RemoteFontWeight.Medium,
                 )
             }
         }
@@ -183,7 +183,7 @@ private fun LockScreenGauge(
                     text = gauge.shownPercent.toString(),
                     color = colors.onSurface,
                     fontSize = render.sp(LOCK_NUMBER),
-                    fontWeight = FontWeight.ExtraBold,
+                    fontWeight = RemoteFontWeight.ExtraBold,
                 )
             }
         }
@@ -192,7 +192,7 @@ private fun LockScreenGauge(
             colors.onSurfaceVariant,
             render.sp(LOCK_NAME),
             modifier = RemoteModifier.padding(top = render.px(NAME_GAP)),
-            fontWeight = FontWeight.Medium,
+            fontWeight = RemoteFontWeight.Medium,
         )
     }
 }

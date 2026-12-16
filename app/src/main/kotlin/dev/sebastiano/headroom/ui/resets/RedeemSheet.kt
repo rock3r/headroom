@@ -302,7 +302,7 @@ fun RedeemSheetContent(
             modifier =
                 Modifier.fillMaxWidth()
                     .testTag(REDEEM_SHEET_TAG)
-                    .padding(start = 24.dp, end = 24.dp, bottom = 24.dp)
+                    .padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
         ) {
             SheetHeader(summary)
             UsageArea(step, summary, display, refreshing)

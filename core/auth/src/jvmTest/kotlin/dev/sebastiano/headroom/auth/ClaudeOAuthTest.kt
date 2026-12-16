@@ -82,7 +82,7 @@ class ClaudeOAuthTest {
             assertEquals("9d1c250a-e61b-44d9-88ed-5944d1962f5e", values["client_id"])
             assertEquals("code", values["response_type"])
             assertTrue(
-                Regex("^http://localhost:\\d+/callback$").matches(values.getValue("redirect_uri"))
+                Regex("^http://localhost:\\d+/callback$").matches(values.getValue("redirect_uri")),
             )
             assertEquals(
                 "org:create_api_key user:profile user:inference user:sessions:claude_code " +
@@ -177,7 +177,7 @@ class ClaudeOAuthTest {
                 code = 200,
                 body =
                     """{"access_token":"new-access","refresh_token":"new-refresh","expires_in":3600}""",
-            )
+            ),
         )
         val old =
             TokenSet(Provider.Claude, CredentialKind.OAuth, "old", "old-refresh", now)
@@ -200,7 +200,7 @@ class ClaudeOAuthTest {
             MockResponse(
                 code = 400,
                 body = """{"error":"invalid_grant","error_description":"Refresh token revoked"}""",
-            )
+            ),
         )
         val old =
             TokenSet(Provider.Claude, CredentialKind.OAuth, "old", "old-refresh", now)

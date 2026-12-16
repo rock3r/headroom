@@ -47,8 +47,8 @@ class GrokResetsTest {
                 Buffer()
                     .write(
                         GrpcWeb.dataFrame(GrokResetProto.tokensMessage(tokens)) +
-                            GrpcWeb.trailerFrame("grpc-status:$status\r\n")
-                    )
+                            GrpcWeb.trailerFrame("grpc-status:$status\r\n"),
+                    ),
             )
             .build()
 
@@ -97,7 +97,7 @@ class GrokResetsTest {
         server.enqueue(grpcError(16))
         server.enqueue(MockResponse(code = 500))
         server.enqueue(
-            MockResponse.Builder().code(200).body(Buffer().write(byteArrayOf(0, 0, 0, 9))).build()
+            MockResponse.Builder().code(200).body(Buffer().write(byteArrayOf(0, 0, 0, 9))).build(),
         )
 
         repeat(3) { assertEquals(ResetRead.Failed, resets.read(credentials()), "call $it") }

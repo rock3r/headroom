@@ -1,57 +1,57 @@
 [versions]
-agp = "9.4.1"
-playPublisher = "4.1.1"
-kotlin = "2.4.0"
-ksp = "2.3.12"
-detekt = "2.0.0-alpha.6"
-composeRules = "0.6.7"
-ktfmt = "0.27.0"
-roborazzi = "1.75.0"
+agp = "9.5.3"
+playPublisher = "4.1.2"
+kotlin = "2.5.0"
+ksp = "2.3.15"
+detekt = "2.0.0-alpha.8"
+composeRules = "0.7.0"
+ktfmt = "0.29.0"
+roborazzi = "1.82.0"
 
-composeBom = "2026.09.00"
-tracing = "2.0.3"
+composeBom = "2026.12.00"
+tracing = "2.0.5"
 # Matches the Compose runtime the app resolves to. From 1.13 it names composables through AndroidX
 # Tracing 2 instead of a native Perfetto library.
-composeRuntimeTracing = "1.13.0-alpha01"
+composeRuntimeTracing = "1.13.1"
 # Compose's stability annotations, multiplatform, for the shared model. Matches the Compose runtime too.
-composeRuntimeAnnotation = "1.13.0-alpha01"
-material3 = "1.5.0-alpha29"
+composeRuntimeAnnotation = "1.13.1"
+material3 = "1.5.0"
 material3Adaptive = "1.3.0"
-remoteCompose = "1.0.0-alpha20"
+remoteCompose = "1.0.0-alpha25"
 graphicsShapes = "1.1.0"
 activity = "1.14.0-alpha03"
-lifecycle = "2.12.0-alpha04"
+lifecycle = "2.12.0-alpha07"
 coreKtx = "1.19.1"
 browser = "1.10.0"
 credentials = "1.6.0"
-room = "2.8.5"
-# The SQLite version Room 2.8.5 is built against.
-sqlite = "2.6.2"
-datastore = "1.3.0-alpha11"
+room = "3.0.3"
+# The SQLite version Room 3.0.3 is built against.
+sqlite = "2.7.1"
+datastore = "1.3.0"
 work = "2.12.0"
-tink = "1.23.0"
-haze = "2.0.0"
-materialKolor = "5.0.1"
-aboutLibraries = "15.2.0"
+tink = "1.24.0"
+haze = "2.2.0"
+materialKolor = "6.1.0"
+aboutLibraries = "15.3.0"
 reorderable = "3.1.0"
 
 coroutines = "1.11.0"
-serialization = "1.9.0"
+serialization = "1.13.0"
 datetime = "0.8.0"
 atomicfu = "0.33.0"
-okhttp = "5.5.0"
-okio = "3.18.1"
-ktor = "3.6.0"
-kotlinxIo = "0.9.1"
+okhttp = "5.5.1"
+okio = "3.18.2"
+ktor = "3.6.2"
+kotlinxIo = "0.9.3"
 
 junit4 = "4.13.2"
-junit5 = "5.14.4"
-robolectric = "4.17"
+junit5 = "5.14.5"
+robolectric = "4.18.1"
 turbine = "1.2.1"
 androidxTestRunner = "1.7.0"
 androidxTestExtJunit = "1.3.0"
-uiautomator = "2.4.0"
-concurrentFutures = "1.2.0"
+uiautomator = "2.4.1"
+concurrentFutures = "1.3.0"
 
 [libraries]
 androidx-tracing = { module = "androidx.tracing:tracing", version.ref = "tracing" }
@@ -97,11 +97,10 @@ androidx-credentials-play-services-auth = { module = "androidx.credentials:crede
 androidx-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }
 androidx-lifecycle-viewmodel-compose = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "lifecycle" }
 androidx-lifecycle-process = { module = "androidx.lifecycle:lifecycle-process", version.ref = "lifecycle" }
-androidx-room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
-androidx-room-ktx = { module = "androidx.room:room-ktx", version.ref = "room" }
-androidx-room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
+androidx-room-runtime = { module = "androidx.room3:room3-runtime", version.ref = "room" }
+androidx-room-compiler = { module = "androidx.room3:room3-compiler", version.ref = "room" }
 androidx-sqlite-bundled = { module = "androidx.sqlite:sqlite-bundled", version.ref = "sqlite" }
-androidx-room-testing = { module = "androidx.room:room-testing", version.ref = "room" }
+androidx-room-testing = { module = "androidx.room3:room3-testing", version.ref = "room" }
 androidx-datastore-preferences = { module = "androidx.datastore:datastore-preferences", version.ref = "datastore" }
 androidx-datastore-preferences-core = { module = "androidx.datastore:datastore-preferences-core", version.ref = "datastore" }
 androidx-work-runtime = { module = "androidx.work:work-runtime", version.ref = "work" }

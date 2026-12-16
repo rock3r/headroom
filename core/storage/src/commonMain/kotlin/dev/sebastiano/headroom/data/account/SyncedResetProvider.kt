@@ -55,7 +55,7 @@ public class SyncedResetProvider(
             }
         log.debug(
             "${account.provider.id} use account ${ResetLogRedaction.shortHash(account.id)} " +
-                "pool $poolId key ${attemptKey.value}: $outcome"
+                "pool $poolId key ${attemptKey.value}: $outcome",
         )
         return outcome
     }
@@ -77,7 +77,7 @@ public class SyncedResetProvider(
             }
         log.debug(
             "${account.provider.id} check account ${ResetLogRedaction.shortHash(account.id)} " +
-                "pool $poolId key ${attemptKey.value}: $outcome"
+                "pool $poolId key ${attemptKey.value}: $outcome",
         )
         return outcome
     }
@@ -96,7 +96,7 @@ public class SyncedResetProvider(
                     }
             }
         log.debug(
-            "${account.provider.id} ask account ${ResetLogRedaction.shortHash(account.id)}: $outcome"
+            "${account.provider.id} ask account ${ResetLogRedaction.shortHash(account.id)}: $outcome",
         )
         return outcome
     }

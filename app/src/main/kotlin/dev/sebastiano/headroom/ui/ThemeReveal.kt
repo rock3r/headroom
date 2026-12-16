@@ -155,7 +155,7 @@ fun ThemeRevealHost(themeKey: Any, modifier: Modifier = Modifier, content: @Comp
                     layer.record { this@drawWithContent.drawContent() }
                     drawLayer(layer)
                     with(reveal) { drawStill() }
-                }
+                },
         ) {
             content()
         }

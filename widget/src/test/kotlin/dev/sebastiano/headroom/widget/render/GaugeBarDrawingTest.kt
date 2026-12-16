@@ -5,9 +5,9 @@ import android.graphics.Color as AndroidColor
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.RemoteViews
+import androidx.compose.remote.creation.compose.capture.Profile
 import androidx.compose.remote.creation.compose.capture.captureSingleRemoteDocument
-import androidx.compose.remote.creation.compose.capture.createCreationDisplayInfo
-import androidx.compose.remote.creation.compose.capture.createProfile
+import androidx.compose.remote.creation.compose.capture.createRemoteCreationDisplayInfo
 import androidx.compose.remote.creation.compose.layout.RemoteCanvas
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
 import androidx.compose.remote.creation.compose.modifier.fillMaxSize
@@ -58,8 +58,11 @@ class GaugeBarDrawingTest {
             captureSingleRemoteDocument(
                 context,
                 creationDisplayInfo =
-                    createCreationDisplayInfo(context, Size(width.toFloat(), height.toFloat())),
-                profile = createProfile(docApiLevel = 6),
+                    createRemoteCreationDisplayInfo(
+                        context,
+                        Size(width.toFloat(), height.toFloat()),
+                    ),
+                profile = Profile(docApiLevel = 6),
             ) {
                 RemoteCanvas(RemoteModifier.fillMaxSize()) {
                     drawGaugeBar(

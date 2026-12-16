@@ -65,7 +65,7 @@ class UsageHistoryScreenshotTest {
         rule.setContent {
             val baseDensity = LocalDensity.current
             CompositionLocalProvider(
-                LocalDensity provides Density(baseDensity.density, fontScale = fontScale)
+                LocalDensity provides Density(baseDensity.density, fontScale = fontScale),
             ) {
                 HeadroomTheme(darkTheme = dark, dynamicColor = false) {
                     HeadroomApp(
@@ -74,7 +74,7 @@ class UsageHistoryScreenshotTest {
                                 rule.activity,
                                 realAccounts = realAccounts,
                                 real = repo,
-                            )
+                            ),
                     )
                 }
             }
@@ -160,7 +160,7 @@ class UsageHistoryScreenshotTest {
                         listOf(
                             UsagePoint(FIXED_NOW.minus(3.hours), 6.0, resetsAt = reset),
                             UsagePoint(FIXED_NOW, 18.0, resetsAt = reset),
-                        )
+                        ),
                     )
             }
         captureDetail(

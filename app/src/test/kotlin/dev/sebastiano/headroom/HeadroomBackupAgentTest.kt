@@ -26,7 +26,7 @@ class HeadroomBackupAgentTest {
                 restore = {
                     delay(10)
                     completedSynchronously = true
-                }
+                },
             )
 
         agent.onRestoreFinished()

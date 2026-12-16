@@ -54,7 +54,7 @@ public class ZAiQuotaFetcher(
                 planLabel = planLabel,
                 windows = quota.windows,
                 fetchedAt = clock.now(),
-            )
+            ),
         )
     }
 
@@ -68,7 +68,7 @@ public class ZAiQuotaFetcher(
                     url = "$baseUrl$SUBSCRIPTION_PATH",
                     headers = headers,
                     timeout = SUBSCRIPTION_TIMEOUT,
-                )
+                ),
             ) ?: return null
         return parseOrNull {
             quotaJson

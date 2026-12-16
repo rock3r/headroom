@@ -142,14 +142,14 @@ class UsageHistoryModelTest {
                     tScheduledReset.plus(6.hours),
                     usedPercent = 25.0,
                     resetsAt = r2.plus(4.seconds),
-                )
+                ),
             )
             add(
                 UsagePoint(
                     tScheduledReset.plus(12.hours),
                     usedPercent = 62.0,
                     resetsAt = r2.minus(2.seconds),
-                )
+                ),
             )
             // Early redeemed reset mid-week: resetsAt still jitters around r2, usage drops to 0%.
             add(UsagePoint(tEarlyRedeem, usedPercent = 0.0, resetsAt = r2.plus(5.seconds)))
@@ -165,7 +165,7 @@ class UsageHistoryModelTest {
                     histories = mapOf(window.id to points),
                     selectedWindowIds = setOf(window.id),
                     now = now,
-                )
+                ),
             )
         val formatter = ResetFormatter(ZoneOffset.UTC, Locale.UK, is24Hour = true)
         val spec =
@@ -241,7 +241,7 @@ class UsageHistoryModelTest {
                     histories = emptyMap(),
                     selectedWindowIds = null,
                     now = now,
-                )
+                ),
             )
 
         // Primary window leads, followed by the remaining long windows in order.
@@ -269,7 +269,7 @@ class UsageHistoryModelTest {
                 histories = emptyMap(),
                 selectedWindowIds = null,
                 now = now,
-            )
+            ),
         )
     }
 
@@ -289,12 +289,12 @@ class UsageHistoryModelTest {
                                 listOf(
                                     UsagePoint(oldest, 10.0, weeklyReset),
                                     UsagePoint(now, 71.0, weeklyReset),
-                                )
+                                ),
                         ),
                     selectedWindowIds = null,
                     now = now,
                     keepLongHistory = keepLongHistory,
-                )
+                ),
             )
 
         // Short history inside the current period: only Period is available.
@@ -356,7 +356,7 @@ class UsageHistoryModelTest {
                     histories = histories,
                     selectedWindowIds = setOf(primary.id, opus.id),
                     now = now,
-                )
+                ),
             )
         val opusOnly =
             assertNotNull(
@@ -367,7 +367,7 @@ class UsageHistoryModelTest {
                     histories = histories,
                     selectedWindowIds = setOf(opus.id),
                     now = now,
-                )
+                ),
             )
 
         assertEquals(bothShown.availableRanges, opusOnly.availableRanges)
@@ -406,7 +406,7 @@ class UsageHistoryModelTest {
                     histories = mapOf(weekly.id to points),
                     selectedWindowIds = setOf(weekly.id),
                     now = now,
-                )
+                ),
             )
         val formatter = ResetFormatter(ZoneOffset.UTC, Locale.UK, is24Hour = true)
         val monthSpec =
@@ -468,7 +468,7 @@ class UsageHistoryModelTest {
                     histories = mapOf(weekly.id to weeklyPoints, monthly.id to monthlyPoints),
                     selectedWindowIds = setOf(weekly.id, monthly.id),
                     now = now,
-                )
+                ),
             )
         val formatter = ResetFormatter(ZoneOffset.UTC, Locale.UK, is24Hour = true)
         val spec =
@@ -539,7 +539,7 @@ class UsageHistoryModelTest {
         assertEquals("14:00", utc24.format(epochMs))
         assertTrue(
             utc12.format(epochMs).contains("2") &&
-                utc12.format(epochMs).contains("PM", ignoreCase = true)
+                utc12.format(epochMs).contains("PM", ignoreCase = true),
         )
         assertEquals("23:00", tokyo24.format(epochMs))
 
@@ -576,7 +576,7 @@ class UsageHistoryModelTest {
                     selectedWindowIds = setOf(window.id),
                     now = now,
                     dataFrom = now,
-                )
+                ),
             )
         val atSixHours =
             assertNotNull(
@@ -588,7 +588,7 @@ class UsageHistoryModelTest {
                     selectedWindowIds = setOf(window.id),
                     now = now.plus(6.hours),
                     dataFrom = now,
-                )
+                ),
             )
 
         assertEquals(now.plus(6.hours), atSixHours.now)
@@ -627,7 +627,7 @@ class UsageHistoryModelTest {
                     selectedWindowIds = windows.map { it.id }.toSet(),
                     now = now,
                     dataFrom = now,
-                )
+                ),
             )
 
         assertEquals(7, model.windows.size)

@@ -56,7 +56,7 @@ public class CopilotQuotaFetcher(
                 planLabel = root.nonBlankStringOrNull("copilot_plan")?.let(::displayPlanLabel),
                 windows = windows,
                 fetchedAt = clock.now(),
-            )
+            ),
         )
     }
 

@@ -28,7 +28,7 @@ class GrokResetProtoTest {
                 listOf(
                     GrokResetToken("tok-1", Instant.parse("2026-04-10T00:00:00Z")),
                     GrokResetToken("tok-2", Instant.parse("2026-04-20T12:30:00.5Z")),
-                )
+                ),
             )
 
         val tokens = GrokResetProto.readTokens(bytes)

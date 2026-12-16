@@ -102,7 +102,7 @@ private fun OutcomeBlock(
                     Modifier.graphicsLayer { this.alpha = alpha }
                         .then(
                             if (working) Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-                            else Modifier.clearAndSetSemantics {}
+                            else Modifier.clearAndSetSemantics {},
                         ),
             )
         }
@@ -392,7 +392,7 @@ internal fun SignIn(summary: AccountSummary, signInNote: String?, actions: Redee
                 MaterialTheme.colorScheme.onTertiaryContainer,
                 stringResource(R.string.redeem_sign_in_title, service),
                 stringResource(R.string.redeem_sign_in_body, summary.provider.displayName, service),
-            )
+            ),
         ) {
             TextButton(onClick = actions.onClose) { Text(stringResource(R.string.redeem_not_now)) }
             Button(onClick = actions.onSignIn, shapes = ButtonDefaults.shapes()) {

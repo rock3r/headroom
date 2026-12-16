@@ -340,7 +340,7 @@ private fun themeModeLabel(mode: ThemeMode): String =
             ThemeMode.System -> R.string.settings_theme_system
             ThemeMode.Light -> R.string.settings_theme_light
             ThemeMode.Dark -> R.string.settings_theme_dark
-        }
+        },
     )
 
 @Composable
@@ -357,7 +357,7 @@ private fun paletteName(palette: ThemePalette): String =
             ThemePalette.Sky -> R.string.palette_sky
             ThemePalette.Grape -> R.string.palette_grape
             ThemePalette.Bubblegum -> R.string.palette_bubblegum
-        }
+        },
     )
 
 private val SWATCH_SIZE = 48.dp

@@ -47,7 +47,7 @@ class CursorPromptTest {
     fun `a linked Cursor sign-in that read is not asked about`() {
         assertNull(
             state(snapshot = snapshot(Provider.Grok, linked = true, readFailed = false))
-                .cursorPrompt
+                .cursorPrompt,
         )
     }
 
@@ -73,9 +73,9 @@ class CursorPromptTest {
                                 linked = linked,
                                 readFailed = readFailed,
                                 sharesCursorPool = true,
-                            )
+                            ),
                     )
-                    .cursorPrompt
+                    .cursorPrompt,
             )
         }
     }

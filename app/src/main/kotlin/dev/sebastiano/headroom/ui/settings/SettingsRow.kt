@@ -44,7 +44,7 @@ internal fun SettingsRow(
 ) {
     val colors =
         ListItemDefaults.segmentedColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
         )
     val shapes = ListItemDefaults.segmentedShapes(index = index, count = count)
     val highlighted =

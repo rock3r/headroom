@@ -44,7 +44,7 @@ private constructor(internal val client: HttpClient, private val ownsClient: Boo
      * A client whose call, and each of its connect, read and write steps, fails after [timeout].
      */
     public constructor(
-        timeout: Duration = DEFAULT_TIMEOUT
+        timeout: Duration = DEFAULT_TIMEOUT,
     ) : this(
         if (timeout == DEFAULT_TIMEOUT) sharedClient else httpClient(timeout),
         ownsClient = timeout != DEFAULT_TIMEOUT,
@@ -72,7 +72,7 @@ private constructor(internal val client: HttpClient, private val ownsClient: Boo
                             ByteArrayContent(
                                 body.encodeToByteArray(),
                                 request.contentType?.let(ContentType::parse),
-                            )
+                            ),
                         )
                     }
                 }

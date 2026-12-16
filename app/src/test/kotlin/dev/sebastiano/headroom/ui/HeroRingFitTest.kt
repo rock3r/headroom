@@ -51,9 +51,9 @@ class HeroRingFitTest {
                                         snapshot.windows.map {
                                             if (it.id == "seven_day") it.copy(usedPercent = 100.0)
                                             else it
-                                        }
+                                        },
                                 )
-                            }
+                            },
                     )
             }
         rule.setContent {

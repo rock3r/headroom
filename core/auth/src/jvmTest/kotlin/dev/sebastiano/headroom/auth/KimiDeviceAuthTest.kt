@@ -49,7 +49,7 @@ class KimiDeviceAuthTest {
                         """"verification_uri":"https://www.kimi.com/device",""" +
                         """"verification_uri_complete":"https://www.kimi.com/device?user_code=K-1",""" +
                         """"expires_in":600,"interval":0}""",
-            )
+            ),
         )
 
         val grant = kimi.requestCode()
@@ -75,7 +75,7 @@ class KimiDeviceAuthTest {
                 body =
                     """{"user_code":"K","device_code":"d",""" +
                         """"verification_uri_complete":"https://www.kimi.com/device?c=K"}""",
-            )
+            ),
         )
         val grant = kimi.requestCode()
         assertEquals("https://www.kimi.com/device?c=K", grant.verificationUri)
@@ -114,7 +114,7 @@ class KimiDeviceAuthTest {
             MockResponse(
                 code = 400,
                 body = """{"error":"invalid_client","error_description":"x"}""",
-            )
+            ),
         )
         assertFailsWith<AuthException.Rejected> { kimi.poll(grant()) }
     }
@@ -125,7 +125,7 @@ class KimiDeviceAuthTest {
             MockResponse(
                 code = 200,
                 body = """{"access_token":"ka","refresh_token":"kr","expires_in":900}""",
-            )
+            ),
         )
 
         val tokens = (kimi.poll(grant()) as DevicePoll.Authorized).tokens
@@ -142,7 +142,7 @@ class KimiDeviceAuthTest {
             MockResponse(
                 code = 200,
                 body = """{"access_token":"new","refresh_token":"new-r","expires_in":0}""",
-            )
+            ),
         )
         val old = TokenSet(Provider.Kimi, CredentialKind.OAuth, "old", "kr", now).toCredential("k")
 

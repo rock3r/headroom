@@ -143,7 +143,7 @@ class HookMergeTest {
     fun uninstallWithoutTheMarkerLeavesTheConfigAlone() {
         val plan =
             HookMerge.uninstall(
-                """{"hooks":{"UserPromptSubmit":[{"hooks":[{"command":"other"}]}]}}"""
+                """{"hooks":{"UserPromptSubmit":[{"hooks":[{"command":"other"}]}]}}""",
             )
 
         assertEquals(HookAction.LeftAlone, plan.action)

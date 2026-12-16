@@ -201,7 +201,7 @@ class WidgetUiStateTest {
     fun `attention follows pace and nearly full windows`() {
         val bars =
             assertIs<WidgetUiState.Bars>(
-                map(WidgetConfig(WidgetStyle.Bars), size = WidgetSize(280f, 400f))
+                map(WidgetConfig(WidgetStyle.Bars), size = WidgetSize(280f, 400f)),
             )
 
         assertEquals(
@@ -219,7 +219,7 @@ class WidgetUiStateTest {
     fun `bars carry a pace tick for long windows and none for sessions`() {
         val weekly =
             assertIs<WidgetUiState.Bars>(
-                map(WidgetConfig(WidgetStyle.Bars, accountIds = listOf("demo-claude")))
+                map(WidgetConfig(WidgetStyle.Bars, accountIds = listOf("demo-claude"))),
             )
         val session =
             assertIs<WidgetUiState.Bars>(
@@ -228,8 +228,8 @@ class WidgetUiStateTest {
                         WidgetStyle.Bars,
                         accountIds = listOf("demo-claude"),
                         window = WidgetWindow.Session,
-                    )
-                )
+                    ),
+                ),
             )
 
         // 3988 minutes before the end of a 7-day window: 6092 of 10080 minutes elapsed.
@@ -266,7 +266,7 @@ class WidgetUiStateTest {
 
         val bars =
             assertIs<WidgetUiState.Bars>(
-                map(config, DemoData.manyAccounts(now), WidgetSize(280f, 110f))
+                map(config, DemoData.manyAccounts(now), WidgetSize(280f, 110f)),
             )
 
         assertEquals(order, bars.gauges.map { it.accountId })
@@ -286,7 +286,7 @@ class WidgetUiStateTest {
     fun `single shape shows the reset time for weekly and the time left for sessions`() {
         val weekly =
             assertIs<WidgetUiState.SingleShape>(
-                map(WidgetConfig(WidgetStyle.Shape, accountIds = listOf("demo-codex")))
+                map(WidgetConfig(WidgetStyle.Shape, accountIds = listOf("demo-codex"))),
             )
         val session =
             assertIs<WidgetUiState.SingleShape>(
@@ -295,8 +295,8 @@ class WidgetUiStateTest {
                         WidgetStyle.Shape,
                         accountIds = listOf("demo-codex"),
                         window = WidgetWindow.Session,
-                    )
-                )
+                    ),
+                ),
             )
 
         assertEquals(UsageShape.Cookie, weekly.gauge.shape)
@@ -319,7 +319,7 @@ class WidgetUiStateTest {
         val all = assertIs<WidgetUiState.Countdown>(map(WidgetConfig(WidgetStyle.Countdown)))
         val onlyClaude =
             assertIs<WidgetUiState.Countdown>(
-                map(WidgetConfig(WidgetStyle.Countdown, accountIds = listOf("demo-claude")))
+                map(WidgetConfig(WidgetStyle.Countdown, accountIds = listOf("demo-claude"))),
             )
 
         assertEquals("demo-grok", all.next?.accountId)
@@ -370,7 +370,7 @@ class WidgetUiStateTest {
     fun `countdown falls back to a monthly reset when there is no weekly one`() {
         val copilot =
             assertIs<WidgetUiState.Countdown>(
-                map(WidgetConfig(WidgetStyle.Countdown, accountIds = listOf("demo-copilot")))
+                map(WidgetConfig(WidgetStyle.Countdown, accountIds = listOf("demo-copilot"))),
             )
 
         assertEquals(GaugeWindow.Monthly, copilot.next?.window)
@@ -381,7 +381,7 @@ class WidgetUiStateTest {
         WidgetStyle.entries.forEach { style ->
             val lock =
                 assertIs<WidgetUiState.LockScreen>(
-                    map(WidgetConfig(style), host = WidgetHostCategory.Keyguard)
+                    map(WidgetConfig(style), host = WidgetHostCategory.Keyguard),
                 )
 
             assertEquals(
@@ -404,7 +404,7 @@ class WidgetUiStateTest {
                     ),
                     demo + second,
                     size = WidgetSize(280f, 400f),
-                )
+                ),
             )
 
         assertEquals(listOf("sam@example.com", "work", "Codex"), bars.gauges.map { it.name })
@@ -427,7 +427,7 @@ class WidgetUiStateTest {
                     ),
                     demo + named,
                     size = WidgetSize(280f, 400f),
-                )
+                ),
             )
 
         assertEquals(listOf("sam@example.com", "Work", "Codex"), bars.gauges.map { it.name })
@@ -527,7 +527,7 @@ class WidgetUiStateTest {
                     pool(4, ResetPoolStatus.Queued),
                     pool(8, ResetPoolStatus.Paused),
                     pool(16, ResetPoolStatus.NotUsableYet),
-                )
+                ),
             )
         val config = WidgetConfig(WidgetStyle.Bars, accountIds = listOf("demo-codex"))
 
@@ -547,7 +547,7 @@ class WidgetUiStateTest {
         val none = assertIs<WidgetUiState.Bars>(map(config)).gauges
         val expired =
             assertIs<WidgetUiState.Bars>(
-                    map(config, DemoData.accountsWithExpiredSignIn(now).withResets("demo-claude"))
+                    map(config, DemoData.accountsWithExpiredSignIn(now).withResets("demo-claude")),
                 )
                 .gauges
 
@@ -561,7 +561,7 @@ class WidgetUiStateTest {
 
         val ring =
             assertIs<WidgetUiState.SingleRing>(
-                map(config, demo.withResets(), WidgetSize(160f, 160f))
+                map(config, demo.withResets(), WidgetSize(160f, 160f)),
             )
 
         assertEquals(2, ring.gauge.resetsAvailable)
@@ -574,7 +574,7 @@ class WidgetUiStateTest {
 
         val single =
             assertIs<WidgetUiState.SingleShape>(
-                map(WidgetConfig(WidgetStyle.Shape, listOf("demo-codex")), accounts)
+                map(WidgetConfig(WidgetStyle.Shape, listOf("demo-codex")), accounts),
             )
         val grid = assertIs<WidgetUiState.ShapeGrid>(map(WidgetConfig(WidgetStyle.Shape), accounts))
 

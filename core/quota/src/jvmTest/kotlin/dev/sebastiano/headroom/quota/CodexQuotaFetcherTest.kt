@@ -174,7 +174,7 @@ class CodexQuotaFetcherTest {
             {"plan_type": "pro", "rate_limit": {"primary_window": {"used_percent": 10,
               "reset_at": 9223372036854775807, "limit_window_seconds": 18000}}}
             """
-                .trimIndent()
+                .trimIndent(),
         )
 
         val failure = assertIs<QuotaResult.Failure>(fetcher.fetch(credentials()))

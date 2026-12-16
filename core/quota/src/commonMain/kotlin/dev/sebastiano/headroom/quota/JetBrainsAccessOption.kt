@@ -93,7 +93,7 @@ internal sealed class JetBrainsQuotaSource(
  * license id is read as a license. No more than [MAX_QUOTA_SOURCES] are read.
  */
 internal fun quotaSources(
-    options: List<JetBrainsAccessOption>
+    options: List<JetBrainsAccessOption>,
 ): List<IndexedValue<JetBrainsQuotaSource>> =
     options
         .mapIndexedNotNull { index, option ->

@@ -24,7 +24,7 @@ import kotlinx.coroutines.launch
  */
 class DemoWidgetsReceiver(
     /** A parameter so tests could replace it; the system uses the no-argument constructor. */
-    private val dispatcher: CoroutineDispatcher = Dispatchers.Default
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val app = context.applicationContext as? HeadroomApplication ?: return

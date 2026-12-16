@@ -467,7 +467,7 @@ class SignInManagerTest {
             val accounts = MemoryAccounts()
             val manager = SignInManager(store, accounts) { "z1" }
             manager.complete(
-                zCodeTokens.copy(kind = CredentialKind.ApiKey, accessToken = "api-key")
+                zCodeTokens.copy(kind = CredentialKind.ApiKey, accessToken = "api-key"),
             )
             manager.signInToZCode("z1", zCodeTokens.copy(label = "ada@example.com"))
             accounts.refreshed.clear()
@@ -498,8 +498,8 @@ class SignInManagerTest {
 
                     override suspend fun fetch(credentials: ProviderCredentials): QuotaResult =
                         onFetch(credentials)
-                }
-            )
+                },
+            ),
         )
 
     private val openCodeSnapshot =

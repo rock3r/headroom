@@ -20,7 +20,7 @@ class ResetDetectorTest {
             ResetDetector.hasReset(
                 before = weekly(88.0),
                 after = weekly(0.0, resetsAt.plus(7.days)),
-            )
+            ),
         )
     }
 
@@ -30,7 +30,7 @@ class ResetDetectorTest {
             ResetDetector.hasReset(
                 before = weekly(88.0),
                 after = weekly(91.0, resetsAt.plus(7.days)),
-            )
+            ),
         )
     }
 

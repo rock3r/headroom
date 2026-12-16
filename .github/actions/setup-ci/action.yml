@@ -13,7 +13,7 @@ inputs:
   android-packages:
     description: Android SDK packages to install
     required: false
-    default: "platforms;android-37.0 build-tools;37.0.0"
+    default: "platforms;android-37.2 build-tools;37.0.0"
 
 runs:
   using: composite

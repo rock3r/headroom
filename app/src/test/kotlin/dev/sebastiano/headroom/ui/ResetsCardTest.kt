@@ -84,8 +84,8 @@ class ResetsCardTest {
                     ResetScenarios.grokPool(FIXED_NOW)
                         .pools
                         .single()
-                        .copy(available = 0, expiries = emptyList())
-                )
+                        .copy(available = 0, expiries = emptyList()),
+                ),
             ),
         )
 

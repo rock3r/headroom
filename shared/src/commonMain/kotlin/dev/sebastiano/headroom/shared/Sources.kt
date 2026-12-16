@@ -74,7 +74,7 @@ internal class Sources(
                             clock(),
                             zone(),
                             retention,
-                        )
+                        ),
                     )
                 } else {
                     real.history(accountId, window.id)

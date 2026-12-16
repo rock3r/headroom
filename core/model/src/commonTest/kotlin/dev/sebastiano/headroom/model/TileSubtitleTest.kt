@@ -34,7 +34,7 @@ class TileSubtitleTest {
     fun `no accounts means no subtitle so the tile falls back to its own line`() {
         assertNull(TileSubtitle.of(TileSubtitleMode.NextReset, emptyList(), now, QuotaDisplay.Used))
         assertNull(
-            TileSubtitle.of(TileSubtitleMode.TightestQuota, emptyList(), now, QuotaDisplay.Used)
+            TileSubtitle.of(TileSubtitleMode.TightestQuota, emptyList(), now, QuotaDisplay.Used),
         )
     }
 }

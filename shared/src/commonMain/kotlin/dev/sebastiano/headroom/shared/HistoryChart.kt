@@ -36,7 +36,7 @@ public data class HistoryChartUi(
                 compareBy<HistoryWindowUi> {
                         it.summary.endEpochSeconds - it.summary.startEpochSeconds
                     }
-                    .thenBy { !it.isPrimary }
+                    .thenBy { !it.isPrimary },
             )
 
     /** Where [range] starts, in epoch seconds, with [shownIds] toggled on. */
@@ -185,6 +185,6 @@ internal object HistoryMapping {
     private fun shortest(windows: List<HistoryWindowUi>): HistoryWindowUi =
         windows.minWith(
             compareBy<HistoryWindowUi> { it.summary.endEpochSeconds - it.summary.startEpochSeconds }
-                .thenBy { !it.isPrimary }
+                .thenBy { !it.isPrimary },
         )
 }

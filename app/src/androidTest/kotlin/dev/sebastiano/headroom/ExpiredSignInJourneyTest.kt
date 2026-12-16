@@ -45,7 +45,7 @@ class ExpiredSignInJourneyTest {
         val app = rule.activity.application as HeadroomApplication
         rule.runOnUiThread {
             app.graph.demoAccounts?.set(
-                DemoData.accountsWithExpiredSignIn(E2eApplication.FIXED_NOW)
+                DemoData.accountsWithExpiredSignIn(E2eApplication.FIXED_NOW),
             )
         }
 

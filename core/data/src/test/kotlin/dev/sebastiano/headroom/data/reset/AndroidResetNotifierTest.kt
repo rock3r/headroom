@@ -60,7 +60,7 @@ class AndroidResetNotifierTest {
                     "weekly_resets",
                     "Weekly resets",
                     NotificationManager.IMPORTANCE_DEFAULT,
-                )
+                ),
             )
 
             AndroidResetNotifier(context, ZoneId.of("UTC"))
@@ -81,7 +81,7 @@ class AndroidResetNotifierTest {
                 "sign_in_watch",
                 "Signing in",
                 NotificationManager.IMPORTANCE_LOW,
-            )
+            ),
         )
 
         AndroidResetNotifier(context, ZoneId.of("UTC"))

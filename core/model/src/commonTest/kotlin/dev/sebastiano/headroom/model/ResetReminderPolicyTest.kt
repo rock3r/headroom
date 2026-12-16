@@ -108,7 +108,7 @@ class ResetReminderPolicyTest {
                     state(
                         Provider.Claude,
                         pool(tomorrow, status = ResetPoolStatus.WaitingForLimit),
-                    )
+                    ),
                 ),
                 AppSettings(),
                 now,
@@ -160,7 +160,7 @@ class ResetReminderPolicyTest {
         val resets = expiring(tomorrow)
 
         assertNull(
-            ResetReminderPolicy.nextCheck(resets, resets.map { it.key }.toSet(), null, now, zone)
+            ResetReminderPolicy.nextCheck(resets, resets.map { it.key }.toSet(), null, now, zone),
         )
     }
 

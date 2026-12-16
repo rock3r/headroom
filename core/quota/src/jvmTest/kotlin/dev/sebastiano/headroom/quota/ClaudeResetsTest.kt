@@ -96,7 +96,7 @@ class ClaudeResetsTest {
             cedarEmber(
                 """"cedar_ember":{"eligible":true,"next_grant_id":"g","grants":[
                 {"id":"g","label":"G","resets_total":1,"resets_left":1,"clears":["seven_day"],
-                "paused":false,"usable_now":false,"use_requires_limit":true}]}"""
+                "paused":false,"usable_now":false,"use_requires_limit":true}]}""",
             )
 
         assertEquals(ResetPoolStatus.WaitingForLimit, availability(body)!!.pools.single().status)
@@ -109,7 +109,7 @@ class ClaudeResetsTest {
                 cedarEmber(
                     """"cedar_ember":{"eligible":true,"next_grant_id":"g","grants":[
                     {"id":"g","label":"G","resets_total":1,"resets_left":1,"clears":["seven_day"],
-                    "paused":false,"usable_now":false,"use_requires_limit":false}]}"""
+                    "paused":false,"usable_now":false,"use_requires_limit":false}]}""",
                 )
 
             assertEquals(ResetPoolStatus.NotUsableYet, availability(body)!!.pools.single().status)
@@ -122,7 +122,7 @@ class ClaudeResetsTest {
                 """"cedar_ember":{"eligible":true,"next_grant_id":"g","grants":[
                 {"id":"g","label":"G","resets_total":1,"resets_left":1,"clears":["seven_day"],
                 "starts_at":"2026-04-04T00:00:00Z","paused":false,"usable_now":true,
-                "use_requires_limit":true}]}"""
+                "use_requires_limit":true}]}""",
             )
 
         assertEquals(ResetPoolStatus.NotUsableYet, availability(body)!!.pools.single().status)
@@ -135,7 +135,7 @@ class ClaudeResetsTest {
         listOf("surface", "config_off", "no_grant", "cli_version", "unavailable").forEach {
             assertNull(
                 availability(
-                    cedarEmber(""""cedar_ember":{"eligible":false,"ineligible_reason":"$it"}""")
+                    cedarEmber(""""cedar_ember":{"eligible":false,"ineligible_reason":"$it"}"""),
                 ),
                 it,
             )
@@ -147,7 +147,7 @@ class ClaudeResetsTest {
         listOf("tier", "seat", "tenure").forEach {
             val availability =
                 availability(
-                    cedarEmber(""""cedar_ember":{"eligible":false,"ineligible_reason":"$it"}""")
+                    cedarEmber(""""cedar_ember":{"eligible":false,"ineligible_reason":"$it"}"""),
                 )!!
             assertTrue(availability.pools.isEmpty(), it)
             assertTrue(availability.ineligibleReason!!.isNotBlank(), it)
@@ -158,7 +158,7 @@ class ClaudeResetsTest {
     fun `logs the reason Claude gives for an account outside the program`() = runTest {
         listOf("cli_version", "surface", "tier").forEach {
             availability(
-                cedarEmber(""""cedar_ember":{"eligible":false,"ineligible_reason":"$it"}""")
+                cedarEmber(""""cedar_ember":{"eligible":false,"ineligible_reason":"$it"}"""),
             )
 
             assertTrue(log.debugs.last().contains("ineligible $it"), log.debugs.last())
@@ -170,7 +170,7 @@ class ClaudeResetsTest {
     fun `logs a strange ineligible reason without its text`() = runTest {
         val reason = "user@example.com eyJhbGciOiJIUzI1NiJ9.e30.sig"
         availability(
-            cedarEmber(""""cedar_ember":{"eligible":false,"ineligible_reason":"$reason"}""")
+            cedarEmber(""""cedar_ember":{"eligible":false,"ineligible_reason":"$reason"}"""),
         )
 
         assertTrue(log.debugs.last().contains("ineligible other"), log.debugs.last())

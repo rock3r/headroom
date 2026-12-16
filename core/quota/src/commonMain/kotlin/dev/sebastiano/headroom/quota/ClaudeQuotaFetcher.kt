@@ -56,7 +56,7 @@ public class ClaudeQuotaFetcher(
                 planLabel = planLabel,
                 windows = usage.windows,
                 fetchedAt = clock.now(),
-            )
+            ),
         )
     }
 
@@ -71,7 +71,7 @@ public class ClaudeQuotaFetcher(
                             "Content-Type" to "application/json",
                         ),
                     timeout = PROFILE_TIMEOUT,
-                )
+                ),
             ) ?: return null
         return parseOrNull {
             val organization =

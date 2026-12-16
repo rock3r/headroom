@@ -39,7 +39,7 @@ class SharedPreferencesResetReminderLedgerTest {
     fun `a new save replaces what was stored`() {
         val ledger = SharedPreferencesResetReminderLedger(context)
         ledger.save(
-            ReminderRecord(mapOf("old" to Instant.fromEpochSeconds(0)), LocalDate(2026, 10, 9))
+            ReminderRecord(mapOf("old" to Instant.fromEpochSeconds(0)), LocalDate(2026, 10, 9)),
         )
         val next =
             ReminderRecord(

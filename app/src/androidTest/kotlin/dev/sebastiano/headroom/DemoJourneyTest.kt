@@ -87,7 +87,7 @@ class DemoJourneyTest {
             .onAllNodes(
                 hasText(text) and
                     androidx.compose.ui.test.hasAnyAncestor(
-                        hasTestTag(accountCardTag("demo-claude"))
+                        hasTestTag(accountCardTag("demo-claude")),
                     ),
                 useUnmergedTree = true,
             )

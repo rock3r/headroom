@@ -63,7 +63,7 @@ class CopilotDeviceAuthTest {
                     """{"device_code":"dc-1","user_code":"WDJB-MJHT",""" +
                         """"verification_uri":"https://github.com/login/device",""" +
                         """"expires_in":899,"interval":5}""",
-            )
+            ),
         )
 
         val grant = copilot.requestCode()
@@ -89,7 +89,7 @@ class CopilotDeviceAuthTest {
                 code = 200,
                 body =
                     """{"device_code":"d","user_code":"u","verification_uri":"javascript:alert(1)"}""",
-            )
+            ),
         )
         assertFailsWith<AuthException.InvalidResponse> { copilot.requestCode() }
     }
@@ -109,7 +109,7 @@ class CopilotDeviceAuthTest {
             MockResponse(
                 code = 200,
                 body = """{"error":"access_denied","error_description":"Denied"}""",
-            )
+            ),
         )
         assertIs<DevicePoll.Denied>(copilot.poll(grant()))
 
@@ -131,7 +131,7 @@ class CopilotDeviceAuthTest {
             MockResponse(
                 code = 200,
                 body = """{"access_token":"gho_github","token_type":"bearer"}""",
-            )
+            ),
         )
         server.enqueue(copilotToken())
 

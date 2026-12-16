@@ -113,8 +113,8 @@ class HomeViewModelTest {
             val settings =
                 InMemorySettingsRepository(
                     dev.sebastiano.headroom.model.AppSettings(
-                        overviewSort = OverviewSort.LatestResetFirst
-                    )
+                        overviewSort = OverviewSort.LatestResetFirst,
+                    ),
                 )
             val sorted = sortingViewModel(settings)
             assertFalse(sorted.state.value.sortLoaded)
@@ -354,10 +354,10 @@ class HomeViewModelTest {
                                             usedPercent = 1.0,
                                             resetsAt = it.resetsAt?.plus(7.days),
                                         )
-                                    }
-                            )
+                                    },
+                            ),
                     )
-                }
+                },
             )
             runCurrent()
             val grok = viewModel.state.value.accounts.first { it.id == "demo-grok" }

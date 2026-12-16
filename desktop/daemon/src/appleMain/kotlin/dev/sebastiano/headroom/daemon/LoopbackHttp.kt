@@ -145,10 +145,13 @@ public class LoopbackHttp(private val handler: (LocalRequest) -> LocalResponse) 
     private fun writeResponse(client: Int, response: LocalResponse) {
         val body = response.body.encodeToByteArray()
         val head =
-            "HTTP/1.1 ${response.status} ${reason(response.status)}\r\n" +
-                "Content-Type: ${response.contentType}\r\n" +
-                "Content-Length: ${body.size}\r\n" +
-                "Connection: close\r\n\r\n"
+            listOf(
+                    "HTTP/1.1 ${response.status} ${reason(response.status)}",
+                    "Content-Type: ${response.contentType}",
+                    "Content-Length: ${body.size}",
+                    "Connection: close",
+                )
+                .joinToString("\r\n", postfix = "\r\n\r\n")
         val bytes = head.encodeToByteArray() + body
         bytes.usePinned { pinned ->
             var sent = 0

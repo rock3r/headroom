@@ -39,7 +39,7 @@ class KtorQuotaHttpClientTest {
             QuotaHttpRequest(
                 url = server.url("/v1/usage").toString(),
                 headers = mapOf("Authorization" to "Bearer test-token", "Accept" to "text/plain"),
-            )
+            ),
         )
 
         val recorded = server.takeRequest()
@@ -57,7 +57,7 @@ class KtorQuotaHttpClientTest {
                 .code(200)
                 .addHeader("Content-Type", "application/grpc-web+proto")
                 .body(okio.Buffer().write(answer))
-                .build()
+                .build(),
         )
         val sent = byteArrayOf(0, 0, 0, 0, 0)
 
@@ -68,7 +68,7 @@ class KtorQuotaHttpClientTest {
                     method = "POST",
                     headers = mapOf("Content-Type" to "application/grpc-web+proto"),
                     binaryBody = BinaryBody(sent),
-                )
+                ),
             )
 
         val recorded = server.takeRequest()
@@ -84,7 +84,7 @@ class KtorQuotaHttpClientTest {
                 .code(429)
                 .addHeader("Retry-After", "30")
                 .body("""{"error":"slow down"}""")
-                .build()
+                .build(),
         )
 
         val response = client.execute(QuotaHttpRequest(url = server.url("/").toString()))
@@ -102,7 +102,7 @@ class KtorQuotaHttpClientTest {
             QuotaHttpRequest(
                 url = server.url("/profile").toString(),
                 headers = mapOf("Content-Type" to "application/json"),
-            )
+            ),
         )
 
         val recorded = server.takeRequest()
@@ -121,7 +121,7 @@ class KtorQuotaHttpClientTest {
                 method = "POST",
                 headers = mapOf("Content-Type" to "application/json"),
                 body = """{"hello":"world"}""",
-            )
+            ),
         )
 
         val recorded = server.takeRequest()
@@ -149,7 +149,7 @@ class KtorQuotaHttpClientTest {
                 .code(200)
                 .body("{}")
                 .headersDelay(500, TimeUnit.MILLISECONDS)
-                .build()
+                .build(),
         )
 
         val response = client.execute(QuotaHttpRequest(url = server.url("/").toString()))
@@ -160,7 +160,7 @@ class KtorQuotaHttpClientTest {
     @Test
     fun `applies the per-request timeout`() = runTest {
         server.enqueue(
-            MockResponse.Builder().code(200).body("{}").headersDelay(2, TimeUnit.SECONDS).build()
+            MockResponse.Builder().code(200).body("{}").headersDelay(2, TimeUnit.SECONDS).build(),
         )
 
         assertFailsWith<IOException> {
@@ -168,7 +168,7 @@ class KtorQuotaHttpClientTest {
                 QuotaHttpRequest(
                     url = server.url("/").toString(),
                     timeout = 200.milliseconds,
-                )
+                ),
             )
         }
     }
@@ -185,7 +185,7 @@ class KtorQuotaHttpClientTest {
                     method = "POST",
                     headers = mapOf("Content-Type" to "application/json"),
                     body = "{}",
-                )
+                ),
             )
 
         assertEquals(200, response.statusCode)
@@ -210,7 +210,7 @@ class KtorQuotaHttpClientTest {
                     method = "POST",
                     headers = mapOf("Content-Type" to "application/json"),
                     body = "{\"a\":1}",
-                )
+                ),
             )
 
         assertEquals(200, response.statusCode)
@@ -235,7 +235,7 @@ class KtorQuotaHttpClientTest {
                 MockResponse.Builder()
                     .code(307)
                     .addHeader("Location", destination.url("/moved"))
-                    .build()
+                    .build(),
             )
             destination.enqueue(MockResponse(code = 200, body = "done"))
 
@@ -246,7 +246,7 @@ class KtorQuotaHttpClientTest {
                         method = "POST",
                         headers = mapOf("Authorization" to "Bearer fixture-token"),
                         body = "{}",
-                    )
+                    ),
                 )
 
             assertEquals(200, response.statusCode)
@@ -266,7 +266,7 @@ class KtorQuotaHttpClientTest {
                 method = "POST",
                 headers = mapOf("Authorization" to "Bearer fixture-token"),
                 body = "{}",
-            )
+            ),
         )
 
         server.takeRequest()
@@ -285,7 +285,7 @@ class KtorQuotaHttpClientTest {
                         url = server.url("/original").toString(),
                         method = method,
                         body = if (method == "POST") "{}" else null,
-                    )
+                    ),
                 )
 
             assertEquals(200, response.statusCode)
@@ -306,7 +306,7 @@ class KtorQuotaHttpClientTest {
             QuotaHttpRequest(
                 url = server.url("/profile").toString(),
                 headers = mapOf("Content-Type" to "application/json"),
-            )
+            ),
         )
 
         server.takeRequest()
@@ -334,7 +334,7 @@ class KtorQuotaHttpClientTest {
                         url = server.url("/redeem").toString(),
                         method = "POST",
                         body = "{}",
-                    )
+                    ),
                 )
 
             assertEquals(2, contexts.size)

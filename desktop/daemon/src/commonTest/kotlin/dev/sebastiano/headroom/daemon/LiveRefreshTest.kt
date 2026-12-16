@@ -74,7 +74,7 @@ class LiveRefreshTest {
 
                                 override suspend fun read(credentials: ProviderCredentials) =
                                     ResetRead.Failed
-                            }
+                            },
                     ),
             )
         val reading =
@@ -106,7 +106,7 @@ class LiveRefreshTest {
                             (fetcher.fetch(ProviderCredentials("old")) as QuotaResult.Success)
                                 .snapshot
                         },
-                )
+                ),
             )
 
         val reading =
@@ -155,10 +155,10 @@ class LiveRefreshTest {
                                     usedPercent = usedPercent,
                                     resetsAt = now + 2.days,
                                     length = 7.days,
-                                )
+                                ),
                             ),
                         fetchedAt = now,
-                    )
+                    ),
                 )
         }
 
@@ -184,9 +184,9 @@ class LiveRefreshTest {
                                 available = available,
                                 scope = ResetScope.Unknown,
                                 status = ResetPoolStatus.Ready,
-                            )
-                        )
-                    )
+                            ),
+                        ),
+                    ),
                 )
         }
 }

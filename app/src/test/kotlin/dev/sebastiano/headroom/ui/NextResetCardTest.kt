@@ -11,7 +11,6 @@ import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.percentOffset
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import dev.sebastiano.headroom.designsystem.HeadroomTheme
@@ -34,7 +33,7 @@ private fun drifting(drifts: Boolean) =
     SemanticsMatcher.expectValue(NextResetDecorationDriftKey, drifts)
 
 private fun AndroidComposeTestRule<*, ComponentActivity>.launchOverview(
-    reduceMotion: Boolean = false
+    reduceMotion: Boolean = false,
 ) {
     setContent {
         HeadroomTheme(dynamicColor = false, reduceMotion = reduceMotion) {

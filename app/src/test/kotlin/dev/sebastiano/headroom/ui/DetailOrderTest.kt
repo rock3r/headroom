@@ -50,7 +50,7 @@ class DetailOrderTest {
                             rule.activity,
                             realAccounts = DemoData.accounts(FIXED_NOW),
                             resetProvider = provider,
-                        )
+                        ),
                 )
             }
         }

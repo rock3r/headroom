@@ -24,7 +24,7 @@ internal constructor(
     private val gateway: (Context) -> AppWidgetGateway = ::SystemAppWidgetGateway,
     private val render: WidgetRender = { context, state, appWidgetId, size, palette ->
         WidgetRenderer.remoteViews(
-            WidgetRenderer.capture(context, state, appWidgetId, size, palette)
+            WidgetRenderer.capture(context, state, appWidgetId, size, palette),
         )
     },
 ) {
@@ -151,7 +151,7 @@ internal fun Bundle.widgetSizes(): List<WidgetSize> {
 internal fun Map<WidgetSize, RemoteViews>.toRemoteViews(): RemoteViews =
     values.singleOrNull()
         ?: RemoteViews(
-            entries.associate { (size, views) -> SizeF(size.widthDp, size.heightDp) to views }
+            entries.associate { (size, views) -> SizeF(size.widthDp, size.heightDp) to views },
         )
 
 internal fun Bundle.hostCategory(): WidgetHostCategory =

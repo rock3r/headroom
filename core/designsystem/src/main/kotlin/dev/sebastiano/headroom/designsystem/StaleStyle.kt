@@ -42,7 +42,7 @@ fun Modifier.stale(stale: Boolean): Modifier {
                     alpha = StaleStyle.ALPHA
                     colorFilter =
                         ColorFilter.colorMatrix(
-                            ColorMatrix().apply { setToSaturation(StaleStyle.SATURATION) }
+                            ColorMatrix().apply { setToSaturation(StaleStyle.SATURATION) },
                         )
                 }
             onDrawWithContent {

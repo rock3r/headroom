@@ -175,7 +175,7 @@ internal class ResetSheetState(request: ResetSheetRequest? = null) {
                     ResetSheetState(
                         request =
                             id.takeIf { it.isNotEmpty() }
-                                ?.let { ResetSheetRequest(it, RedeemIntent.valueOf(intent)) }
+                                ?.let { ResetSheetRequest(it, RedeemIntent.valueOf(intent)) },
                     )
                 },
             )

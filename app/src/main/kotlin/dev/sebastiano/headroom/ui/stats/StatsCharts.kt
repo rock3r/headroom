@@ -59,7 +59,7 @@ internal fun ResetMarks(timeline: List<Boolean>, modifier: Modifier = Modifier) 
                     .background(
                         if (hitLimit) hit else clean,
                         if (hitLimit) RoundedCornerShape(3.dp) else CircleShape,
-                    )
+                    ),
             )
         }
     }

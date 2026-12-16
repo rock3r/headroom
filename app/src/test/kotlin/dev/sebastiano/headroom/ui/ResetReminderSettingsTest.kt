@@ -40,7 +40,7 @@ class ResetReminderSettingsTest {
                             rule.activity,
                             realAccounts = DemoData.accounts(FIXED_NOW),
                             settings = settings,
-                        )
+                        ),
                 )
             }
         }

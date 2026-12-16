@@ -115,7 +115,7 @@ internal class GrokResets(
         if (response.statusCode != HTTP_OK) {
             resetCall.done("HTTP ${response.statusCode}$suffix")
             return Answer.Failure(
-                redeemFailureFor(response.statusCode, retryAfter(response.headers, now()))
+                redeemFailureFor(response.statusCode, retryAfter(response.headers, now())),
             )
         }
         val bytes = response.binaryBody?.bytes ?: response.body.encodeToByteArray()
@@ -127,7 +127,7 @@ internal class GrokResets(
         }
         if (decoded.status != GrpcWeb.GRPC_OK) {
             resetCall.done(
-                "HTTP 200, grpc-status ${decoded.status} (${decoded.statusMessage})$suffix"
+                "HTTP 200, grpc-status ${decoded.status} (${decoded.statusMessage})$suffix",
             )
             return Answer.Failure(grpcFailure(decoded.status))
         }
@@ -143,7 +143,7 @@ internal class GrokResets(
                 .filter { it.id.isNotBlank() && (it.validUntil ?: Instant.DISTANT_PAST) > now }
                 .sortedBy { it.validUntil }
         resetCall.done(
-            "HTTP 200, grpc-status 0, ${tokens.size} tokens, ${unexpired.size} unexpired$suffix"
+            "HTTP 200, grpc-status 0, ${tokens.size} tokens, ${unexpired.size} unexpired$suffix",
         )
         return Answer.Tokens(unexpired)
     }

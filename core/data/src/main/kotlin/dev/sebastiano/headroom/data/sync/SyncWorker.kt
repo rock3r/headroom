@@ -50,7 +50,7 @@ internal class SyncWorker(
             val request =
                 PeriodicWorkRequestBuilder<SyncWorker>(period.toJavaDuration())
                     .setConstraints(
-                        Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+                        Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build(),
                     )
                     .build()
             workManager.enqueueUniquePeriodicWork(

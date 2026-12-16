@@ -443,7 +443,7 @@ class WidgetRendererTest {
                     WidgetStyle.Rings,
                     accountIds = listOf("demo-grok"),
                     window = WidgetWindow.Session,
-                )
+                ),
             )
 
         doc.assertText("None of these accounts has a session limit.")
@@ -488,7 +488,7 @@ class WidgetRendererTest {
                     WidgetConfig(WidgetStyle.Bars),
                     WidgetSize(300f, 120f),
                     WidgetHostCategory.Keyguard,
-                )
+                ),
             )
             .playAt(WidgetSize(300f, 120f))
         WidgetRenderer.remoteViews(captureManyBars(WidgetSize(280f, 110f)))
@@ -541,7 +541,7 @@ class WidgetRendererTest {
                         WidgetStyle.Rings,
                         accountIds = listOf("demo-grok"),
                         window = WidgetWindow.Session,
-                    )
+                    ),
                 ),
             )
 
@@ -601,7 +601,7 @@ class WidgetRendererTest {
 
         // Row taps open their account only; the card around the rows refreshes.
         assertTrue(
-            shadowOf(app).broadcastIntents.none { it.action == WidgetIntents.ACTION_REFRESH }
+            shadowOf(app).broadcastIntents.none { it.action == WidgetIntents.ACTION_REFRESH },
         )
         widget.tap(xDp = 4f, yDp = 55f)
         assertEquals(
@@ -678,7 +678,7 @@ class WidgetRendererTest {
         val time = SystemClock.uptimeMillis()
         view.dispatchTouchEvent(MotionEvent.obtain(time, time, MotionEvent.ACTION_DOWN, x, y, 0))
         view.dispatchTouchEvent(
-            MotionEvent.obtain(time, time + TAP_MS, MotionEvent.ACTION_UP, x, y, 0)
+            MotionEvent.obtain(time, time + TAP_MS, MotionEvent.ACTION_UP, x, y, 0),
         )
         shadowOf(Looper.getMainLooper()).idle()
     }

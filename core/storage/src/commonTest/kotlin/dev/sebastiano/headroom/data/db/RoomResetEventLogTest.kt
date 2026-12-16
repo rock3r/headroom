@@ -65,8 +65,8 @@ class RoomResetEventLogTest {
                     available = expiries.size,
                     scope = ResetScope.of(WindowKind.Session, WindowKind.Weekly),
                     expiries = expiries.toList(),
-                )
-            )
+                ),
+            ),
         )
 
     private fun snapshot(resets: ResetAvailability, weeklyUsed: Double) =

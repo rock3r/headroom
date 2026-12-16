@@ -284,7 +284,7 @@ private fun DrawScope.columnPath(topLeft: Offset, size: Size, inset: Float): Pat
                 topRightCornerRadius = radius,
                 bottomRightCornerRadius = CornerRadius.Zero,
                 bottomLeftCornerRadius = CornerRadius.Zero,
-            )
+            ),
         )
     }
 }
@@ -306,8 +306,8 @@ private fun Legend(display: QuotaDisplay) {
                 when (display) {
                     QuotaDisplay.Used -> R.string.resets_legend_limit
                     QuotaDisplay.Left -> R.string.resets_legend_limit_left
-                }
-            )
+                },
+            ),
         ) {
             drawColumn(Offset.Zero, size, hitLimit = true, running = false, colors = colors)
         }

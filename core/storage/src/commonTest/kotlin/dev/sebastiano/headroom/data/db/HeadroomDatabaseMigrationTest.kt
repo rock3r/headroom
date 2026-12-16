@@ -31,7 +31,7 @@ class HeadroomDatabaseMigrationTest {
         oldDatabase().use { v1 ->
             VERSION_1_SCHEMA.forEach { v1.execSQL(it) }
             v1.execSQL(
-                "INSERT INTO accounts (id, provider, label) VALUES ('a1', 'claude', 'sam@example.com')"
+                "INSERT INTO accounts (id, provider, label) VALUES ('a1', 'claude', 'sam@example.com')",
             )
             v1.execSQL("PRAGMA user_version = 1")
         }
@@ -54,11 +54,11 @@ class HeadroomDatabaseMigrationTest {
             v2.execSQL("ALTER TABLE accounts ADD COLUMN nickname TEXT")
             v2.execSQL(
                 "INSERT INTO accounts (id, provider, label, nickname) " +
-                    "VALUES ('a1', 'jetbrains', 'sam@example.com', 'Work')"
+                    "VALUES ('a1', 'jetbrains', 'sam@example.com', 'Work')",
             )
             v2.execSQL(
                 "INSERT INTO windows (accountId, windowId, position, label, kind, usedPercent, " +
-                    "isUnlimited) VALUES ('a1', 'ai_credits', 0, 'Monthly', 'Monthly', 25.0, 0)"
+                    "isUnlimited) VALUES ('a1', 'ai_credits', 0, 'Monthly', 'Monthly', 25.0, 0)",
             )
             v2.execSQL("PRAGMA user_version = 2")
         }
@@ -90,7 +90,7 @@ class HeadroomDatabaseMigrationTest {
                 // Not in id order, so the test tells rowid order from id order.
                 listOf("zeta", "alpha", "mid").forEach { id ->
                     v3.execSQL(
-                        "INSERT INTO accounts (id, provider, label) VALUES ('$id', 'claude', '$id')"
+                        "INSERT INTO accounts (id, provider, label) VALUES ('$id', 'claude', '$id')",
                     )
                 }
                 v3.execSQL("PRAGMA user_version = 3")
@@ -117,12 +117,12 @@ class HeadroomDatabaseMigrationTest {
                 v4.execSQL("ALTER TABLE windows ADD COLUMN amountUnit TEXT")
                 v4.execSQL("ALTER TABLE accounts ADD COLUMN position INTEGER NOT NULL DEFAULT 0")
                 v4.execSQL(
-                    "INSERT INTO accounts (id, provider, label) VALUES ('a1', 'claude', 'a1')"
+                    "INSERT INTO accounts (id, provider, label) VALUES ('a1', 'claude', 'a1')",
                 )
                 v4.execSQL(
                     "INSERT INTO windows (accountId, windowId, position, label, kind, " +
                         "usedPercent, isUnlimited) " +
-                        "VALUES ('a1', 'seven_day', 0, 'Weekly', 'Weekly', 71.0, 0)"
+                        "VALUES ('a1', 'seven_day', 0, 'Weekly', 'Weekly', 71.0, 0)",
                 )
                 v4.execSQL("PRAGMA user_version = 4")
             }
@@ -204,7 +204,7 @@ class HeadroomDatabaseMigrationTest {
             VERSION_7_RESET_EVENTS.forEach(v7::execSQL)
             v7.execSQL(
                 "INSERT INTO accounts (id, provider, label, resetsJson) " +
-                    "VALUES ('a1', 'zai', 'a1', NULL)"
+                    "VALUES ('a1', 'zai', 'a1', NULL)",
             )
             v7.execSQL("PRAGMA user_version = 7")
         }
@@ -233,12 +233,12 @@ class HeadroomDatabaseMigrationTest {
             v8.execSQL("ALTER TABLE accounts ADD COLUMN resetsJson TEXT")
             VERSION_7_RESET_EVENTS.forEach(v8::execSQL)
             v8.execSQL(
-                "ALTER TABLE accounts ADD COLUMN resetsReadFailed INTEGER NOT NULL DEFAULT 0"
+                "ALTER TABLE accounts ADD COLUMN resetsReadFailed INTEGER NOT NULL DEFAULT 0",
             )
             v8.execSQL("INSERT INTO accounts (id, provider, label) VALUES ('a1', 'claude', 'a1')")
             v8.execSQL(
                 "INSERT INTO usage_points (accountId, windowId, atEpochMs, usedPercent) " +
-                    "VALUES ('a1', 'seven_day', 1700000000000, 42.5)"
+                    "VALUES ('a1', 'seven_day', 1700000000000, 42.5)",
             )
             v8.execSQL("PRAGMA user_version = 8")
         }
@@ -268,7 +268,7 @@ class HeadroomDatabaseMigrationTest {
             v9.execSQL("ALTER TABLE accounts ADD COLUMN resetsJson TEXT")
             VERSION_7_RESET_EVENTS.forEach(v9::execSQL)
             v9.execSQL(
-                "ALTER TABLE accounts ADD COLUMN resetsReadFailed INTEGER NOT NULL DEFAULT 0"
+                "ALTER TABLE accounts ADD COLUMN resetsReadFailed INTEGER NOT NULL DEFAULT 0",
             )
             v9.execSQL("ALTER TABLE usage_points ADD COLUMN resetsAtEpochMs INTEGER")
             v9.execSQL("INSERT INTO accounts (id, provider, label) VALUES ('a1', 'grok', 'a1')")
@@ -300,18 +300,18 @@ class HeadroomDatabaseMigrationTest {
             v10.execSQL("ALTER TABLE accounts ADD COLUMN resetsJson TEXT")
             VERSION_7_RESET_EVENTS.forEach(v10::execSQL)
             v10.execSQL(
-                "ALTER TABLE accounts ADD COLUMN resetsReadFailed INTEGER NOT NULL DEFAULT 0"
+                "ALTER TABLE accounts ADD COLUMN resetsReadFailed INTEGER NOT NULL DEFAULT 0",
             )
             v10.execSQL("ALTER TABLE usage_points ADD COLUMN resetsAtEpochMs INTEGER")
             v10.execSQL("ALTER TABLE accounts ADD COLUMN cursorLinked INTEGER NOT NULL DEFAULT 0")
             v10.execSQL(
-                "ALTER TABLE accounts ADD COLUMN cursorReadFailed INTEGER NOT NULL DEFAULT 0"
+                "ALTER TABLE accounts ADD COLUMN cursorReadFailed INTEGER NOT NULL DEFAULT 0",
             )
             v10.execSQL("INSERT INTO accounts (id, provider, label) VALUES ('a1', 'grok', 'a1')")
             v10.execSQL(
                 "INSERT INTO windows (accountId, windowId, position, label, kind, " +
                     "usedPercent, isUnlimited, isRecognised) " +
-                    "VALUES ('a1', 'monthly', 0, 'Monthly', 'Monthly', 30.0, 0, 1)"
+                    "VALUES ('a1', 'monthly', 0, 'Monthly', 'Monthly', 30.0, 0, 1)",
             )
             v10.execSQL("PRAGMA user_version = 10")
         }

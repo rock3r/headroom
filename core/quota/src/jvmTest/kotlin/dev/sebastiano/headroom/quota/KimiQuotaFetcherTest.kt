@@ -112,7 +112,7 @@ class KimiQuotaFetcherTest {
                     { "limit": 10, "used": 1 }
                   ]
                 }
-                """
+                """,
             )
 
         assertEquals(
@@ -138,7 +138,7 @@ class KimiQuotaFetcherTest {
         assertEquals(
             "Allegro",
             snapshotFor(
-                    """{"plan_type":" ","user":{"membership":{"level":"LEVEL_ADVANCED"}},$usage}"""
+                    """{"plan_type":" ","user":{"membership":{"level":"LEVEL_ADVANCED"}},$usage}""",
                 )
                 .planLabel,
         )

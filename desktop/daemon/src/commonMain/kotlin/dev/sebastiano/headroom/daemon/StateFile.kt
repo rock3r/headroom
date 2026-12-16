@@ -10,7 +10,6 @@ import dev.sebastiano.headroom.model.ResetScope
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 /**
@@ -154,7 +153,7 @@ public object StateFile {
                         runCatching { ResetPoolStatus.valueOf(pool.status) }
                             .getOrDefault(ResetPoolStatus.Ready),
                 )
-            }
+            },
         )
 
     private fun StoredWindow.toWindow(): dev.sebastiano.headroom.model.QuotaWindow =

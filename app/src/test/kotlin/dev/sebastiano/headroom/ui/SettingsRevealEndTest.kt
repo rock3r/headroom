@@ -94,7 +94,7 @@ class SettingsRevealEndTest {
                             rule.activity,
                             settings = InMemorySettingsRepository(),
                             prototypes = CountingPrototypes,
-                        )
+                        ),
                 )
             }
         }

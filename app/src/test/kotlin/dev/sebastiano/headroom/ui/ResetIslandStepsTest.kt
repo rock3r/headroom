@@ -48,7 +48,7 @@ class ResetIslandStepsTest {
         rule.onNodeWithText("Open App info").performScrollTo().assertIsDisplayed()
         assertTrue(
             turnOn.fetchSemanticsNode().positionInRoot.y <
-                allow.fetchSemanticsNode().positionInRoot.y
+                allow.fetchSemanticsNode().positionInRoot.y,
         )
     }
 

@@ -134,14 +134,14 @@ internal class ResetCall(
     fun done(details: String) {
         val millis = started.elapsedNow().inWholeMilliseconds
         log.debug(
-            "${provider.id} $operation ${ResetLogRedaction.path(url)}: $details (${millis}ms)"
+            "${provider.id} $operation ${ResetLogRedaction.path(url)}: $details (${millis}ms)",
         )
     }
 
     /** Logs a response the app could not read, with the fields it looked for. */
     fun unreadable(fields: String, body: String) {
         log.warn(
-            "${provider.id} $operation: could not read $fields in " + ResetLogRedaction.body(body)
+            "${provider.id} $operation: could not read $fields in " + ResetLogRedaction.body(body),
         )
     }
 }

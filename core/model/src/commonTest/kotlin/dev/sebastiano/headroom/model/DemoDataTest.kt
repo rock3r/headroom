@@ -59,10 +59,10 @@ class DemoDataTest {
         assertTrue(
             byProvider.getValue(Provider.Claude).primaryWindow!!.let {
                 Pace.needsAttention(it, now)
-            }
+            },
         )
         assertTrue(
-            byProvider.getValue(Provider.Grok).primaryWindow!!.let { Pace.needsAttention(it, now) }
+            byProvider.getValue(Provider.Grok).primaryWindow!!.let { Pace.needsAttention(it, now) },
         )
         assertEquals(
             false,
@@ -126,7 +126,7 @@ class DemoDataTest {
             }
         }
         println(
-            "Demo history generation for ${accounts.size} accounts ($totalPoints points): $elapsed"
+            "Demo history generation for ${accounts.size} accounts ($totalPoints points): $elapsed",
         )
         assertEquals(7_475, totalPoints)
     }

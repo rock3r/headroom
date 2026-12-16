@@ -86,7 +86,7 @@ fun NextResetCard(
         Box(
             Modifier.testTag(NEXT_RESET_CARD_TAG)
                 .semantics { decorationDrift = animate }
-                .liquidRipple(ripple, enabled = animate)
+                .liquidRipple(ripple, enabled = animate),
         ) {
             Box(
                 modifier =
@@ -98,8 +98,8 @@ fun NextResetCard(
                         .background(
                             colors.primary
                                 .copy(alpha = DECO_ALPHA)
-                                .compositeOver(colors.primaryContainer)
-                        )
+                                .compositeOver(colors.primaryContainer),
+                        ),
             )
             Column(modifier = Modifier.padding(16.dp)) {
                 NextResetText(next, now, formatter)
@@ -122,7 +122,7 @@ fun NextResetCard(
                             painter =
                                 painterResource(
                                     if (next.alertEnabled) HeadroomIcons.NotificationsActiveFilled
-                                    else HeadroomIcons.NotificationsOff
+                                    else HeadroomIcons.NotificationsOff,
                                 ),
                             contentDescription = null,
                             modifier = Modifier.size(ButtonDefaults.IconSize),
@@ -131,7 +131,7 @@ fun NextResetCard(
                             text =
                                 stringResource(
                                     if (next.alertEnabled) R.string.overview_alert_on
-                                    else R.string.overview_alert_off
+                                    else R.string.overview_alert_off,
                                 ),
                             modifier = Modifier.padding(start = ButtonDefaults.IconSpacing),
                         )
@@ -175,7 +175,7 @@ private fun NextResetText(next: NextResetSummary, now: Instant, formatter: Reset
                 text =
                     stringResource(
                         if (shown.kind == WindowKind.Weekly) R.string.overview_next_weekly_reset
-                        else R.string.overview_next_reset
+                        else R.string.overview_next_reset,
                     ),
                 style = MaterialTheme.typography.labelLarge,
             )

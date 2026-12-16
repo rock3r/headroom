@@ -139,8 +139,8 @@ class HeadroomTest {
 
                         override suspend fun fetch(credentials: ProviderCredentials): QuotaResult =
                             result
-                    }
-                )
+                    },
+                ),
             )
         val validated =
             Headroom(
@@ -187,7 +187,7 @@ class HeadroomTest {
 
         result =
             QuotaResult.Success(
-                QuotaSnapshot(Provider.OpenCodeGo, "oc-1", "OpenCode Go", emptyList(), now)
+                QuotaSnapshot(Provider.OpenCodeGo, "oc-1", "OpenCode Go", emptyList(), now),
             )
         validated.signIn.submitApiKey("fresh-key")
         scope.runCurrent()
@@ -298,7 +298,7 @@ class HeadroomTest {
                             used,
                             now + 3.days,
                             7.days,
-                        )
+                        ),
                     ),
                     at,
                 ),
@@ -437,8 +437,8 @@ class HeadroomTest {
                                 windows =
                                     snapshot.windows.map {
                                         if (it.id == primary.id) it.copy(usedPercent = used) else it
-                                    }
-                            )
+                                    },
+                            ),
                     )
             }
         scope.runCurrent()
@@ -454,7 +454,7 @@ class HeadroomTest {
         repository.stored =
             DemoData.accounts(now).map { state ->
                 state.copy(
-                    snapshot = state.snapshot!!.copy(resets = ResetAvailability(emptyList()))
+                    snapshot = state.snapshot!!.copy(resets = ResetAvailability(emptyList())),
                 )
             }
         repository.readGate = CompletableDeferred()
@@ -519,10 +519,10 @@ class HeadroomTest {
                                             "Weekly",
                                             1,
                                             ResetScope.of(WindowKind.Weekly),
-                                        )
-                                    )
-                                )
-                        )
+                                        ),
+                                    ),
+                                ),
+                        ),
                 )
             }
         headroom.resets.redeem.start("demo-codex", askForMore = false)
@@ -549,10 +549,10 @@ class HeadroomTest {
                                             "Weekly",
                                             1,
                                             ResetScope.of(WindowKind.Weekly),
-                                        )
-                                    )
-                                )
-                        )
+                                        ),
+                                    ),
+                                ),
+                        ),
                 )
             }
         resetProvider.outcome = RedeemOutcome.Failed(QuotaErrorKind.Network)
@@ -586,10 +586,10 @@ class HeadroomTest {
                                             "Weekly",
                                             1,
                                             ResetScope.of(WindowKind.Weekly),
-                                        )
-                                    )
-                                )
-                        )
+                                        ),
+                                    ),
+                                ),
+                        ),
                 )
             }
         resetProvider.outcome = RedeemOutcome.RateLimited(retryAfter = null)

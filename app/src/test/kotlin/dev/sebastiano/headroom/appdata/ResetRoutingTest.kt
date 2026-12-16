@@ -80,8 +80,8 @@ class ResetRoutingTest {
                                         "Usage limit reset",
                                         available,
                                         ResetScope.of(WindowKind.Weekly),
-                                    )
-                                )
+                                    ),
+                                ),
                             ),
                     ),
                 )

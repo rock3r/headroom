@@ -65,7 +65,7 @@ class OverviewTest {
                             rule.activity,
                             realAccounts =
                                 dev.sebastiano.headroom.model.DemoData.accounts(FIXED_NOW).take(1),
-                        )
+                        ),
                 )
             }
         }

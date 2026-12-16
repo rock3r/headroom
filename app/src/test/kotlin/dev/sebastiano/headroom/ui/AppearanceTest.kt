@@ -82,7 +82,7 @@ class AppearanceTest {
         assertClose(dark.surface, settingsSurface())
         val window = rule.activity.window
         assertFalse(
-            WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars
+            WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars,
         )
     }
 

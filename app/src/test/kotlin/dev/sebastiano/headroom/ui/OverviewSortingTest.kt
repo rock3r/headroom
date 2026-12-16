@@ -66,7 +66,7 @@ class OverviewSortingTest {
                 SemanticsMatcher.expectValue(
                     SemanticsProperties.LiveRegion,
                     LiveRegionMode.Polite,
-                )
+                ),
             )
     }
 

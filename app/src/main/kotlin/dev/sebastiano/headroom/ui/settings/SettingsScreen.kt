@@ -553,7 +553,7 @@ private fun QuotaDisplayPicker(
                         when (display) {
                             QuotaDisplay.Used -> R.string.settings_quota_used_body
                             QuotaDisplay.Left -> R.string.settings_quota_left_body
-                        }
+                        },
                     ),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -695,7 +695,7 @@ private fun quotaDisplayLabel(display: QuotaDisplay): String =
         when (display) {
             QuotaDisplay.Used -> R.string.settings_quota_used
             QuotaDisplay.Left -> R.string.settings_quota_left
-        }
+        },
     )
 
 @Composable
@@ -709,7 +709,7 @@ private fun syncFrequencyLabel(frequency: SyncFrequency): String =
             SyncFrequency.Hours3 -> R.string.settings_sync_hours_3
             SyncFrequency.Hours6 -> R.string.settings_sync_hours_6
             SyncFrequency.OnOpen -> R.string.settings_sync_on_open
-        }
+        },
     )
 
 /** Wider than this, settings pages stay centred instead of stretching. */

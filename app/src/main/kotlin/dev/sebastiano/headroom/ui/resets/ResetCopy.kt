@@ -34,7 +34,7 @@ internal object ResetCopy {
                     R.string.reset_scope_zai_five_hour
                 provider == Provider.ZAi -> R.string.reset_scope_zai_week
                 else -> R.string.reset_scope_unknown
-            }
+            },
         )
     }
 

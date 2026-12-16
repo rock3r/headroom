@@ -29,7 +29,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -417,7 +416,7 @@ private fun Pages(
                         (fadeIn(effects) +
                             scaleIn(effects, initialScale = ENTER_SCALE)) togetherWith fadeOut(fast)
                 }
-            }
+            },
         ) { current ->
             val scope = this
             val pageReveal =

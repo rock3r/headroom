@@ -24,7 +24,7 @@ class PkceTest {
             Base64.getUrlEncoder()
                 .withoutPadding()
                 .encodeToString(
-                    MessageDigest.getInstance("SHA-256").digest(pkce.verifier.toByteArray())
+                    MessageDigest.getInstance("SHA-256").digest(pkce.verifier.toByteArray()),
                 )
         assertEquals(expected, pkce.challenge)
     }

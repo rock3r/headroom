@@ -118,7 +118,7 @@ class UiMappingTest {
                     isDemo = false,
                     now,
                 )
-                .tightestTile
+                .tightestTile,
         )
     }
 
@@ -160,7 +160,7 @@ class UiMappingTest {
                         state.snapshot!!.copy(
                             windows = emptyList(),
                             balance = QuotaBalance(12.5, "credits"),
-                        )
+                        ),
                 ),
                 now,
             )
@@ -195,7 +195,7 @@ class UiMappingTest {
             "readFailed",
             UiMapping.account(
                     grok.copy(
-                        snapshot = snapshot.copy(cursorLinked = true, cursorReadFailed = true)
+                        snapshot = snapshot.copy(cursorLinked = true, cursorReadFailed = true),
                     ),
                     now,
                 )
@@ -203,7 +203,7 @@ class UiMappingTest {
         )
         assertNull(
             UiMapping.account(grok.copy(snapshot = snapshot.copy(cursorLinked = true)), now)
-                .cursorPrompt
+                .cursorPrompt,
         )
         assertNull(UiMapping.account(DemoData.accounts(now).first(), now).cursorPrompt)
     }
@@ -242,7 +242,7 @@ class UiMappingTest {
                     Provider.Copilot,
                     "ABCD-1234",
                     "https://github.com/login/device",
-                )
+                ),
             ),
         )
         assertEquals(
@@ -261,7 +261,7 @@ class UiMappingTest {
                     Provider.OpenCodeGo,
                     keyRejected = true,
                     rejection = ApiKeyRejection.Expired,
-                )
+                ),
             ),
         )
     }

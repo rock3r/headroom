@@ -36,7 +36,7 @@ class QuotaViewTest {
                         planLabel = "Max",
                         label = "user@example.com",
                         binding = "license:seat:user@example.com",
-                    )
+                    ),
                 ),
                 now,
             )
@@ -104,8 +104,8 @@ class QuotaViewTest {
                             available = 2,
                             scope = ResetScope.Unknown,
                             status = ResetPoolStatus.Ready,
-                        )
-                    )
+                        ),
+                    ),
             )
         val encoded =
             json.encodeToString(

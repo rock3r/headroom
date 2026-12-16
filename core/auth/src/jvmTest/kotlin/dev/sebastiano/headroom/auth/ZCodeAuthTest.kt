@@ -90,7 +90,7 @@ class ZCodeAuthTest {
                 body =
                     """{"code":0,"data":{"flow_id":"f",""" +
                         """"authorize_url":"https://chat.z.ai/a","poll_interval_sec":0}}""",
-            )
+            ),
         )
 
         val grant = zCode.requestCode()
@@ -130,7 +130,7 @@ class ZCodeAuthTest {
     @Test
     fun `polling waits while the flow is pending`() = runTest {
         server.enqueue(
-            MockResponse(code = 200, body = """{"code":0,"data":{"status":"pending"}}""")
+            MockResponse(code = 200, body = """{"code":0,"data":{"status":"pending"}}"""),
         )
 
         assertEquals(DevicePoll.Pending, zCode.poll(grant()))
@@ -168,7 +168,7 @@ class ZCodeAuthTest {
                     """{"code":0,"data":{"status":"ready","token":"zcode-jwt",""" +
                         """"zai":{"access_token":"zai-oauth"},""" +
                         """"user":{"name":"Ada","email":"ada@example.com"}}}""",
-            )
+            ),
         )
         server.enqueue(
             MockResponse(
@@ -176,7 +176,7 @@ class ZCodeAuthTest {
                 body =
                     """{"code":200,"success":true,""" +
                         """"data":{"access_token":"business","expires_in":3600}}""",
-            )
+            ),
         )
 
         val tokens = (zCode.poll(grant()) as DevicePoll.Authorized).tokens
@@ -204,10 +204,10 @@ class ZCodeAuthTest {
                     """{"code":0,"data":{"status":"ready","token":"${jwt("""{"sub":"jwt-id"}""")}",""" +
                         """"zai":{"access_token":"zai-oauth"},""" +
                         """"user":{"id":"user-id","email":"ada@example.com"}}}""",
-            )
+            ),
         )
         server.enqueue(
-            MockResponse(code = 200, body = """{"code":0,"data":{"access_token":"business"}}""")
+            MockResponse(code = 200, body = """{"code":0,"data":{"access_token":"business"}}"""),
         )
         val fromUser = (zCode.poll(grant()) as DevicePoll.Authorized).tokens
         assertEquals("user-id", fromUser.providerAccountId)
@@ -218,10 +218,10 @@ class ZCodeAuthTest {
                 body =
                     """{"code":0,"data":{"status":"ready","token":"${jwt("""{"sub":"jwt-id"}""")}",""" +
                         """"zai":{"access_token":"zai-oauth"}}}""",
-            )
+            ),
         )
         server.enqueue(
-            MockResponse(code = 200, body = """{"code":0,"data":{"access_token":"business"}}""")
+            MockResponse(code = 200, body = """{"code":0,"data":{"access_token":"business"}}"""),
         )
         val fromJwt = (zCode.poll(grant()) as DevicePoll.Authorized).tokens
         assertEquals("jwt-id", fromJwt.providerAccountId)
@@ -230,7 +230,7 @@ class ZCodeAuthTest {
     @Test
     fun `a ready flow without both tokens ends the sign-in`() = runTest {
         server.enqueue(
-            MockResponse(code = 200, body = """{"code":0,"data":{"status":"ready","token":"j"}}""")
+            MockResponse(code = 200, body = """{"code":0,"data":{"status":"ready","token":"j"}}"""),
         )
         assertIs<DevicePoll.Denied>(zCode.poll(grant()))
     }
@@ -238,7 +238,7 @@ class ZCodeAuthTest {
     @Test
     fun `refresh mints a new business token from the saved tokens`() = runTest {
         server.enqueue(
-            MockResponse(code = 200, body = """{"code":0,"data":{"access_token":"fresh"}}""")
+            MockResponse(code = 200, body = """{"code":0,"data":{"access_token":"fresh"}}"""),
         )
         val bundle = ZCodeTokens(zAiAccessToken = "zai-oauth", zCodeJwt = "zcode-jwt").encode()
         val old =
@@ -260,7 +260,7 @@ class ZCodeAuthTest {
             MockResponse(
                 code = 200,
                 body = """{"code":0,"data":{"access_token":"brief","expires_in":10}}""",
-            )
+            ),
         )
         val bundle = ZCodeTokens("zai-oauth", "zcode-jwt").encode()
         val old =

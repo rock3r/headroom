@@ -33,7 +33,7 @@ public fun expiryLines(pool: ResetPool, maxLines: Int = MAX_EXPIRY_LINES): List<
             .sortedBy { it.key }
             .map { (at, count) -> ExpiryLine.At(at, count) } +
             listOfNotNull(
-                (pool.available - dated.size).takeIf { it > 0 }?.let { ExpiryLine.NoExpiry(it) }
+                (pool.available - dated.size).takeIf { it > 0 }?.let { ExpiryLine.NoExpiry(it) },
             )
     if (groups.size <= maxLines) return groups
     val left = groups.drop(maxLines).sumOf { it.count }

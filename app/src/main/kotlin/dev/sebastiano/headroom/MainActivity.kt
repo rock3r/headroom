@@ -104,7 +104,7 @@ class MainActivity : ComponentActivity() {
                     content.viewTreeObserver.removeOnPreDrawListener(this)
                     return true
                 }
-            }
+            },
         )
     }
 

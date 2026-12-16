@@ -121,7 +121,7 @@ fun windowKindLabel(kind: WindowKind): String =
             WindowKind.Session -> R.string.window_session
             WindowKind.Other -> R.string.window_other
             WindowKind.Credit -> R.string.window_credit
-        }
+        },
     )
 
 /** The words under a big percentage: "weekly used", or "weekly left" in left mode. */
@@ -148,7 +148,7 @@ fun quotaLabel(kind: WindowKind, display: QuotaDisplay): String =
                     WindowKind.Other -> R.string.left_other
                     WindowKind.Credit -> R.string.left_credit
                 }
-        }
+        },
     )
 
 /** A percentage with its meaning, for screen readers: "71% used" or "29% left". */
@@ -174,5 +174,5 @@ fun errorText(kind: QuotaErrorKind): String =
             QuotaErrorKind.Network -> R.string.account_error_network
             QuotaErrorKind.Parse -> R.string.account_error_parse
             QuotaErrorKind.Unknown -> R.string.account_error_unknown
-        }
+        },
     )

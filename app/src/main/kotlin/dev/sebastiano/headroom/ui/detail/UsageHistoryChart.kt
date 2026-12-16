@@ -443,7 +443,7 @@ private fun rangeLabel(range: HistoryRange): String =
             HistoryRange.OneMonth -> R.string.detail_chart_range_1m
             HistoryRange.ThreeMonths -> R.string.detail_chart_range_3m
             HistoryRange.OneYear -> R.string.detail_chart_range_1y
-        }
+        },
     )
 
 @Composable
@@ -590,7 +590,7 @@ internal fun rememberUsageHistoryChartStyle(): ChartStyle {
                     xRulePattern = StrokePattern.Dashed(4.dp, 4.dp),
                     band =
                         scheme.primary.copy(
-                            alpha = if (dark) DARK_BAND_ALPHA else LIGHT_BAND_ALPHA
+                            alpha = if (dark) DARK_BAND_ALPHA else LIGHT_BAND_ALPHA,
                         ),
                 ),
             axis =
@@ -614,7 +614,7 @@ internal fun rememberUsageHistoryChartStyle(): ChartStyle {
                     title = typography.labelMedium.copy(color = scheme.inverseOnSurface),
                     body =
                         typography.labelSmall.copy(
-                            color = scheme.inverseOnSurface.copy(alpha = TOOLTIP_BODY_ALPHA)
+                            color = scheme.inverseOnSurface.copy(alpha = TOOLTIP_BODY_ALPHA),
                         ),
                     cornerRadius = 10.dp,
                     swatch = 8.dp,
@@ -638,7 +638,7 @@ private val DiamondGlyph: Glyph =
             lineTo(0.5f, 1f)
             lineTo(0f, 0.5f)
             close()
-        }
+        },
     )
 
 private val TriangleGlyph: Glyph =
@@ -648,7 +648,7 @@ private val TriangleGlyph: Glyph =
             lineTo(1f, 1f)
             lineTo(0f, 1f)
             close()
-        }
+        },
     )
 
 private val InvertedTriangleGlyph: Glyph =
@@ -658,7 +658,7 @@ private val InvertedTriangleGlyph: Glyph =
             lineTo(1f, 0f)
             lineTo(0.5f, 1f)
             close()
-        }
+        },
     )
 
 private val HexagonGlyph: Glyph =
@@ -671,7 +671,7 @@ private val HexagonGlyph: Glyph =
             lineTo(0.05f, 0.75f)
             lineTo(0.05f, 0.25f)
             close()
-        }
+        },
     )
 
 /**

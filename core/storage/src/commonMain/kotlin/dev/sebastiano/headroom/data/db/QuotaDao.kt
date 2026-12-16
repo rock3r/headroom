@@ -1,11 +1,11 @@
 package dev.sebastiano.headroom.data.db
 
-import androidx.room.Dao
-import androidx.room.Insert
-import androidx.room.OnConflictStrategy
-import androidx.room.Query
-import androidx.room.Transaction
-import androidx.room.Upsert
+import androidx.room3.Dao
+import androidx.room3.Insert
+import androidx.room3.OnConflictStrategy
+import androidx.room3.Query
+import androidx.room3.Transaction
+import androidx.room3.Upsert
 import dev.sebastiano.headroom.model.HistoryRetention
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
@@ -84,7 +84,7 @@ internal interface UsageHistoryQueries {
 
     @Query(
         "SELECT * FROM usage_points WHERE accountId = :accountId AND windowId = :windowId " +
-            "ORDER BY atEpochMs"
+            "ORDER BY atEpochMs",
     )
     fun observeHistory(accountId: String, windowId: String): Flow<List<UsagePointEntity>>
 
@@ -93,13 +93,13 @@ internal interface UsageHistoryQueries {
 
     @Query(
         "SELECT * FROM usage_points WHERE accountId = :accountId " +
-            "AND atEpochMs < :beforeEpochMs ORDER BY windowId, atEpochMs"
+            "AND atEpochMs < :beforeEpochMs ORDER BY windowId, atEpochMs",
     )
     suspend fun pointsBefore(accountId: String, beforeEpochMs: Long): List<UsagePointEntity>
 
     @Query(
         "DELETE FROM usage_points WHERE accountId = :accountId AND windowId = :windowId " +
-            "AND atEpochMs IN (:atEpochMs)"
+            "AND atEpochMs IN (:atEpochMs)",
     )
     suspend fun deletePoints(accountId: String, windowId: String, atEpochMs: List<Long>)
 
@@ -160,7 +160,7 @@ internal interface ResetEventQueries {
      */
     @Query(
         "SELECT * FROM reset_events WHERE accountId = :accountId AND settled = 0 " +
-            "ORDER BY atEpochMs, id"
+            "ORDER BY atEpochMs, id",
     )
     suspend fun pendingRedeems(accountId: String): List<ResetEventEntity>
 
@@ -184,7 +184,7 @@ internal interface ResetEventQueries {
             "OR (kind = 'Expired' AND atEpochMs >= :attemptedAtEpochMs " +
             "AND expiresAtEpochMs > :attemptedAtEpochMs)" +
             ") ORDER BY CASE WHEN expiresAtEpochMs IS NULL THEN 1 ELSE 0 END ASC, " +
-            "expiresAtEpochMs ASC, atEpochMs DESC, id DESC LIMIT 1"
+            "expiresAtEpochMs ASC, atEpochMs DESC, id DESC LIMIT 1",
     )
     suspend fun claimableResetEvent(
         accountId: String,
@@ -195,7 +195,7 @@ internal interface ResetEventQueries {
 
     @Query(
         "UPDATE reset_events SET kind = 'Used', source = 'Headroom', atEpochMs = :atEpochMs, " +
-            "attemptKey = :attemptKey WHERE id = :id"
+            "attemptKey = :attemptKey WHERE id = :id",
     )
     suspend fun claimResetEvent(id: Long, atEpochMs: Long, attemptKey: String)
 

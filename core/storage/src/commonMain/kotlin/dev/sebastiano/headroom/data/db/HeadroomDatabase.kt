@@ -1,10 +1,10 @@
 package dev.sebastiano.headroom.data.db
 
-import androidx.room.ConstructedBy
-import androidx.room.Database
-import androidx.room.RoomDatabase
-import androidx.room.RoomDatabaseConstructor
-import androidx.room.migration.Migration
+import androidx.room3.ConstructedBy
+import androidx.room3.Database
+import androidx.room3.RoomDatabase
+import androidx.room3.RoomDatabaseConstructor
+import androidx.room3.migration.Migration
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.execSQL
 
@@ -29,7 +29,7 @@ internal abstract class HeadroomDatabase : RoomDatabase() {
         /** Version 2 adds the name the user gives an account. */
         val MIGRATION_1_2: Migration =
             object : Migration(1, 2) {
-                override fun migrate(connection: SQLiteConnection) {
+                override suspend fun migrate(connection: SQLiteConnection) {
                     connection.execSQL("ALTER TABLE accounts ADD COLUMN nickname TEXT")
                 }
             }
@@ -37,7 +37,7 @@ internal abstract class HeadroomDatabase : RoomDatabase() {
         /** Version 3 adds a window's used and limit amounts, such as AI credits, and their unit. */
         val MIGRATION_2_3: Migration =
             object : Migration(2, 3) {
-                override fun migrate(connection: SQLiteConnection) {
+                override suspend fun migrate(connection: SQLiteConnection) {
                     connection.execSQL("ALTER TABLE windows ADD COLUMN usedAmount REAL")
                     connection.execSQL("ALTER TABLE windows ADD COLUMN limitAmount REAL")
                     connection.execSQL("ALTER TABLE windows ADD COLUMN amountUnit TEXT")
@@ -50,14 +50,14 @@ internal abstract class HeadroomDatabase : RoomDatabase() {
          */
         val MIGRATION_3_4: Migration =
             object : Migration(3, 4) {
-                override fun migrate(connection: SQLiteConnection) {
+                override suspend fun migrate(connection: SQLiteConnection) {
                     connection.execSQL(
-                        "ALTER TABLE accounts ADD COLUMN position INTEGER NOT NULL DEFAULT 0"
+                        "ALTER TABLE accounts ADD COLUMN position INTEGER NOT NULL DEFAULT 0",
                     )
                     connection.execSQL(
                         "UPDATE accounts SET position = " +
                             "(SELECT COUNT(*) FROM accounts AS earlier " +
-                            "WHERE earlier.rowid < accounts.rowid)"
+                            "WHERE earlier.rowid < accounts.rowid)",
                     )
                 }
             }
@@ -68,10 +68,10 @@ internal abstract class HeadroomDatabase : RoomDatabase() {
          */
         val MIGRATION_4_5: Migration =
             object : Migration(4, 5) {
-                override fun migrate(connection: SQLiteConnection) {
+                override suspend fun migrate(connection: SQLiteConnection) {
                     connection.execSQL("ALTER TABLE windows ADD COLUMN expiresAtEpochMs INTEGER")
                     connection.execSQL(
-                        "ALTER TABLE windows ADD COLUMN isRecognised INTEGER NOT NULL DEFAULT 1"
+                        "ALTER TABLE windows ADD COLUMN isRecognised INTEGER NOT NULL DEFAULT 1",
                     )
                 }
             }
@@ -82,7 +82,7 @@ internal abstract class HeadroomDatabase : RoomDatabase() {
          */
         val MIGRATION_5_6: Migration =
             object : Migration(5, 6) {
-                override fun migrate(connection: SQLiteConnection) {
+                override suspend fun migrate(connection: SQLiteConnection) {
                     connection.execSQL("ALTER TABLE accounts ADD COLUMN resetsJson TEXT")
                 }
             }
@@ -90,7 +90,7 @@ internal abstract class HeadroomDatabase : RoomDatabase() {
         /** Version 7 adds the history of usage-limit resets that were used or expired. */
         val MIGRATION_6_7: Migration =
             object : Migration(6, 7) {
-                override fun migrate(connection: SQLiteConnection) {
+                override suspend fun migrate(connection: SQLiteConnection) {
                     connection.execSQL(
                         "CREATE TABLE IF NOT EXISTS `reset_events` (" +
                             "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
@@ -103,19 +103,19 @@ internal abstract class HeadroomDatabase : RoomDatabase() {
                             "`givenBackEstimated` INTEGER NOT NULL, `attemptKey` TEXT, " +
                             "`settled` INTEGER NOT NULL, " +
                             "FOREIGN KEY(`accountId`) REFERENCES `accounts`(`id`) " +
-                            "ON UPDATE NO ACTION ON DELETE CASCADE )"
+                            "ON UPDATE NO ACTION ON DELETE CASCADE )",
                     )
                     connection.execSQL(
                         "CREATE INDEX IF NOT EXISTS `index_reset_events_accountId` " +
-                            "ON `reset_events` (`accountId`)"
+                            "ON `reset_events` (`accountId`)",
                     )
                     connection.execSQL(
                         "CREATE INDEX IF NOT EXISTS `index_reset_events_atEpochMs` " +
-                            "ON `reset_events` (`atEpochMs`)"
+                            "ON `reset_events` (`atEpochMs`)",
                     )
                     connection.execSQL(
                         "CREATE UNIQUE INDEX IF NOT EXISTS `index_reset_events_attemptKey` " +
-                            "ON `reset_events` (`attemptKey`)"
+                            "ON `reset_events` (`attemptKey`)",
                     )
                 }
             }
@@ -126,9 +126,9 @@ internal abstract class HeadroomDatabase : RoomDatabase() {
          */
         val MIGRATION_7_8: Migration =
             object : Migration(7, 8) {
-                override fun migrate(connection: SQLiteConnection) {
+                override suspend fun migrate(connection: SQLiteConnection) {
                     connection.execSQL(
-                        "ALTER TABLE accounts ADD COLUMN resetsReadFailed INTEGER NOT NULL DEFAULT 0"
+                        "ALTER TABLE accounts ADD COLUMN resetsReadFailed INTEGER NOT NULL DEFAULT 0",
                     )
                 }
             }
@@ -139,9 +139,9 @@ internal abstract class HeadroomDatabase : RoomDatabase() {
          */
         val MIGRATION_8_9: Migration =
             object : Migration(8, 9) {
-                override fun migrate(connection: SQLiteConnection) {
+                override suspend fun migrate(connection: SQLiteConnection) {
                     connection.execSQL(
-                        "ALTER TABLE usage_points ADD COLUMN resetsAtEpochMs INTEGER"
+                        "ALTER TABLE usage_points ADD COLUMN resetsAtEpochMs INTEGER",
                     )
                 }
             }
@@ -153,12 +153,12 @@ internal abstract class HeadroomDatabase : RoomDatabase() {
          */
         val MIGRATION_9_10: Migration =
             object : Migration(9, 10) {
-                override fun migrate(connection: SQLiteConnection) {
+                override suspend fun migrate(connection: SQLiteConnection) {
                     connection.execSQL(
-                        "ALTER TABLE accounts ADD COLUMN cursorLinked INTEGER NOT NULL DEFAULT 0"
+                        "ALTER TABLE accounts ADD COLUMN cursorLinked INTEGER NOT NULL DEFAULT 0",
                     )
                     connection.execSQL(
-                        "ALTER TABLE accounts ADD COLUMN cursorReadFailed INTEGER NOT NULL DEFAULT 0"
+                        "ALTER TABLE accounts ADD COLUMN cursorReadFailed INTEGER NOT NULL DEFAULT 0",
                     )
                 }
             }
@@ -166,9 +166,9 @@ internal abstract class HeadroomDatabase : RoomDatabase() {
         /** Version 11 remembers which windows a second sign-in added. */
         val MIGRATION_10_11: Migration =
             object : Migration(10, 11) {
-                override fun migrate(connection: SQLiteConnection) {
+                override suspend fun migrate(connection: SQLiteConnection) {
                     connection.execSQL(
-                        "ALTER TABLE windows ADD COLUMN isSecondary INTEGER NOT NULL DEFAULT 0"
+                        "ALTER TABLE windows ADD COLUMN isSecondary INTEGER NOT NULL DEFAULT 0",
                     )
                 }
             }
@@ -176,7 +176,7 @@ internal abstract class HeadroomDatabase : RoomDatabase() {
         /** Version 12 remembers what makes up a window several products share. */
         val MIGRATION_11_12: Migration =
             object : Migration(11, 12) {
-                override fun migrate(connection: SQLiteConnection) {
+                override suspend fun migrate(connection: SQLiteConnection) {
                     connection.execSQL("ALTER TABLE windows ADD COLUMN partsJson TEXT")
                 }
             }
@@ -184,9 +184,9 @@ internal abstract class HeadroomDatabase : RoomDatabase() {
         /** Version 13 remembers which accounts' own window already counts their Cursor usage. */
         val MIGRATION_12_13: Migration =
             object : Migration(12, 13) {
-                override fun migrate(connection: SQLiteConnection) {
+                override suspend fun migrate(connection: SQLiteConnection) {
                     connection.execSQL(
-                        "ALTER TABLE accounts ADD COLUMN sharesCursorPool INTEGER NOT NULL DEFAULT 0"
+                        "ALTER TABLE accounts ADD COLUMN sharesCursorPool INTEGER NOT NULL DEFAULT 0",
                     )
                 }
             }

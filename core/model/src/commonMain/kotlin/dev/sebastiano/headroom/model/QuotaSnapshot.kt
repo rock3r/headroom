@@ -61,7 +61,7 @@ public enum class QuotaErrorKind {
  */
 public enum class AuthFailureReason {
     /** The provider reports that the API key itself has expired and must be replaced. */
-    KeyExpired
+    KeyExpired,
 }
 
 public sealed interface QuotaResult {

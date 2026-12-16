@@ -132,7 +132,7 @@ internal fun Modifier.revealContentEntrance(page: PageReveal?): Modifier {
         if (!page.revealing) snap()
         else
             HeadroomMotion.pageOpenSpec<Float>(
-                delayMillis = if (page.scrubbing) 0 else CONTENT_DELAY_MILLIS
+                delayMillis = if (page.scrubbing) 0 else CONTENT_DELAY_MILLIS,
             )
     }
     val exitSpec = { if (!page.revealing) snap() else page.effectsSpec<Float>() }
@@ -370,7 +370,7 @@ private class RevealShape(private val center: Offset, private val fraction: Floa
                 right = origin.x + radius,
                 bottom = origin.y + radius,
                 cornerRadius = CornerRadius(radius),
-            )
+            ),
         )
     }
 }

@@ -48,7 +48,7 @@ class ResetIslandSettingsTest {
         rule.setContent {
             HeadroomTheme(dynamicColor = false) {
                 HeadroomApp(
-                    graph = testGraph(rule.activity, settings = settings, resetIsland = island)
+                    graph = testGraph(rule.activity, settings = settings, resetIsland = island),
                 )
             }
         }
@@ -251,13 +251,13 @@ class ResetIslandSettingsTest {
         val overlay =
             rule
                 .onNodeWithText(
-                    "Blocked by your device's admin? Use Display over other apps instead"
+                    "Blocked by your device's admin? Use Display over other apps instead",
                 )
                 .performScrollTo()
                 .assertIsDisplayed()
         assertTrue(
             accessibility.fetchSemanticsNode().positionInRoot.y <
-                overlay.fetchSemanticsNode().positionInRoot.y
+                overlay.fetchSemanticsNode().positionInRoot.y,
         )
     }
 

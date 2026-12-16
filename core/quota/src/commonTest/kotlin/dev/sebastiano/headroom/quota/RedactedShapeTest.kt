@@ -10,7 +10,7 @@ class RedactedShapeTest {
         val json =
             Json.parseToJsonElement(
                 """{"license":"lic-123","current":{"amount":"12.5"},""" +
-                    """"until":1790000000000,"ok":true,"tags":["a"]}"""
+                    """"until":1790000000000,"ok":true,"tags":["a"]}""",
             )
 
         assertEquals(
@@ -24,7 +24,7 @@ class RedactedShapeTest {
     fun `without numbers hides numbers too but keeps booleans and null`() {
         val json =
             Json.parseToJsonElement(
-                """{"licenseId":"12345","orgId":678,"aiAccessEnabled":true,"orgName":null}"""
+                """{"licenseId":"12345","orgId":678,"aiAccessEnabled":true,"orgName":null}""",
             )
 
         assertEquals(
@@ -49,7 +49,7 @@ class RedactedShapeTest {
             "Unknown org_id <id> for <email>, token <id>",
             maskIds(
                 "Unknown org_id 0b7f3c1e-8d2a-4c5b-9e6f-123456789abc for sam@example.com, " +
-                    "token abcdefghijklmnopqrstuvwxyz0123"
+                    "token abcdefghijklmnopqrstuvwxyz0123",
             ),
         )
     }

@@ -284,7 +284,7 @@ class ParityMappingTest {
                         ResetScope.Unknown,
                         status = ResetPoolStatus.Queued,
                     ),
-                )
+                ),
             )
         val ineligible = ResetAvailability(emptyList(), ineligibleReason = "Not on this plan")
 
@@ -415,10 +415,10 @@ class ParityMappingTest {
                                                 1,
                                                 ResetScope.of(WindowKind.Weekly),
                                                 listOf(expires),
-                                            )
-                                        )
-                                    )
-                            )
+                                            ),
+                                        ),
+                                    ),
+                            ),
                     )
             }
 

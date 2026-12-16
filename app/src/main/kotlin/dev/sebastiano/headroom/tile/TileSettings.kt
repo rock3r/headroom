@@ -18,7 +18,7 @@ class TileSettings(context: Context) {
         MutableStateFlow(
             prefs.getString(KEY_SUBTITLE, null)?.let { stored ->
                 TileSubtitleMode.entries.firstOrNull { it.name == stored }
-            } ?: TileSubtitleMode.NextReset
+            } ?: TileSubtitleMode.NextReset,
         )
 
     val subtitle: StateFlow<TileSubtitleMode> = state.asStateFlow()

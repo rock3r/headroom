@@ -143,7 +143,7 @@ internal fun ResetIslandSetupContent(
             modifier
                 .testTag(RESET_ISLAND_SETUP_TAG)
                 .verticalScroll(rememberScrollState())
-                .padding(start = 24.dp, end = 24.dp, bottom = 32.dp)
+                .padding(start = 24.dp, end = 24.dp, bottom = 32.dp),
     ) {
         if (mode != IslandMode.None) {
             SetupDone(overlay = mode == IslandMode.Overlay, onTry = onTry, onDone = onDone)
@@ -363,7 +363,7 @@ private fun SetupDone(overlay: Boolean, onTry: () -> Unit, onDone: () -> Unit) {
             text =
                 stringResource(
                     if (overlay) R.string.island_setup_done_body_overlay
-                    else R.string.island_setup_done_body
+                    else R.string.island_setup_done_body,
                 ),
             style = MaterialTheme.typography.bodyLarge,
         )

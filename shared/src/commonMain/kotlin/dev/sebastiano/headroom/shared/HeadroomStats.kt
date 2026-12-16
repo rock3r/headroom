@@ -52,7 +52,7 @@ internal constructor(
                 combine(
                     list.map { (account, window) ->
                         sources.history(account.id, window).map { StatsSource(account, window, it) }
-                    }
+                    },
                 ) {
                     it.toList()
                 }

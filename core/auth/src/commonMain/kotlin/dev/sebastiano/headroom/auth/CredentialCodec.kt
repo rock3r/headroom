@@ -26,7 +26,7 @@ public object CredentialCodec {
                 label = credential.label,
                 extras = credential.extras,
                 revision = credential.revision,
-            )
+            ),
         )
 
     /** @throws AuthException.InvalidResponse when [text] is not a saved credential. */

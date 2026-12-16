@@ -8,7 +8,9 @@ import org.jetbrains.kotlin.gradle.dsl.KotlinAndroidProjectExtension
 
 internal fun configureAndroidCommon(extension: CommonExtension) {
     with(extension) {
-        compileSdk { version = release(HeadroomSdk.COMPILE) }
+        compileSdk {
+            version = release(HeadroomSdk.COMPILE) { minorApiLevel = HeadroomSdk.COMPILE_MINOR }
+        }
         defaultConfig.minSdk = HeadroomSdk.MIN
         compileOptions.sourceCompatibility = JavaVersion.VERSION_21
         compileOptions.targetCompatibility = JavaVersion.VERSION_21

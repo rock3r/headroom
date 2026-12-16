@@ -29,7 +29,7 @@ public enum class QuotaDisplay {
 /** How often the app syncs in the background. [OnOpen] turns background sync off. */
 public enum class SyncFrequency(
     /** The period of the background sync, or null when there is none. */
-    public val period: Duration?
+    public val period: Duration?,
 ) {
     /** The shortest period WorkManager allows. */
     Minutes15(QUARTER_HOUR_MINUTES.minutes),

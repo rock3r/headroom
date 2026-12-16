@@ -53,7 +53,7 @@ class DeepLinkTest {
     fun `a sign-in warning opens the sign-in of that account`() {
         launch(
             Intent(ApplicationProvider.getApplicationContext(), MainActivity::class.java)
-                .putExtra(SignInIntents.EXTRA_ACCOUNT_ID, "demo-claude")
+                .putExtra(SignInIntents.EXTRA_ACCOUNT_ID, "demo-claude"),
         )
         rule.onNodeWithTag(ACCOUNTS_TAG).assertIsDisplayed()
         rule.onNodeWithText("Sign in to Claude again").assertIsDisplayed()
@@ -63,7 +63,7 @@ class DeepLinkTest {
     fun `a reset reminder opens that account's detail`() {
         launch(
             Intent(ApplicationProvider.getApplicationContext(), MainActivity::class.java)
-                .putExtra(ResetReminderIntents.EXTRA_ACCOUNT_ID, "demo-codex")
+                .putExtra(ResetReminderIntents.EXTRA_ACCOUNT_ID, "demo-codex"),
         )
         rule.onNodeWithTag(DETAIL_TAG).assertIsDisplayed()
         rule.onNodeWithText("Pro · sam@example.com").assertIsDisplayed()

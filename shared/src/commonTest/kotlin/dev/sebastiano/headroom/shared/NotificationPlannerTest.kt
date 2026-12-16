@@ -126,7 +126,7 @@ class NotificationPlannerTest {
             if (state.account.provider != Provider.Codex) state
             else
                 state.copy(
-                    snapshot = state.snapshot!!.copy(resets = resets(expires, expires + 2.hours))
+                    snapshot = state.snapshot!!.copy(resets = resets(expires, expires + 2.hours)),
                 )
         }
 
@@ -211,7 +211,7 @@ class NotificationPlannerTest {
                     available = expiries.size,
                     scope = ResetScope.of(WindowKind.Weekly),
                     expiries = expiries.toList(),
-                )
-            )
+                ),
+            ),
         )
 }

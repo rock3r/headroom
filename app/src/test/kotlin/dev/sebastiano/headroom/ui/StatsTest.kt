@@ -150,7 +150,7 @@ class StatsTest {
                     ResetPeriod.FourWeeks to period(used = 1, expired = 0),
                     ResetPeriod.ThreeMonths to period(used = 3, expired = 1),
                     ResetPeriod.TwelveMonths to period(used = 7, expired = 2),
-                )
+                ),
             )
         rule.setContent {
             HeadroomTheme(dynamicColor = false) {
@@ -185,7 +185,7 @@ class StatsTest {
         scrollTo("12 months")
         val layouts = mutableListOf<TextLayoutResult>()
         rule.onNodeWithText("12 months").performSemanticsAction(
-            SemanticsActions.GetTextLayoutResult
+            SemanticsActions.GetTextLayoutResult,
         ) {
             it(layouts)
         }
@@ -210,7 +210,7 @@ class StatsTest {
                         stats =
                             Stats(
                                 resetUsage =
-                                    ResetUsageStats(ResetPeriod.entries.associateWith { empty })
+                                    ResetUsageStats(ResetPeriod.entries.associateWith { empty }),
                             ),
                     ),
                     formatter,

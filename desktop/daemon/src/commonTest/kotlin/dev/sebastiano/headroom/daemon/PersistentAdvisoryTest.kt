@@ -120,7 +120,7 @@ class PersistentAdvisoryTest {
                                 usedPercent = usedPercent,
                                 resetsAt = now + 2.days,
                                 length = 7.days,
-                            )
+                            ),
                         ),
                     fetchedAt = now,
                 ),

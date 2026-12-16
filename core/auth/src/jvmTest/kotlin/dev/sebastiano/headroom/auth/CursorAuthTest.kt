@@ -49,7 +49,7 @@ class CursorAuthTest {
 
     private fun accessJwt(expiresAt: Instant = now.plus(3600.seconds)) =
         jwt(
-            """{"sub":"grok|user_1","email":"someone@example.com","exp":${expiresAt.epochSeconds}}"""
+            """{"sub":"grok|user_1","email":"someone@example.com","exp":${expiresAt.epochSeconds}}""",
         )
 
     private fun grant() =
@@ -101,7 +101,7 @@ class CursorAuthTest {
                 body =
                     """{"accessToken":"${accessJwt()}","refreshToken":"refresh-1",""" +
                         """"authId":"grok|user_1"}""",
-            )
+            ),
         )
 
         val authorized = assertIs<DevicePoll.Authorized>(cursor.poll(grant()))
@@ -132,7 +132,7 @@ class CursorAuthTest {
                 body =
                     """{"access_token":"${accessJwt(now.plus(7200.seconds))}",""" +
                         """"refresh_token":"refresh-2"}""",
-            )
+            ),
         )
         val credential =
             TokenSet(Provider.Grok, CredentialKind.OAuth, "old", "refresh-1", now)
@@ -156,7 +156,7 @@ class CursorAuthTest {
     @Test
     fun `a refresh the backend ends with a logout requires a new sign-in`() = runTest {
         server.enqueue(
-            MockResponse(code = 200, body = """{"shouldLogout":true,"error":"revoked"}""")
+            MockResponse(code = 200, body = """{"shouldLogout":true,"error":"revoked"}"""),
         )
         val credential =
             TokenSet(Provider.Grok, CredentialKind.OAuth, "old", "refresh-1", now)

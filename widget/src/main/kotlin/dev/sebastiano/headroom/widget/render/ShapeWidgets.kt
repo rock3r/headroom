@@ -12,8 +12,8 @@ import androidx.compose.remote.creation.compose.modifier.fillMaxSize
 import androidx.compose.remote.creation.compose.modifier.semantics
 import androidx.compose.remote.creation.compose.state.rc
 import androidx.compose.remote.creation.compose.state.rs
+import androidx.compose.remote.creation.compose.text.RemoteFontWeight
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.text.font.FontWeight
 import dev.sebastiano.headroom.widget.Gauge
 import dev.sebastiano.headroom.widget.WidgetUiState
 
@@ -56,7 +56,7 @@ internal fun SingleShapeWidget(
                 text = strings.percent(gauge.shownPercent),
                 color = colors.onShapeFill,
                 fontSize = render.sp(BIG),
-                fontWeight = FontWeight.Black,
+                fontWeight = RemoteFontWeight.Black,
             )
             if (gauge.stale) {
                 SignInLabel(render, render.sp(LABEL))
@@ -105,7 +105,7 @@ private fun SmallShape(
                     text = gauge.shownPercent.toString(),
                     color = colors.onShapeFill,
                     fontSize = render.sp(SMALL_NUMBER),
-                    fontWeight = FontWeight.ExtraBold,
+                    fontWeight = RemoteFontWeight.ExtraBold,
                 )
             }
             ProviderLogoIcon(gauge.provider, render.pxValue(SMALL_LOGO), colors.onShapeFill)

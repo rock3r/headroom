@@ -61,7 +61,7 @@ internal class MuseDeviceAuth(
                 json.string("verification_uri")?.let(::trustedVerificationUri)
                     ?: complete
                     ?: throw AuthException.InvalidResponse(
-                        "$context response has no verification_uri"
+                        "$context response has no verification_uri",
                     ),
             verificationUriComplete = complete,
             interval = ((json.long("interval") ?: DEFAULT_INTERVAL).coerceAtLeast(1)).seconds,
@@ -92,7 +92,7 @@ internal class MuseDeviceAuth(
             !response.isSuccessful -> throw response.rejected(context)
             else ->
                 DevicePoll.Authorized(
-                    tokens(json.requireString("access_token", context), tokenExpiry(json))
+                    tokens(json.requireString("access_token", context), tokenExpiry(json)),
                 )
         }
     }
@@ -150,7 +150,7 @@ internal class MuseDeviceAuth(
                             ),
                         body = ONBOARD_BODY,
                         contentType = JSON,
-                    )
+                    ),
                 )
                 .successJson("Muse account onboarding")
         val email =

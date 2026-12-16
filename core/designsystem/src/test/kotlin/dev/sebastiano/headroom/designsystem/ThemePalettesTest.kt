@@ -59,7 +59,7 @@ class ThemePalettesTest {
                 assertTrue(contrast(scheme.primary, scheme.onPrimary) >= MIN_CONTRAST)
                 assertTrue(contrast(scheme.surface, scheme.onSurface) >= MIN_CONTRAST)
                 assertTrue(
-                    contrast(scheme.primaryContainer, scheme.onPrimaryContainer) >= MIN_CONTRAST
+                    contrast(scheme.primaryContainer, scheme.onPrimaryContainer) >= MIN_CONTRAST,
                 )
             }
         }

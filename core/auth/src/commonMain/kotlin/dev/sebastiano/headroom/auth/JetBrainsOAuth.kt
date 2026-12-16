@@ -79,7 +79,7 @@ internal class JetBrainsOAuth(
         // leaves no extra, so the stored token stays.
         val idToken = json.string("id_token")?.takeIf { it.isNotBlank() }
         return tokens.copy(
-            extras = idToken?.let { mapOf(CredentialExtras.JETBRAINS_ID_TOKEN to it) }.orEmpty()
+            extras = idToken?.let { mapOf(CredentialExtras.JETBRAINS_ID_TOKEN to it) }.orEmpty(),
         )
     }
 

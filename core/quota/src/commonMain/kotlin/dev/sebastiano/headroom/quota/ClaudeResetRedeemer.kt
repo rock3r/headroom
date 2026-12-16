@@ -91,7 +91,7 @@ internal class ClaudeResetRedeemer(
         call.done(
             "HTTP ${response.statusCode}, result ${loggable(answer?.result)}, " +
                 "reason ${loggable(answer?.reason)}, " +
-                "left ${answer?.left}, grant $poolId, key $attemptKey"
+                "left ${answer?.left}, grant $poolId, key $attemptKey",
         )
         if (answer == null) {
             call.unreadable("result/resets_left", response.body)
@@ -148,7 +148,7 @@ internal class ClaudeResetRedeemer(
         if (response.statusCode != HTTP_OK) {
             call.done("HTTP ${response.statusCode}, for key $attemptKey")
             return GrantsRead.Failed(
-                redeemFailureFor(response.statusCode, retryAfter(response.headers, now()))
+                redeemFailureFor(response.statusCode, retryAfter(response.headers, now())),
             )
         }
         val left = parseOrNull {
@@ -201,7 +201,7 @@ internal class ClaudeResetRedeemer(
         if (response.statusCode != HTTP_OK) {
             call.done("HTTP ${response.statusCode}, for key $attemptKey")
             return Organization.Missing(
-                redeemFailureFor(response.statusCode, retryAfter(response.headers, now()))
+                redeemFailureFor(response.statusCode, retryAfter(response.headers, now())),
             )
         }
         val uuid = parseOrNull {
@@ -226,7 +226,7 @@ internal class ClaudeResetRedeemer(
                     "program" to JsonPrimitive(ClaudeResets.PROGRAM_KEY),
                     "grant_id" to JsonPrimitive(grantId),
                     "request_id" to JsonPrimitive(requestId),
-                )
+                ),
             )
             .toString()
 
