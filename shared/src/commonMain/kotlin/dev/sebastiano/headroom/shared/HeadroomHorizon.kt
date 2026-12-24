@@ -139,6 +139,13 @@ internal constructor(
     }
 }
 
+/**
+ * Whether the account has separate allowances, and the one that leads them is not [isShort]. A
+ * spent one then stops nothing, as the work goes on with the next.
+ */
+internal fun AccountState.allowancesMakeUpForEachOther(isShort: (QuotaWindow) -> Boolean): Boolean =
+    account.provider.windowsAreSeparateAllowances && primaryWindow?.let { !isShort(it) } == true
+
 internal object HorizonMapping {
     /** Limits of one account this close together reset as one event. */
     private val TOGETHER = 10.minutes
@@ -181,7 +188,10 @@ internal object HorizonMapping {
     ): List<ProjectedWindowUi> =
         accounts.zip(projected).flatMap { (before, after) ->
             val isLive = !before.isSignInExpired
-            val canBeInTrouble = isLive && !hasOtherAllowances(after, then)
+            val canBeInTrouble =
+                isLive && !after.allowancesMakeUpForEachOther { Outlook.isInTrouble(it, then) }
+            val canNeedAttention =
+                isLive && !after.allowancesMakeUpForEachOther { Pace.needsAttention(it, then) }
             before.windows().zip(after.windows()) { was, will ->
                 ProjectedWindowUi(
                     accountId = before.account.id,
@@ -189,7 +199,7 @@ internal object HorizonMapping {
                     usedPercent = will.usedPercent,
                     lastResetEpochSeconds =
                         Forecast.resets(was, now, then).lastOrNull()?.epochSeconds,
-                    needsAttention = isLive && Pace.needsAttention(will, then),
+                    needsAttention = canNeedAttention && Pace.needsAttention(will, then),
                     isInTrouble = canBeInTrouble && Outlook.isInTrouble(will, then),
                     runsOutAtEpochSeconds =
                         Outlook.runsOutAt(will, then)
@@ -200,14 +210,6 @@ internal object HorizonMapping {
                 )
             }
         }
-
-    /**
-     * Whether the account's allowances add up to one that still has room, so that a spent one stops
-     * nothing: the work goes on with the next.
-     */
-    private fun hasOtherAllowances(state: AccountState, now: Instant): Boolean =
-        state.account.provider.windowsAreSeparateAllowances &&
-            state.primaryWindow?.let { !Outlook.isInTrouble(it, now) } == true
 
     fun outlook(outlook: Outlook): OutlookUi {
         val headline = outlook.headline
