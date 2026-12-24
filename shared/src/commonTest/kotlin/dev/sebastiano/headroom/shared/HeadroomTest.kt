@@ -362,6 +362,21 @@ class HeadroomTest {
     }
 
     @Test
+    fun `one switch for an account sets the alerts of all its limits`() {
+        fun alerts(account: AccountUi) = account.windows.filter { it.canAlert }.map { it.alertOn }
+        val claude = latestOverview().accounts.first { it.providerId == "claude" }
+        assertTrue(alerts(claude).size > 1)
+
+        headroom.accounts.setAlerts(claude.id, enabled = false)
+        scope.runCurrent()
+        assertTrue(alerts(latestOverview().accounts.first { it.id == claude.id }).none { it })
+
+        headroom.accounts.setAlerts(claude.id, enabled = true)
+        scope.runCurrent()
+        assertTrue(alerts(latestOverview().accounts.first { it.id == claude.id }).all { it })
+    }
+
+    @Test
     fun `the settings come back as ids and changes apply`() {
         assertEquals("used", latest(headroom.settings::watch).quotaDisplay)
         assertTrue(latest(headroom.settings::watch).keepLongHistory)
@@ -767,7 +782,7 @@ private class RefusingTokenStore(private val store: TokenStore = InMemoryTokenSt
 }
 
 /** Alert switches in memory. */
-private class MemoryAlertPreferences : AlertPreferences {
+internal class MemoryAlertPreferences : AlertPreferences {
     var writeGate: CompletableDeferred<Unit>? = null
     private val switches = MutableStateFlow(emptyMap<Pair<String, String>, Boolean>())
 

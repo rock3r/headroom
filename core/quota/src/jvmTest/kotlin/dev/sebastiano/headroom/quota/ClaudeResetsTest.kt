@@ -73,6 +73,23 @@ class ClaudeResetsTest {
     }
 
     @Test
+    fun `a Fable grant clears the window that the usage calls Fable`() = runTest {
+        // The names a real account got on 2026-12-24. The usage has no window of this name.
+        val body =
+            cedarEmber(
+                """"cedar_ember":{"eligible":true,"next_grant_id":"f","grants":[
+                {"id":"f","label":"One Fable reset","resets_total":1,"resets_left":1,
+                "clears":["seven_day_overage_included"],"paused":false,"usable_now":true,
+                "use_requires_limit":false}]}""",
+            )
+
+        assertEquals(
+            ResetScope.ofWindows("weekly_scoped_fable"),
+            availability(body)!!.pools.single().scope,
+        )
+    }
+
+    @Test
     fun `a grant behind the next one is queued, and a paused grant is paused`() = runTest {
         val pools = availability(fixture("claude/usage_cedar_ember.json"))!!.pools
 

@@ -160,6 +160,36 @@ jobs:
           path: iosApp/build/Logs/Test/
           retention-days: 7
 
+  macos-app:
+    name: macOS app (build and tests)
+    needs: changes
+    if: needs.changes.outputs.tests == 'true'
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Set up CI
+        uses: ./.github/actions/setup-ci
+        with:
+          gradle-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      # Xcode's build phase builds HeadroomKit with Gradle, then the app and its tests run.
+      - name: Build and test the macOS app
+        run: macosApp/scripts/test.sh
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: macos-app-test-results
+          path: macosApp/build/Logs/Test/
+          retention-days: 7
+
   app-unit-tests:
     name: App unit tests (${{ matrix.shard }})
     needs: changes

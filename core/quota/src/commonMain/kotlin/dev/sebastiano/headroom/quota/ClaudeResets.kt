@@ -139,11 +139,14 @@ internal class ClaudeResets(
         }
     }
 
-    /** The windows the grant refills, by the usage answer's own window ids. */
+    /**
+     * The windows the grant refills, by the usage answer's own window ids. A grant has another name
+     * for Fable's weekly window than the usage: see [USAGE_IDS].
+     */
     private fun scope(grant: JsonObject): ResetScope {
         val clears =
             (grant["clears"] as? JsonArray).orEmpty().mapNotNull {
-                (it as? JsonPrimitive)?.contentOrNull
+                (it as? JsonPrimitive)?.contentOrNull?.let { id -> USAGE_IDS[id] ?: id }
             }
         return if (clears.isEmpty()) ResetScope.Unknown else ResetScope(windowIds = clears.toSet())
     }
@@ -183,6 +186,12 @@ internal class ClaudeResets(
         const val DEFAULT_BASE_URL: String = "https://api.anthropic.com"
         const val STATUS_PATH: String = "/api/oauth/usage?cedar_ember=1&skip_spend=1"
         const val PROGRAM_KEY: String = "cedar_ember"
+
+        /**
+         * The grants that Claude labels as Fable resets clear only `seven_day_overage_included`,
+         * which the usage answer reports as its weekly limit for Fable.
+         */
+        private val USAGE_IDS = mapOf("seven_day_overage_included" to "weekly_scoped_fable")
         private const val BETA_HEADER = "oauth-2025-04-20"
         private val LOGGABLE_REASON = Regex("[a-z0-9_]{1,40}")
 

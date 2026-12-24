@@ -4,6 +4,7 @@ import dev.sebastiano.headroom.model.AskOutcome
 import dev.sebastiano.headroom.model.QuotaErrorKind
 import dev.sebastiano.headroom.model.RedeemOutcome
 import dev.sebastiano.headroom.model.ResetAvailability
+import dev.sebastiano.headroom.model.ResetDeadline
 import dev.sebastiano.headroom.model.ResetScope
 import dev.sebastiano.headroom.model.WindowKind
 import kotlin.test.assertEquals
@@ -16,6 +17,7 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import mockwebserver3.MockWebServer
@@ -215,6 +217,19 @@ class ZAiResetsTest {
         assertEquals(RedeemOutcome.Success(resetsLeft = 0), redeem(pool = "week"))
 
         assertTrue(requests()[1].body?.utf8().orEmpty().contains(""""reset_type":"WEEK""""))
+    }
+
+    @Test
+    fun `after the deadline nothing is spent, and the attempt is not marked as sent`() = runTest {
+        server.enqueueJson(fixture("zai/reset_status.json"))
+        server.enqueueJson(fixture("zai/reset_status_week_only.json"))
+
+        val late = ResetDeadline(FIXED_NOW) { FIXED_NOW + 1.seconds }
+        val outcome = withContext(late) { redeem() }
+
+        assertEquals(RedeemOutcome.Failed(QuotaErrorKind.Unknown), outcome)
+        assertEquals(1, server.requestCount)
+        assertEquals(RedeemOutcome.NoCredit, redeem())
     }
 
     @Test

@@ -4,12 +4,12 @@
 
 | Module | Kind | Contents |
 |---|---|---|
-| `:core:model` | Kotlin Multiplatform (JVM, iOS) | Quota types, pace maths, reset alert policy, countdown formatting, repository contracts, demo data |
-| `:core:quota` | Kotlin Multiplatform (JVM, iOS) | One fetcher per provider: calls the provider's usage endpoint and parses it into the model |
-| `:core:auth` | Kotlin Multiplatform (JVM, iOS) | OAuth (PKCE, loopback redirect, device code), API keys, token refresh, token store contract |
-| `:core:storage` | Kotlin Multiplatform (Android, JVM, iOS) | Room database (accounts, snapshots, history, reset events), DataStore settings, account fetching and sign-in bookkeeping |
+| `:core:model` | Kotlin Multiplatform (JVM, iOS, macOS) | Quota types, pace maths, reset alert policy, countdown formatting, repository contracts, demo data |
+| `:core:quota` | Kotlin Multiplatform (JVM, iOS, macOS) | One fetcher per provider: calls the provider's usage endpoint and parses it into the model |
+| `:core:auth` | Kotlin Multiplatform (JVM, iOS, macOS) | OAuth (PKCE, loopback redirect, device code), API keys, token refresh, token store contract |
+| `:core:storage` | Kotlin Multiplatform (Android, JVM, iOS, macOS) | Room database (accounts, snapshots, history, reset events), DataStore settings, account fetching and sign-in bookkeeping |
 | `:core:data` | Android library | Encrypted token store, sync worker, reset alarms, notifications, the Android wiring (`DataGraph`) |
-| `:shared` | Kotlin Multiplatform (JVM, iOS) | The `HeadroomKit` framework for the iOS app: wiring, Keychain-backed token store, Swift-friendly view models |
+| `:shared` | Kotlin Multiplatform (JVM, iOS, macOS) | The `HeadroomKit` framework for the iOS and macOS apps: wiring, Keychain-backed token store, Swift-friendly view models |
 | `:core:designsystem` | Android library, Compose | Theme, quota indicators, provider avatars, shapes and motion specs |
 | `:third-party:compose-charts` | Android library, Compose (vendored) | Declarative Compose charts (`charts-core` and `charts-compose` from `c5inco/compose-charts`) for the account detail usage history chart |
 | `:widget` | Android library | Remote Compose widgets for the home screen and the lock screen |
@@ -23,34 +23,41 @@ The JVM modules have no Android dependencies. Their tests run directly on the JV
 
 ### Kotlin Multiplatform
 
-Kotlin Multiplatform shares business logic with the SwiftUI iOS app.
-The `headroom.kmp.library` convention creates JVM, `iosArm64` and `iosSimulatorArm64` targets.
+Kotlin Multiplatform shares business logic with the SwiftUI apps for iOS and macOS.
+The `headroom.kmp.library` convention creates JVM, `iosArm64`, `iosSimulatorArm64` and `macosArm64` targets.
 Shared source belongs in `src/commonMain`; shared tests belong in `src/commonTest`. Android modules use the JVM target.
 Common code uses `kotlin.time`, `kotlinx-datetime`, `kotlinx-atomicfu` locks and Okio hashing.
 It avoids `java.time` and `synchronized`.
-`KtorQuotaHttpClient` uses Ktor's OkHttp engine on JVM and Android, and Darwin engine on iOS.
+`KtorQuotaHttpClient` uses Ktor's OkHttp engine on JVM and Android, and Darwin engine on iOS and macOS.
 `:core:model`, `:core:quota`, `:core:auth` and `:core:storage` use Kotlin Multiplatform.
 
 `:core:storage` uses `headroom.kmp.android.library` to add an Android target for Room and DataStore's separate Android builds.
 Android keeps its system SQLite and existing paths: `headroom.db` and `files/datastore/settings.preferences_pb`.
-iOS uses Room's bundled SQLite. The JVM target uses bundled SQLite only to run `commonTest` on the host.
+iOS and macOS use Room's bundled SQLite. The JVM target uses bundled SQLite only to run `commonTest` on the host.
 `HeadroomStorage` is the public entry point. Each platform supplies `openHeadroomStorage`.
 The shared sign-in state machine also lives in `:core:storage`, in `RealSignInController` and `AuthSignInSteps`.
 
-`:shared` builds the static `HeadroomKit` framework for iOS.
+`:shared` builds the static `HeadroomKit` framework for iOS and macOS.
 `openHeadroom(directory:secrets:)` connects storage, sync and sign-in, matching Android's `DataGraph` and `AppGraph`.
 The app implements `SecureValueStore` with the Keychain.
 `SecureTokenStore` uses the Android token store's compare-and-swap revision rules.
 Swift observes `OverviewUi` and `SignInUi` through main-thread callbacks.
-They carry plain values and stable identifiers (`"network"`, `"over"`). The app's String Catalog supplies display text.
+They carry plain values and stable identifiers (`"network"`, `"over"`). The apps supply the display text.
 
 The SwiftUI app lives in `iosApp/`. Its [README](../iosApp/README.md) describes builds, tests and integration.
 XcodeGen creates the Xcode project from `iosApp/project.yml`.
 
+The menu bar app for the Mac lives in `macosApp/`. Its [README](../macosApp/README.md) describes the same.
+It compiles some files of the iOS app by path, such as the provider logos, the Keychain store and the notification scheduler.
+On the Mac, `SignInVault` keeps all sign-ins in one Keychain item, because macOS can ask the user about each item.
+`HeadroomHorizon` in `:shared` gives it a headline ("Grok is running out") and a forecast of every limit at a later time.
+The rules are in `Outlook.kt` and `Forecast.kt` in `:core:model`. Only the Mac app uses them so far.
+
 `LoopbackServer` handles OAuth HTTP redirects in common code through a small socket interface.
-It uses JVM `ServerSocket` or iOS POSIX sockets, bound only to the loopback address.
+It uses JVM `ServerSocket` or POSIX sockets on iOS and macOS, bound only to the loopback address.
 iOS sign-in pages must open in `ASWebAuthenticationSession`.
 Safari backgrounds Headroom, which lets iOS suspend the app and stop the listener from answering.
+macOS does not suspend Headroom, so sign-in there opens the default browser.
 
 ## Data flow
 
@@ -155,7 +162,7 @@ Only a successful sync clears the Auth error.
 ## Usage-limit resets
 
 Sync reads Codex, Grok, Claude and Z.AI resets alongside usage. Room saves them with the snapshot.
-Users can redeem Codex, Grok, Claude and Z.AI resets and request more Z.AI cards. Claude's confirmation step marks redemption as experimental because Claude has not published this API.
+Users can redeem Codex, Grok, Claude and Z.AI resets and request more Z.AI cards.
 Z.AI requires a separate ZCode sign-in. `:core:auth` stores that credential alongside the account's API key.
 Headroom reminds users about usable resets about a day before expiry.
 Sync records used and expired resets for Stats.

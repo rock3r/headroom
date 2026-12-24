@@ -4,9 +4,7 @@ plugins {
 }
 
 kotlin {
-    // Desktop daemon: the Darwin HTTP engine already used by iOS also publishes a macOS variant,
-    // so the shared code compiles without a JVM. Only the modules headroomd links against opt in;
-    // modules with iOS-only actuals (for example Room in core/storage) are unaffected.
+    // For the macOS app and the headroomd pilot.
     macosArm64()
     sourceSets {
         commonMain.dependencies {

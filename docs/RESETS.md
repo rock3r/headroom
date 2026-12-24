@@ -7,13 +7,12 @@ Headroom lists resets for Codex, Grok, Claude and Z.AI. Users can redeem Codex, 
 |---|---|---|---|
 | ChatGPT Codex | Yes | Yes | |
 | Grok | Yes | Yes | |
-| Claude | Yes | Experimental | Claude has not published this API, so it may fail or stop working. |
+| Claude | Yes | Yes | |
 | Z.AI | After a ZCode sign-in | Yes | Z.AI resets need a separate ZCode sign-in. |
 | Muse | No | No | Meta gives Muse subscriptions no banked resets to list or use. Its limits refill at their `resets_at` times, which the reset alerts already cover. |
 
 `Provider.canRedeemResets()` in `:core:model` defines redemption support.
 The UI and `SyncedResetProvider` call it.
-`Provider.redeemsResetsExperimentally` identifies Claude redemption as experimental. Claude's confirmation step displays an "Experimental" label.
 
 ## How the resets are read
 
@@ -92,6 +91,9 @@ The owner checked the following operations with real accounts using the phone's 
 
 - `cedar_ember` in the usage response lists grants.
   Grants with remaining resets and future `ends_at` values become pools. Each pool clears the windows listed in `clears`.
+  `clears` uses `seven_day_overage_included` for the window that the usage response reports as Fable's weekly limit.
+  We read this from a real account on 2026-12-24: the grants labelled "Fable reset" list only that name.
+  Headroom changes it to `weekly_scoped_fable`. No Fable grant has been used from Headroom yet.
 - `next_grant_id` identifies the next grant the server will use. Headroom labels other grants as queued, producing counts such as "1 (+3)".
   Paused grants retain their paused status.
 - Accounts outside the program show no resets. Reasons `tier`, `seat` and `tenure` produce short explanations.
@@ -101,7 +103,7 @@ The owner checked the following operations with real accounts using the phone's 
   `surface` and `cli_version` mean the version is too old. Run the update script for those reasons.
   Headroom replaces any reason beyond a short code with `other`, excluding server text from logs.
 
-Claude grant redemption passed a real-account check. The confirmation step still labels it experimental because Claude has not published this API.
+Claude grant redemption passed a real-account check. Claude has not published this API, so it can change without notice.
 
 - Redemption requires the `next_grant_id` grant, `usable_now`, an unpaused state and a future `ends_at`.
   The sheet offers only that grant as `ResetPoolStatus.Ready`.

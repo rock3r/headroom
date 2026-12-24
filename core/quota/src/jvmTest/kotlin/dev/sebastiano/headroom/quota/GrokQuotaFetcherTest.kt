@@ -404,6 +404,68 @@ class GrokQuotaFetcherTest {
     }
 
     @Test
+    fun `unified billing alone does not say that Cursor is included`() = runTest {
+        // A SuperGrok account on unified billing, from before The X Subscription existed.
+        respond(weekly = jsonResponse(fixture("grok/billing_weekly_after_reset.json")))
+
+        val snapshot = fetchSnapshot()
+
+        assertEquals("Weekly", snapshot.windows.single().label)
+        assertEquals(false, snapshot.sharesCursorPool)
+    }
+
+    @Test
+    fun `an account not merged with Cursor shows the Cursor limits beside its own`() = runTest {
+        respond(
+            weekly = jsonResponse(fixture("grok/billing_weekly_after_reset.json")),
+            user = jsonResponse("""{"cursorMerged":false}"""),
+            cursorPeriod = jsonResponse(fixture("cursor/current_period_usage.json")),
+            cursorSand = jsonResponse(fixture("cursor/sand_usage_status.json")),
+        )
+
+        val snapshot =
+            assertIs<QuotaResult.Success>(
+                    fetcher.fetch(credentials(CursorSignIn.Ready("cursor-token"))),
+                )
+                .snapshot
+
+        assertEquals(
+            listOf("weekly", "cursor-models", "cursor-other-models", "grok-bot"),
+            snapshot.windows.map { it.id },
+        )
+        assertEquals("Weekly", snapshot.windows.first().label)
+        assertEquals(false, snapshot.sharesCursorPool)
+    }
+
+    @Test
+    fun `an account merged with Cursor has one pool, even with nothing used`() = runTest {
+        // Right after a reset the reply lists no products, so only the profile can tell.
+        respond(
+            weekly = jsonResponse(fixture("grok/billing_weekly_after_reset.json")),
+            user = jsonResponse("""{"cursorMerged":true}"""),
+        )
+
+        val snapshot = fetchSnapshot()
+
+        assertEquals("Weekly · Grok, Cursor and Grok Bot", snapshot.windows.single().label)
+        assertEquals(true, snapshot.sharesCursorPool)
+    }
+
+    @Test
+    fun `the profile decides, not the products`() = runTest {
+        respond(
+            weekly = jsonResponse(fixture("grok/billing_x_subscription.json")),
+            user = jsonResponse("""{"cursorMerged":false}"""),
+        )
+
+        val snapshot = fetchSnapshot()
+
+        assertEquals("Weekly", snapshot.windows.single().label)
+        assertEquals(emptyList(), snapshot.windows.single().parts)
+        assertEquals(false, snapshot.sharesCursorPool)
+    }
+
+    @Test
     fun `names a product it does not know from its id and gives it a colour of its own`() =
         runTest {
             respond(

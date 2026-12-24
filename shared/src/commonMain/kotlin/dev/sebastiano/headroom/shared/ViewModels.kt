@@ -123,6 +123,8 @@ public data class AccountUi(
     val cursorPrompt: String? = null,
     /** The account's own monthly window when [primary] is not already monthly. */
     val monthly: WindowUi? = null,
+    /** The main limit counts Cursor and Grok Bot too, so they have no limits of their own. */
+    val sharesCursorPool: Boolean = false,
 ) {
     public constructor(
         id: String,
@@ -164,6 +166,7 @@ public data class AccountUi(
         authReason = null,
         cursorPrompt = null,
         monthly = null,
+        sharesCursorPool = false,
     )
 }
 
@@ -177,7 +180,7 @@ public data class AccountResetsUi(
     val canAskForMore: Boolean,
     /** The provider needs its own sign-in before its resets can be seen or used. */
     val requiresSignIn: Boolean,
-    /** Headroom can use them: false for Claude unless the experimental setting is on. */
+    /** Headroom can use them, and does not only show them. */
     val canRedeem: Boolean,
     /** Why the account cannot have resets, in the provider's words. The pools are then empty. */
     val ineligibleReason: String?,
@@ -212,7 +215,7 @@ public data class ResetPoolUi(
     val expiryLines: List<ExpiryLineUi>,
     /** A reset from it can be used far from a limit, where it is wasted: the sheet warns. */
     val anyTime: Boolean,
-    /** The ids of the windows in a `windows` scope, for the words of what it refills. */
+    /** What a `windows` scope refills, for the words: [ResetScope.namedWindowIds]. */
     val scopeWindowIds: List<String>,
     /** The account's windows a reset from it clears, for the redeem sheet's bars. */
     val clearsWindowIds: List<String>,
@@ -434,6 +437,7 @@ internal object UiMapping {
                     null -> null
                 },
             monthly = monthlyUi,
+            sharesCursorPool = snapshot?.sharesCursorPool == true,
         )
     }
 
@@ -481,7 +485,7 @@ internal object UiMapping {
             total = pool.total,
             expiryLines = expiryLines(pool).map(::expiryLine),
             anyTime = pool.timing == ResetTiming.AnyTime,
-            scopeWindowIds = pool.scope.windowIds.sorted(),
+            scopeWindowIds = pool.scope.namedWindowIds,
             clearsWindowIds = windows.filter { pool.scope.covers(it.id, it.kind) }.map { it.id },
             isOffered = pool.isOffered,
         )

@@ -4,6 +4,7 @@ import dev.sebastiano.headroom.model.Provider
 import dev.sebastiano.headroom.model.QuotaErrorKind
 import dev.sebastiano.headroom.model.RedeemOutcome
 import dev.sebastiano.headroom.model.ResetAvailability
+import dev.sebastiano.headroom.model.ResetDeadline
 import dev.sebastiano.headroom.model.ResetPool
 import dev.sebastiano.headroom.model.ResetScope
 import dev.sebastiano.headroom.model.WindowKind
@@ -51,6 +52,7 @@ internal class CodexResets(
         val pinned = pinnedCredits[attemptKey]
         val listed = if (pinned == null) list(credentials, attemptKey) else null
         val creditId = pinned ?: listed?.firstOrNull()?.id
+        if (ResetDeadline.isOver()) return RedeemOutcome.Failed(QuotaErrorKind.Unknown)
         creditId?.let { pinnedCredits.remember(attemptKey, it) }
         val url = "${baseUrl(credentials)}$CONSUME_PATH"
         val call = ResetCall(log, provider, "consume", url)

@@ -54,6 +54,47 @@ class NotificationPlannerTest {
         assertEquals("reset:demo-grok/weekly", grok.id)
     }
 
+    private fun accountAlerts(accounts: List<AccountState>) =
+        NotificationPlanner.accountAlerts(accounts, AlertStates.Defaults, now)
+
+    private fun claude(sessionUsed: Double = 24.0): AccountState {
+        val state = accounts.first { it.account.id == "demo-claude" }
+        val windows =
+            state.snapshot!!.windows.map {
+                if (it.kind == WindowKind.Session) it.copy(usedPercent = sessionUsed) else it
+            }
+        return state.copy(snapshot = state.snapshot!!.copy(windows = windows))
+    }
+
+    @Test
+    fun `an account's limits that reset together make one alert`() {
+        val alert = accountAlerts(listOf(claude())).single()
+
+        val weekly = claude().snapshot!!.windows.filter { it.kind == WindowKind.Weekly }
+        assertEquals(2, weekly.size)
+        assertEquals("demo-claude", alert.accountId)
+        assertEquals(weekly.maxOf { it.resetsAt!! }.epochSeconds + 10, alert.fireAtEpochSeconds)
+    }
+
+    @Test
+    fun `a session makes an alert only once it ran out`() {
+        assertTrue(accountAlerts(listOf(claude(99.0))).none { it.windowId == "five_hour" })
+
+        val alerts = accountAlerts(listOf(claude(100.0)))
+
+        assertEquals(listOf("five_hour", "seven_day"), alerts.map { it.windowId })
+        assertEquals(listOf(true, false), alerts.map { it.session })
+        assertNull(alerts.first().nextResetAtEpochSeconds)
+    }
+
+    @Test
+    fun `an account without any alert on or with an old sign-in makes none`() {
+        val copilot = accounts.filter { it.account.id == "demo-copilot" }
+        val expired = claude(100.0).copy(lastError = QuotaErrorKind.Auth)
+
+        assertTrue(accountAlerts(copilot + expired).isEmpty())
+    }
+
     @Test
     fun `an expired sign-in is warned about once and cleared when it syncs again`() {
         val expired = DemoData.accountsWithExpiredSignIn(now)
@@ -214,4 +255,41 @@ class NotificationPlannerTest {
                 ),
             ),
         )
+
+    @Test
+    fun `a limit that runs out offers its reset once and takes the offer back`() {
+        val out = accounts.map { state ->
+            if (state.account.id != "demo-grok") return@map state.copy(snapshot = null)
+            val snapshot = state.snapshot!!
+            val pool = ResetPool("p", "Resets", 1, ResetScope.of(WindowKind.Weekly))
+            state.copy(
+                snapshot =
+                    snapshot.copy(
+                        windows =
+                            snapshot.windows.map {
+                                if (it.id == "weekly") it.copy(usedPercent = 100.0) else it
+                            },
+                        resets = ResetAvailability(listOf(pool)),
+                    ),
+            )
+        }
+
+        val first = NotificationPlanner.resetOffers(out, now, emptyList())
+        val offer = first.post.single()
+        assertEquals("offer:demo-grok/weekly", offer.id)
+        assertEquals(1, offer.limits.size)
+
+        val again = NotificationPlanner.resetOffers(out, now, first.offered)
+        assertTrue(again.post.isEmpty())
+        assertEquals(first.offered, again.offered)
+
+        // A failed sync neither takes the offer away nor makes it again.
+        val offline = out.map { it.copy(lastError = QuotaErrorKind.Network) }
+        val failed = NotificationPlanner.resetOffers(offline, now, first.offered)
+        assertEquals(ResetOffersUi(emptyList(), emptyList(), first.offered), failed)
+
+        val back = NotificationPlanner.resetOffers(accounts, now, first.offered)
+        assertEquals(listOf("offer:demo-grok/weekly"), back.cancel)
+        assertTrue(back.offered.none { it == "offer:demo-grok/weekly" })
+    }
 }

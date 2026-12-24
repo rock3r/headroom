@@ -1,8 +1,8 @@
 name: Release
 
 # Pushing a tag such as v1.0.0 builds a minified APK signed with the release key, smoke-tests it on
-# an emulator, and attaches it to a GitHub release for that tag. Then it uploads the Play build to
-# Google Play. See docs/RELEASING.md.
+# an emulator, and attaches it to a GitHub release for that tag, together with the macOS app. Then it
+# uploads the Play build to Google Play. See docs/RELEASING.md.
 on:
   push:
     tags:
@@ -16,8 +16,29 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  macos:
+    name: macOS app
+    permissions:
+      contents: read
+    uses: ./.github/workflows/macos-release-artifacts.yml
+    with:
+      ref: ${{ github.sha }}
+      tag: ${{ github.ref_name }}
+    secrets:
+      APPLE_DEVELOPER_ID_P12: ${{ secrets.APPLE_DEVELOPER_ID_P12 }}
+      APPLE_DEVELOPER_ID_P12_PASSWORD: ${{ secrets.APPLE_DEVELOPER_ID_P12_PASSWORD }}
+      APPLE_SIGNING_KEYCHAIN_PASSWORD: ${{ secrets.APPLE_SIGNING_KEYCHAIN_PASSWORD }}
+      APPLE_DEVELOPER_IDENTITY: ${{ secrets.APPLE_DEVELOPER_IDENTITY }}
+      APPLE_NOTARY_API_KEY: ${{ secrets.APPLE_NOTARY_API_KEY }}
+      APPLE_NOTARY_API_KEY_ID: ${{ secrets.APPLE_NOTARY_API_KEY_ID }}
+      APPLE_NOTARY_API_ISSUER: ${{ secrets.APPLE_NOTARY_API_ISSUER }}
+      HEADROOM_UPDATE_PRIVATE_KEY: ${{ secrets.HEADROOM_UPDATE_PRIVATE_KEY }}
+
+  # It waits for the macOS app, so both apps appear at once: installed Macs read appcast.xml from the
+  # newest GitHub release, and would find none in a release without it.
   release:
     name: Build, sign and publish
+    needs: macos
     runs-on: ubuntu-latest
     timeout-minutes: 75
     env:
@@ -176,20 +197,28 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+      - name: Get the macOS app
+        uses: actions/download-artifact@v5
+        with:
+          name: macos-release
+          path: ${{ runner.temp }}/mac
+
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
           APK: ${{ steps.apk.outputs.name }}
+          MAC: ${{ runner.temp }}/mac
         run: |
+          files=("$APK" "$APK.sha256" "$MAC"/*)
           notes="docs/release-notes/$VERSION.md"
           if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" "$APK" "$APK.sha256" --clobber
+            gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber
           elif [ -f "$notes" ]; then
-            gh release create "$GITHUB_REF_NAME" "$APK" "$APK.sha256" \
+            gh release create "$GITHUB_REF_NAME" "${files[@]}" \
               --verify-tag --title "Headroom $VERSION" --notes-file "$notes"
           else
-            gh release create "$GITHUB_REF_NAME" "$APK" "$APK.sha256" \
+            gh release create "$GITHUB_REF_NAME" "${files[@]}" \
               --verify-tag --title "Headroom $VERSION" --generate-notes
           fi
 

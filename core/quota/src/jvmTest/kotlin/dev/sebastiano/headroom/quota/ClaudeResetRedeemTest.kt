@@ -2,11 +2,13 @@ package dev.sebastiano.headroom.quota
 
 import dev.sebastiano.headroom.model.QuotaErrorKind
 import dev.sebastiano.headroom.model.RedeemOutcome
+import dev.sebastiano.headroom.model.ResetDeadline
 import java.io.IOException
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Instant
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -61,6 +63,18 @@ class ClaudeResetRedeemTest {
 
     private fun answer(name: String) {
         redeem = jsonResponse(fixture("claude/reset/$name.json"))
+    }
+
+    @Test
+    fun `after the deadline nothing is spent`() = runTest {
+        val late =
+            ResetDeadline(Instant.parse("2026-04-01T00:00:00Z")) {
+                Instant.parse("2026-04-01T00:00:01Z")
+            }
+        val outcome = withContext(late) { redeem() }
+
+        assertEquals(RedeemOutcome.Failed(QuotaErrorKind.Unknown), outcome)
+        assertEquals(0, redeemRequests().size)
     }
 
     @Test

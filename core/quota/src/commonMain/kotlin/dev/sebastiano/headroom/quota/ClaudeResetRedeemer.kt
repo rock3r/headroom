@@ -3,6 +3,7 @@ package dev.sebastiano.headroom.quota
 import dev.sebastiano.headroom.model.Provider
 import dev.sebastiano.headroom.model.QuotaErrorKind
 import dev.sebastiano.headroom.model.RedeemOutcome
+import dev.sebastiano.headroom.model.ResetDeadline
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.io.IOException
@@ -15,8 +16,7 @@ import kotlinx.serialization.json.jsonObject
 import okio.ByteString.Companion.encodeUtf8
 
 /**
- * Uses one of Claude's saved resets. Experimental: the app only offers it when the user turned it
- * on, and it was never tried with a real account.
+ * Uses one of Claude's saved resets.
  *
  * A redeem reads the organization from `GET /api/oauth/profile`, then sends `POST
  * /api/organizations/{organization}/reset_rate_limits` with the grant and a `request_id` made from
@@ -55,7 +55,7 @@ internal class ClaudeResetRedeemer(
             }
         }
         val organization =
-            when (val found = organization(credentials, attemptKey)) {
+            when (val found = organizationInTime(credentials, attemptKey)) {
                 is Organization.Found -> found.uuid
                 is Organization.Missing -> return found.outcome
             }
@@ -174,6 +174,19 @@ internal class ClaudeResetRedeemer(
             return GrantsRead.Failed(RedeemOutcome.Failed(QuotaErrorKind.Parse))
         }
         return GrantsRead.Known(left)
+    }
+
+    /** The last answer needed before the reset is sent: too late, nothing may be sent any more. */
+    private suspend fun organizationInTime(
+        credentials: ProviderCredentials,
+        attemptKey: String,
+    ): Organization {
+        val found = organization(credentials, attemptKey)
+        return if (ResetDeadline.isOver()) {
+            Organization.Missing(RedeemOutcome.Failed(QuotaErrorKind.Unknown))
+        } else {
+            found
+        }
     }
 
     /** The organization the account belongs to, from the OAuth profile. */

@@ -5,6 +5,7 @@ GitHub Copilot, Grok, Z.AI, Kimi Code, OpenCode Go, JetBrains AI and Muse.
 Home screen and lock screen widgets show your usage, and reset alerts notify you when a weekly limit resets.
 
 A SwiftUI app in [`iosApp/`](iosApp/README.md) shares the same Kotlin Multiplatform quota, sign-in and storage logic on iOS 18 and later.
+A menu bar app for the Mac in [`macosApp/`](macosApp/README.md) shares it too, on macOS 26 and later.
 Headroom is free software under the [Apache License 2.0](LICENSE).
 
 <p align="center"><a href="https://play.google.com/store/apps/details?id=dev.sebastiano.headroom"><img src="docs/media/badge_google_play.png" alt="Google Play" height="80"></a></p>
@@ -89,7 +90,7 @@ These images come from the Android 16 widget player:
 
 - Provider-issued resets refill limits early. Headroom lists each reset and its expiry date for ChatGPT Codex, Grok, Claude and Z.AI.
 - The confirmation sheet refills the affected bars after a successful reset and shows the remaining reset count.
-  Claude's confirmation notes that its reset API is unpublished. Z.AI resets use a separate ZCode sign-in and let you ask Z.AI for new reset cards.
+  Z.AI resets use a separate ZCode sign-in and let you ask Z.AI for new reset cards.
   See [Usage-limit resets](docs/RESETS.md).
 - Headroom schedules an alarm for each weekly window. It fetches usage when the alarm fires and posts a heads-up notification after confirming the reset.
   Session and daily limits never trigger alerts, and monthly alerts require opt-in. Each alert has a bell switch in the Resets tab.
@@ -186,6 +187,16 @@ The APK signing certificate has this SHA-256 fingerprint:
 81:5F:AA:26:1D:76:B2:B3:37:E4:AB:D0:F3:BA:31:84:AD:05:FB:8E:BD:65:01:42:43:47:22:69:BC:DA:5F:C2
 ```
 
+### On a Mac
+
+The Mac app needs macOS 26 or later and a Mac with Apple silicon. Releases after 1.5.0 include it.
+
+1. Download `headroom-mac-<version>.zip` from the [latest release](https://github.com/rock3r/headroom/releases/latest) and open the zip.
+2. Move Headroom to the `/Applications` folder, then open it from there.
+   Some menu bar managers hide the icon of an app that runs from another folder.
+
+Headroom then updates itself from GitHub releases.
+
 ## Building
 
 Install JDK 21 and Android SDK platform 37 before building the Android app:
@@ -196,6 +207,7 @@ Install JDK 21 and Android SDK platform 37 before building the Android app:
 
 The Android app runs on Android 16 (API 36) or later.
 For the SwiftUI iOS app (iOS 18 or later), see [iosApp/README.md](iosApp/README.md).
+For the menu bar app for the Mac (macOS 26 or later), see [macosApp/README.md](macosApp/README.md).
 
 ## Project layout
 
@@ -206,14 +218,15 @@ For the SwiftUI iOS app (iOS 18 or later), see [iosApp/README.md](iosApp/README.
 | `:core:auth` | Sign-in flows, token refresh, token store contract |
 | `:core:storage` | Room database (accounts, snapshots, history, reset events), DataStore settings, shared sign-in flow |
 | `:core:data` | Encrypted token store, sync worker, reset alarms, notifications, Android wiring |
-| `:shared` | `HeadroomKit` Kotlin Multiplatform framework and view models for the iOS app |
+| `:shared` | `HeadroomKit` Kotlin Multiplatform framework and view models for the iOS and macOS apps |
 | `:core:designsystem` | Theme, type, quota indicators, provider avatars |
 | `:third-party:compose-charts` | Vendored `compose-charts` library for the detail usage history chart |
 | `:widget` | Remote Compose widgets for the home screen and lock screen |
 | `:app` | Android screens, navigation, adaptive layouts, dependency wiring |
 | [`iosApp/`](iosApp/README.md) | SwiftUI iOS app, WidgetKit widgets, Control Center control and Live Activity |
+| [`macosApp/`](macosApp/README.md) | SwiftUI and AppKit menu bar app for the Mac |
 
-`:core:model`, `:core:quota`, `:core:auth`, `:core:storage` and `:shared` use Kotlin Multiplatform and share business logic between Android and iOS.
+`:core:model`, `:core:quota`, `:core:auth`, `:core:storage` and `:shared` use Kotlin Multiplatform and share business logic between Android, iOS and macOS.
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) describes the modules and their data flow.
 
 ## Tests and quality checks
@@ -227,6 +240,7 @@ It also runs detekt with Compose Rules, ktfmt in KotlinLang style, and Android L
 | `./gradlew check` | Everything above. This is the gate for every commit and for CI. |
 | `./gradlew :app:pixel9api37DebugAndroidTest` | End-to-end tests on a Gradle-managed Pixel 9 emulator with API 37, using demo data. |
 | `iosApp/scripts/test.sh` | Generates the Xcode project and runs the iOS unit and UI tests on macOS. |
+| `macosApp/scripts/test.sh` | Generates the Xcode project and runs the macOS unit tests on macOS. |
 | `./gradlew :app:recordRoborazziDebug` | Records the app screenshots in `docs/screenshots/`. |
 | `./gradlew :widget:recordWidgetGallery` | Records the widget pictures in `docs/screenshots/widgets/`. |
 | `./gradlew ktfmtFormat` | Formats the Kotlin code. |
@@ -257,7 +271,7 @@ The project guides cover [architecture](docs/ARCHITECTURE.md), [testing](docs/TE
 
 Most provider logos come from [models.dev](https://models.dev)
 ([sst/models.dev](https://github.com/sst/models.dev), MIT licence).
-The JetBrains logo comes from [Simple Icons](https://simpleicons.org) (CC0), with adaptations.
+The JetBrains and Cursor logos come from [Simple Icons](https://simpleicons.org) (CC0), with adaptations.
 The logos remain their owners' trademarks. Headroom uses them to identify account providers.
 
 ## Licence

@@ -36,6 +36,7 @@ struct ProviderColors {
     /// Hues in degrees, spread round the colour wheel.
     private static let hues: [String: Double] = [
         "claude": 45,
+        "cursor": 75,
         "opencode-go": 100,
         "codex": 155,
         "zai": 195,

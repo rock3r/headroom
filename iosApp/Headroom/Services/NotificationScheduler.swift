@@ -16,12 +16,16 @@ final class NotificationScheduler {
     static let muteAction = "mute"
     static let signInAction = "signIn"
 
-    private let headroom: Headroom
+    /// Plans the notifications, from the sign-in warnings and the reminders that already went out.
+    typealias Plan = (_ signInNotified: [String], _ reminded: [String]) async throws -> NotificationPlanUi
+
+    private let plan: Plan
     private let center = UNUserNotificationCenter.current()
     private let defaults = UserDefaults.standard
 
-    init(headroom: Headroom) {
-        self.headroom = headroom
+    /// The plan has an alert for each limit, unless `plan` is another one.
+    init(headroom: Headroom, plan: Plan? = nil) {
+        self.plan = plan ?? { try await headroom.notifications.plan(signInNotified: $0, reminded: $1) }
     }
 
     func requestAuthorization() async {
@@ -58,10 +62,7 @@ final class NotificationScheduler {
 
     func reschedule() async {
         let previousSignInNotified = defaults.stringArray(forKey: Keys.signInNotified) ?? []
-        guard let plan = try? await headroom.notifications.plan(
-            signInNotified: previousSignInNotified,
-            reminded: defaults.stringArray(forKey: Keys.reminded) ?? []
-        ) else { return }
+        guard let plan = try? await plan(previousSignInNotified, defaults.stringArray(forKey: Keys.reminded) ?? []) else { return }
 
         registerCategories(plan.resetAlerts)
         let wanted = plan.resetAlerts.map(\.id) + plan.reminders.map(\.id)
@@ -118,9 +119,13 @@ final class NotificationScheduler {
 
     private func request(_ alert: ResetAlertUi) -> UNNotificationRequest {
         let content = UNMutableNotificationContent()
-        content.title = alert.monthly
-            ? String(localized: "\(alert.accountName) monthly limit has reset")
-            : String(localized: "\(alert.accountName) weekly limit has reset")
+        content.title = if alert.session {
+            String(localized: "\(alert.accountName) session limit has reset")
+        } else if alert.monthly {
+            String(localized: "\(alert.accountName) monthly limit has reset")
+        } else {
+            String(localized: "\(alert.accountName) weekly limit has reset")
+        }
         if let next = alert.nextResetAtEpochSeconds?.int64Value {
             let date = Date(epochSeconds: next).formatted(.dateTime.weekday(.wide).hour().minute())
             content.body = String(localized: "You have your full limit again. Next reset \(date).")
@@ -137,13 +142,21 @@ final class NotificationScheduler {
     private func request(_ reminder: ReminderUi) -> UNNotificationRequest {
         let content = UNMutableNotificationContent()
         if reminder.resets.count == 1, let reset = reminder.resets.first {
+            #if os(macOS)
+            content.title = String(localized: "Your \(reset.accountName) spare reset expires \(Self.when(reset.expiresAtEpochSeconds))")
+            #else
             content.title = String(localized: "Your \(reset.accountName) reset expires \(Self.when(reset.expiresAtEpochSeconds))")
+            #endif
             content.body = String(localized: "Use it before then, or it's lost.")
         } else {
             let count = reminder.resets.count
+            #if os(macOS)
+            content.title = String(localized: "\(count) spare resets expire soon")
+            #else
             content.title = count == 1
                 ? String(localized: "1 reset expires soon")
                 : String(localized: "\(count) resets expire soon")
+            #endif
             content.body = reminder.resets
                 .map { String(localized: "\($0.accountName): \(Self.when($0.expiresAtEpochSeconds))") }
                 .joined(separator: "\n")
@@ -204,7 +217,10 @@ final class NotificationScheduler {
     /// Whether the user lets Headroom post notifications.
     private static func canNotify(_ center: UNUserNotificationCenter) async -> Bool {
         switch await center.notificationSettings().authorizationStatus {
-        case .authorized, .provisional, .ephemeral: true
+        case .authorized, .provisional: true
+        #if os(iOS)
+        case .ephemeral: true
+        #endif
         default: false
         }
     }

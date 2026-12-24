@@ -6,8 +6,8 @@ plugins {
 }
 
 kotlin {
-    // The framework the iOS app links: HeadroomKit.
-    listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
+    // The framework the iOS and macOS apps link: HeadroomKit.
+    listOf(iosArm64(), iosSimulatorArm64(), macosArm64()).forEach { target ->
         target.binaries.framework {
             baseName = "HeadroomKit"
             isStatic = true

@@ -2,6 +2,7 @@ package dev.sebastiano.headroom.quota
 
 import dev.sebastiano.headroom.model.QuotaErrorKind
 import dev.sebastiano.headroom.model.RedeemOutcome
+import dev.sebastiano.headroom.model.ResetDeadline
 import dev.sebastiano.headroom.model.ResetScope
 import dev.sebastiano.headroom.model.WindowKind
 import kotlin.test.assertEquals
@@ -9,6 +10,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.time.Instant
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
@@ -63,6 +65,19 @@ class GrokResetsTest {
         List(server.requestCount) { server.takeRequest() }
 
     private suspend fun redeem(key: String = "key-1") = resets.redeem(credentials(), "grok", key)
+
+    @Test
+    fun `after the deadline nothing is spent`() = runTest {
+        server.enqueue(grpcAnswer(listOf(soon, later)))
+        val late =
+            ResetDeadline(Instant.parse("2026-04-01T00:00:00Z")) {
+                Instant.parse("2026-04-01T00:00:01Z")
+            }
+        val outcome = withContext(late) { redeem() }
+
+        assertEquals(RedeemOutcome.Failed(QuotaErrorKind.Unknown), outcome)
+        assertEquals(1, requests().size, "Only the list was read")
+    }
 
     @Test
     fun `lists the resets over gRPC-web with the OAuth token`() = runTest {

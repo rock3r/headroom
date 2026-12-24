@@ -11,13 +11,6 @@ struct RedeemConfirm: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if step.experimental {
-                Text("Experimental")
-                    .alloFont(.caption, weight: 700)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 2)
-                    .background(.secondary.opacity(0.18), in: .rect(cornerRadius: 8))
-            }
             Text(title)
                 .alloFont(.title2, weight: 700)
             Text(RedeemTexts.scope(step.pool))
@@ -26,7 +19,7 @@ struct RedeemConfirm: View {
                     Text("Headroom uses the reset that expires first, on \(Formats.long(Date(epochSeconds: expiry))).")
                 }
                 // Claude's weekly day does not move when a reset is used.
-                if step.experimental {
+                if step.keepsWeeklyDay {
                     Text("Your weekly limit still resets on its usual day.")
                 }
             }

@@ -2,6 +2,7 @@ package dev.sebastiano.headroom.quota
 
 import dev.sebastiano.headroom.model.QuotaErrorKind
 import dev.sebastiano.headroom.model.RedeemOutcome
+import dev.sebastiano.headroom.model.ResetDeadline
 import dev.sebastiano.headroom.model.ResetScope
 import dev.sebastiano.headroom.model.WindowKind
 import kotlin.test.assertEquals
@@ -10,6 +11,7 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
@@ -43,6 +45,19 @@ class CodexResetsTest {
         List(server.requestCount) { server.takeRequest() }
 
     private suspend fun redeem(key: String = "key-1") = resets.redeem(credentials(), "codex", key)
+
+    @Test
+    fun `after the deadline nothing is spent`() = runTest {
+        server.enqueueJson(fixture("codex/reset_credits.json"))
+        val late =
+            ResetDeadline(Instant.parse("2026-04-01T00:00:00Z")) {
+                Instant.parse("2026-04-01T00:00:01Z")
+            }
+        val outcome = withContext(late) { redeem() }
+
+        assertEquals(RedeemOutcome.Failed(QuotaErrorKind.Unknown), outcome)
+        assertEquals(listOf("GET"), requests().map { it.method })
+    }
 
     @Test
     fun `lists the credits with the ChatGPT headers`() = runTest {

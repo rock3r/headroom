@@ -4,10 +4,15 @@ import dev.sebastiano.headroom.data.reset.ResetAlarmPlanner
 import dev.sebastiano.headroom.model.AccountState
 import dev.sebastiano.headroom.model.AlertPreferences
 import dev.sebastiano.headroom.model.AppSettings
+import dev.sebastiano.headroom.model.QuotaWindow
+import dev.sebastiano.headroom.model.ResetPolicy
 import dev.sebastiano.headroom.model.ResetReminderPolicy
+import dev.sebastiano.headroom.model.ResetUsePolicy
 import dev.sebastiano.headroom.model.SettingsRepository
 import dev.sebastiano.headroom.model.SignInAlertPolicy
 import dev.sebastiano.headroom.model.WindowKind
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.first
@@ -46,6 +51,8 @@ public data class ResetAlertUi(
     val fireAtEpochSeconds: Long,
     /** When the window resets after this one, for "Next reset …". */
     val nextResetAtEpochSeconds: Long?,
+    /** A session that ran out, which only [HeadroomNotifications.planByAccount] has alerts for. */
+    val session: Boolean = false,
 )
 
 public data class ReminderUi(
@@ -83,6 +90,30 @@ public data class SignInAlertUi(
     ) : this(accountId, providerName, label, syncedAtEpochSeconds, false, null)
 }
 
+/** The accounts that ran out of a limit and hold a reset for it. */
+public data class ResetOffersUi(
+    /** The offers to make now. */
+    val post: List<ResetOfferUi>,
+    /** The ids of offers that no longer hold: take them back. */
+    val cancel: List<String>,
+    /** The ids of the offers that are out: pass them to the next call. */
+    val offered: List<String>,
+)
+
+public data class ResetOfferUi(
+    val id: String,
+    val accountId: String,
+    /** The account, with its label when the user has several of the same provider. */
+    val accountName: String,
+    /** The pool whose reset helps. */
+    /** The limits that ran out and that the reset gives back. */
+    val limits: List<String>,
+    /** The limits that stay used up after the reset. */
+    val stillOut: List<String>,
+    /** When the [limits] are back without a reset, when the provider says. */
+    val backAtEpochSeconds: Long?,
+)
+
 /** Plans the reset alerts, the reset expiry reminders and the sign-in warnings. */
 public class HeadroomNotifications
 internal constructor(
@@ -101,23 +132,85 @@ internal constructor(
         reminded: List<String>,
     ): NotificationPlanUi {
         val accounts = sources.real.current()
-        val now = clock()
-        val alertStates = AlertStates.of(flowOf(accounts), alerts).first()
-        return NotificationPlanner.plan(
+        return plan(accounts, alertStates(accounts), signInNotified, reminded)
+    }
+
+    /**
+     * The same as [plan], for an app with one alert switch per account, as the Mac app has. The
+     * switch is for all of the account's weekly and monthly limits, and for a session that ran out.
+     * Limits that reset together make one alert.
+     */
+    public suspend fun planByAccount(
+        signInNotified: List<String>,
+        reminded: List<String>,
+    ): NotificationPlanUi {
+        val accounts = sources.real.current()
+        val alertStates = alertStates(accounts)
+        return plan(accounts, alertStates, signInNotified, reminded)
+            .copy(resetAlerts = NotificationPlanner.accountAlerts(accounts, alertStates, clock()))
+    }
+
+    private suspend fun alertStates(accounts: List<AccountState>): AlertStates =
+        AlertStates.of(flowOf(accounts), alerts).first()
+
+    private suspend fun plan(
+        accounts: List<AccountState>,
+        alertStates: AlertStates,
+        signInNotified: List<String>,
+        reminded: List<String>,
+    ): NotificationPlanUi =
+        NotificationPlanner.plan(
             accounts = accounts,
             settings = settings.settings.first(),
             alerts = alertStates,
-            now = now,
+            now = clock(),
             zone = zone(),
             signInNotified = signInNotified.toSet(),
             reminded = reminded.toSet(),
         )
-    }
+
+    /**
+     * The resets to offer now, for the real accounts. [offered] is what the last call returned, so
+     * the user gets one offer each time a limit runs out.
+     */
+    public suspend fun resetOffers(offered: List<String>): ResetOffersUi =
+        NotificationPlanner.resetOffers(sources.real.current(), clock(), offered)
 }
 
 internal object NotificationPlanner {
+    fun resetOffers(
+        accounts: List<AccountState>,
+        now: Instant,
+        offered: List<String>,
+    ): ResetOffersUi {
+        val offers =
+            ResetUsePolicy.offers(accounts, now).map { offer ->
+                ResetOfferUi(
+                    id = OFFER_ID + offer.key,
+                    accountId = offer.account.id,
+                    accountName =
+                        accounts.first { it.account.id == offer.account.id }.displayName(accounts),
+                    limits = offer.restored.map { it.label },
+                    stillOut = offer.stillOut.map { it.label },
+                    backAtEpochSeconds = offer.backAt?.epochSeconds,
+                )
+            }
+        val ids = offers.map { it.id }
+        val (kept, over) =
+            offered.partition {
+                it in ids || ResetUsePolicy.isStillOut(it.removePrefix(OFFER_ID), accounts, now)
+            }
+        return ResetOffersUi(offers.filter { it.id !in offered }, over, (kept + ids).distinct())
+    }
+
+    private const val OFFER_ID = "offer:"
+
     /** A reminder that is already due goes out a few seconds from now. */
     private val DUE_DELAY = 5.seconds
+
+    /** Limits of one account this close together reset as one. */
+    private val TOGETHER = 10.minutes
+    private const val FULL = 100.0
 
     fun plan(
         accounts: List<AccountState>,
@@ -193,6 +286,68 @@ internal object NotificationPlanner {
                 )
             }
 
+    /** The alerts of the accounts with any alert on, one for each time that something resets. */
+    fun accountAlerts(
+        accounts: List<AccountState>,
+        alerts: AlertStates,
+        now: Instant,
+    ): List<ResetAlertUi> =
+        accounts
+            .filterNot { it.isSignInExpired }
+            .flatMap { state ->
+                val windows = state.snapshot?.windows.orEmpty()
+                if (windows.none { alerts.isOn(state.account.id, it) }) emptyList()
+                else
+                    windows
+                        .filter { ResetPolicy.canAlert(it) || isSpentSession(it) }
+                        .mapNotNull { window -> window.resetsAt?.let { window to it } }
+                        .filter { (_, at) -> at + ResetPolicy.CHECK_DELAY > now }
+                        .sortedBy { (_, at) -> at }
+                        .together()
+                        .map { accountAlert(state, it, accounts) }
+            }
+
+    private fun isSpentSession(window: QuotaWindow): Boolean =
+        window.kind == WindowKind.Session && !window.isUnlimited && window.usedPercent >= FULL
+
+    /** Splits resets, sorted by time, where the gap to the group's first one is too long. */
+    private fun List<Pair<QuotaWindow, Instant>>.together():
+        List<List<Pair<QuotaWindow, Instant>>> =
+        fold(emptyList()) { groups, reset ->
+            val group = groups.lastOrNull()
+            if (group != null && reset.second - group.first().second <= TOGETHER) {
+                groups.dropLast(1) + listOf(group + reset)
+            } else {
+                groups + listOf(listOf(reset))
+            }
+        }
+
+    /** One alert, once the last of the [resets] is done. It names the longest limit. */
+    private fun accountAlert(
+        state: AccountState,
+        resets: List<Pair<QuotaWindow, Instant>>,
+        accounts: List<AccountState>,
+    ): ResetAlertUi {
+        val (window, _) =
+            resets.firstOrNull { (window, _) -> window.id == state.primaryWindow?.id }
+                ?: resets.maxBy { (window, _) -> window.length ?: Duration.ZERO }
+        val at = resets.last().second
+        return ResetAlertUi(
+            id = "reset:${state.account.id}/${window.id}",
+            accountId = state.account.id,
+            windowId = window.id,
+            accountName = state.displayName(accounts),
+            monthly = window.kind == WindowKind.Monthly,
+            fireAtEpochSeconds = (at + ResetPolicy.CHECK_DELAY).epochSeconds,
+            // A session only starts again with the next request.
+            nextResetAtEpochSeconds =
+                window.length
+                    ?.takeIf { window.kind != WindowKind.Session }
+                    ?.let { (at + it).epochSeconds },
+            session = window.kind == WindowKind.Session,
+        )
+    }
+
     /**
      * The usable resets that expire, one reminder a day before each, grouped by the local day the
      * reminder falls on: at most one notification a day, as on Android. A reminder already due goes
@@ -233,14 +388,14 @@ internal object NotificationPlanner {
                 )
             }
             .sortedBy { it.ui.fireAtEpochSeconds }
-
-    /** "Claude", or "Claude · sam@example.com" when the user has several Claude accounts. */
-    private fun AccountState.displayName(accounts: List<AccountState>): String =
-        if (accounts.hasSeveral(this)) "${account.name} · ${account.label}" else account.name
-
-    private fun List<AccountState>.hasSeveral(state: AccountState): Boolean =
-        count { it.account.provider == state.account.provider } > 1
 }
 
 /** A reminder, with the keys of the expiring resets it covers. */
 internal class PlannedReminder(val ui: ReminderUi, val keys: List<String>)
+
+/** "Claude", or "Claude · sam@example.com" when the user has several Claude accounts. */
+internal fun AccountState.displayName(accounts: List<AccountState>): String =
+    if (accounts.hasSeveral(this)) "${account.name} · ${account.label}" else account.name
+
+private fun List<AccountState>.hasSeveral(state: AccountState): Boolean =
+    count { it.account.provider == state.account.provider } > 1

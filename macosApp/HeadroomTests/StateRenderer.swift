@@ -1,0 +1,145 @@
+import AppKit
+import HeadroomKit
+import SwiftUI
+@testable import HeadroomApp
+
+/// Draws the panel off screen, so its states can be looked at without opening the app.
+@MainActor
+enum StateRenderer {
+    static func png(_ scene: Fixtures.Scene, dark: Bool, wallpaper: Bool = true) async -> Data? {
+        let state = PanelState(model: scene.model)
+        state.isShown = true
+        scene.configure(state)
+        let permission = await allowed()
+        return await png(size: CGSize(width: 420, height: 900), dark: dark) {
+            PanelRoot()
+                .environment(state)
+                .environment(scene.model)
+                .environment(permission)
+                .padding(.top, 20)
+                .background { if wallpaper { Wallpaper(dark: dark) } }
+        }
+    }
+
+    /// macOS lets Headroom notify, so the bells show what the accounts say.
+    static func allowed() async -> NotificationPermission {
+        let permission = NotificationPermission(NotificationAccess(status: { .authorized }, request: {}, openSettings: {}))
+        await permission.update()
+        return permission
+    }
+
+    static func png(size: CGSize, dark: Bool, @ViewBuilder _ content: () -> some View) async -> Data? {
+        let window = NSWindow(contentRect: CGRect(origin: CGPoint(x: -4000, y: -4000), size: size), styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+        let host = NSHostingView(rootView: content().environment(\.isRendering, true))
+        host.sizingOptions = []
+        host.frame = CGRect(origin: .zero, size: size)
+        window.contentView = host
+        window.orderFrontRegardless()
+        defer { window.close() }
+        // Two turns of the run loop: one to lay out, one for what the layout changed.
+        try? await Task.sleep(for: .milliseconds(120))
+        host.layoutSubtreeIfNeeded()
+        guard let bitmap = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return nil }
+        host.cacheDisplay(in: host.bounds, to: bitmap)
+        return bitmap.representation(using: .png, properties: [:])
+    }
+}
+
+private struct Wallpaper: View {
+    let dark: Bool
+
+    var body: some View {
+        LinearGradient(colors: dark ? [.indigo.opacity(0.7), .black] : [.cyan.opacity(0.5), .orange.opacity(0.35)],
+                       startPoint: .topLeading, endPoint: .bottomTrailing)
+    }
+}
+
+/// The menu bar item in every style, on a light and a dark menu bar, as big as it is and enlarged.
+struct StatusSheet: View {
+    private let contents: [StatusContent] = [
+        .mark,
+        .skyline([Column(level: 0.38), Column(level: 0.79), Column(level: 0.26), Column(level: 0.09, isInTrouble: true)]),
+        .skyline([Column(level: 1), Column(level: 0), Column(level: 0.5, stale: true)]),
+        .skyline([Column(level: 0.6)]),
+        .account(Fixtures.provider("claude"), text: "38%"),
+        .account(Fixtures.provider("grok"), text: "20h"),
+    ]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach([1.0, 4.0], id: \.self) { scale in
+                ForEach([false, true], id: \.self) { dark in
+                    HStack(spacing: 14 * scale) {
+                        ForEach(Array(contents.enumerated()), id: \.offset) { _, content in
+                            HStack(spacing: 3 * scale) {
+                                let image = StatusImage.image(for: content)
+                                Image(nsImage: image).resizable().renderingMode(.template)
+                                    .frame(width: image.size.width * scale, height: 18 * scale)
+                                if case let .account(_, text) = content {
+                                    Text(text).font(.system(size: 12 * scale, weight: .medium).monospacedDigit())
+                                }
+                            }
+                        }
+                    }
+                    .foregroundStyle(dark ? .white : .black)
+                    .padding(.horizontal, 12).padding(.vertical, 3 * scale)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(dark ? Color(white: 0.16) : Color(white: 0.9))
+                }
+            }
+        }
+    }
+}
+
+/// The windows' contents, step by step.
+@MainActor
+enum WindowScenes {
+    struct Scene {
+        let name: String
+        let size: CGSize
+        let view: AnyView
+    }
+
+    static func all() async -> [Scene] {
+        let permission = await StateRenderer.allowed()
+        func framed(_ view: some View, _ model: AppModel) -> AnyView { Self.framed(view, model, permission) }
+        let signIn = CGSize(width: ProviderPicker.width, height: SignInWindow.height(of: Fixtures.model(Fixtures.typical())))
+        let steps: [(String, any SignInUi)] = [
+            ("picker", SignInUiIdle.shared),
+            ("browser", SignInUiBrowser(providerId: "claude", providerName: "Claude", authorizationUrl: "https://example.com/authorize", codeRejected: false)),
+            ("device", SignInUiDeviceCode(providerId: "copilot", providerName: "GitHub Copilot", userCode: "ABCD-1234", verificationUrl: "https://github.com/login/device")),
+            ("key", SignInUiApiKey(providerId: "zai", providerName: "Z.AI", keyRejected: true, rejection: "unauthorized")),
+            ("finishing", SignInUiFinishing(providerId: "claude", providerName: "Claude")),
+            ("success", SignInUiSuccess(providerId: "claude", providerName: "Claude", accountLabel: "ada@example.com")),
+            ("failed", SignInUiFailed(providerId: "claude", providerName: "Claude", error: "network")),
+        ]
+        var scenes = steps.map { name, step in
+            let model = Fixtures.model(Fixtures.typical())
+            model.signInStep = step
+            return Scene(name: "signin-\(name)", size: signIn, view: framed(SignInView(mode: .add, height: signIn.height) {}, model))
+        }
+        let cursor: [(String, any ServiceSignInUi)] = [
+            ("waiting", ServiceSignInUiWaiting(url: "https://example.com", opened: 1)), ("done", ServiceSignInUiDone.shared),
+            ("failed", ServiceSignInUiFailed(error: "network")),
+        ]
+        scenes += cursor.map { name, step in
+            Scene(name: "cursor-\(name)", size: signIn, view: framed(SignInView(mode: .add, height: signIn.height) {}, Fixtures.connectingCursor(step)))
+        }
+        let model = Fixtures.model(Fixtures.typical())
+        scenes.append(Scene(name: "settings-notifications", size: CGSize(width: 500, height: 520), view: framed(NotificationSettings(), model)))
+        scenes.append(Scene(name: "settings-menubar", size: CGSize(width: 500, height: 320), view: framed(MenuBarSettings(), model)))
+        scenes.append(Scene(name: "settings-general", size: CGSize(width: 500, height: 560), view: framed(GeneralSettings(), model)))
+        let chosen = UserDefaults(suiteName: "headroom-pictures")
+        chosen?.set(30, forKey: ResetHabits.useBeforeKey)
+        scenes.append(Scene(name: "settings-resets", size: CGSize(width: 500, height: 560),
+                            view: AnyView(framed(GeneralSettings(), model).defaultAppStorage(chosen ?? .standard))))
+        scenes.append(Scene(name: "settings-accounts", size: CGSize(width: 500, height: 420), view: framed(AccountsSettings(onAdd: {}, onSignIn: { _ in }), model)))
+        return scenes
+    }
+
+    private static func framed(_ view: some View, _ model: AppModel, _ permission: NotificationPermission) -> AnyView {
+        AnyView(view.modifier(WindowEnvironment()).environment(model).environment(permission).background(Color(nsColor: .windowBackgroundColor)))
+    }
+}

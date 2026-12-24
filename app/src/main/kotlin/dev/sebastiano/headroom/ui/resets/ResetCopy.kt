@@ -8,6 +8,7 @@ import dev.sebastiano.headroom.R
 import dev.sebastiano.headroom.model.Provider
 import dev.sebastiano.headroom.model.ResetPool
 import dev.sebastiano.headroom.model.ResetPoolStatus
+import dev.sebastiano.headroom.model.ResetScope
 import dev.sebastiano.headroom.model.WindowKind
 
 /**
@@ -21,7 +22,7 @@ internal object ResetCopy {
     @ReadOnlyComposable
     fun scope(provider: Provider, pool: ResetPool): String {
         val scope = pool.scope
-        if (scope.windowIds.isNotEmpty()) return refills(scope.windowIds.sorted())
+        if (scope.windowIds.isNotEmpty()) return refills(scope.namedWindowIds)
         val kinds = scope.kinds
         return stringResource(
             when {
@@ -58,8 +59,23 @@ internal object ResetCopy {
             "seven_day" -> stringResource(R.string.reset_clears_seven_day)
             "seven_day_opus" -> stringResource(R.string.reset_clears_seven_day_opus)
             "seven_day_sonnet" -> stringResource(R.string.reset_clears_seven_day_sonnet)
-            else -> stringResource(R.string.reset_clears_other, windowId.replace('_', ' '))
+            ResetScope.WEEKLY_LIMITS -> stringResource(R.string.reset_clears_weekly_limits)
+            else -> clearsOther(windowId)
         }
+
+    /** `weekly_scoped_fable` is "your weekly Fable limit". */
+    @Composable
+    @ReadOnlyComposable
+    private fun clearsOther(windowId: String): String {
+        val name = windowId.removePrefix("weekly_scoped_")
+        val words = name.replace('_', ' ')
+        return if (name == windowId) stringResource(R.string.reset_clears_other, words)
+        else
+            stringResource(
+                R.string.reset_clears_weekly_of,
+                words.replaceFirstChar(Char::uppercase),
+            )
+    }
 
     /** A provider's own note for the confirmation, or null. Claude's weekly day does not move. */
     @StringRes
