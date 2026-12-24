@@ -5,6 +5,7 @@ import dev.sebastiano.headroom.model.Provider
 import dev.sebastiano.headroom.model.QuotaErrorKind
 import dev.sebastiano.headroom.model.RedeemOutcome
 import dev.sebastiano.headroom.model.ResetAvailability
+import dev.sebastiano.headroom.model.ResetDeadline
 import dev.sebastiano.headroom.model.ResetPool
 import dev.sebastiano.headroom.model.ResetScope
 import kotlin.time.Clock
@@ -87,6 +88,7 @@ internal class ZAiResets(
         val attempt = "$attemptKey|$poolId"
         val isReplay = reachedUse[attempt] != null
         if (available == 0 && !isReplay) return RedeemOutcome.NoCredit
+        if (ResetDeadline.isOver()) return RedeemOutcome.Failed(QuotaErrorKind.Unknown)
         try {
             reachedUse.remember(attempt, poolId)
         } catch (_: IOException) {

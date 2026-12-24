@@ -214,4 +214,41 @@ class NotificationPlannerTest {
                 ),
             ),
         )
+
+    @Test
+    fun `a limit that runs out offers its reset once and takes the offer back`() {
+        val out = accounts.map { state ->
+            if (state.account.id != "demo-grok") return@map state.copy(snapshot = null)
+            val snapshot = state.snapshot!!
+            val pool = ResetPool("p", "Resets", 1, ResetScope.of(WindowKind.Weekly))
+            state.copy(
+                snapshot =
+                    snapshot.copy(
+                        windows =
+                            snapshot.windows.map {
+                                if (it.id == "weekly") it.copy(usedPercent = 100.0) else it
+                            },
+                        resets = ResetAvailability(listOf(pool)),
+                    ),
+            )
+        }
+
+        val first = NotificationPlanner.resetOffers(out, now, emptyList())
+        val offer = first.post.single()
+        assertEquals("offer:demo-grok/weekly", offer.id)
+        assertEquals(1, offer.limits.size)
+
+        val again = NotificationPlanner.resetOffers(out, now, first.offered)
+        assertTrue(again.post.isEmpty())
+        assertEquals(first.offered, again.offered)
+
+        // A failed sync neither takes the offer away nor makes it again.
+        val offline = out.map { it.copy(lastError = QuotaErrorKind.Network) }
+        val failed = NotificationPlanner.resetOffers(offline, now, first.offered)
+        assertEquals(ResetOffersUi(emptyList(), emptyList(), first.offered), failed)
+
+        val back = NotificationPlanner.resetOffers(accounts, now, first.offered)
+        assertEquals(listOf("offer:demo-grok/weekly"), back.cancel)
+        assertTrue(back.offered.none { it == "offer:demo-grok/weekly" })
+    }
 }

@@ -5,6 +5,7 @@ plugins {
 }
 
 kotlin {
+    macosArm64()
     android { namespace = "dev.sebastiano.headroom.storage" }
 
     // Room's database constructor is an expect object that KSP fills in for each target.
@@ -23,7 +24,7 @@ kotlin {
             implementation(libs.okio)
         }
         androidMain.dependencies { implementation(libs.androidx.datastore.preferences) }
-        iosMain.dependencies { implementation(libs.androidx.sqlite.bundled) }
+        appleMain.dependencies { implementation(libs.androidx.sqlite.bundled) }
         commonTest.dependencies {
             implementation(libs.androidx.sqlite.bundled)
             implementation(libs.okio)
@@ -33,7 +34,7 @@ kotlin {
 
 // Room generates the database for every target that has one.
 dependencies {
-    listOf("kspAndroid", "kspJvm", "kspIosArm64", "kspIosSimulatorArm64").forEach {
+    listOf("kspAndroid", "kspJvm", "kspIosArm64", "kspIosSimulatorArm64", "kspMacosArm64").forEach {
         add(it, libs.androidx.room.compiler)
     }
 }

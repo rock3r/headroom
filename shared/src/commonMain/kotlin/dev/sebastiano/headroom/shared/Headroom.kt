@@ -119,6 +119,8 @@ internal constructor(parts: HeadroomParts, private val scope: CoroutineScope) {
             },
         )
 
+    public val horizon: HeadroomHorizon = HeadroomHorizon(sources, scope, clock)
+
     public val notifications: HeadroomNotifications =
         HeadroomNotifications(sources, parts.settings, parts.alerts, clock, parts.zone)
 

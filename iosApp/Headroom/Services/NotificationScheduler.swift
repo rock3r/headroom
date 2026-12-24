@@ -204,7 +204,10 @@ final class NotificationScheduler {
     /// Whether the user lets Headroom post notifications.
     private static func canNotify(_ center: UNUserNotificationCenter) async -> Bool {
         switch await center.notificationSettings().authorizationStatus {
-        case .authorized, .provisional, .ephemeral: true
+        case .authorized, .provisional: true
+        #if os(iOS)
+        case .ephemeral: true
+        #endif
         default: false
         }
     }

@@ -5,6 +5,7 @@ GitHub Copilot, Grok, Z.AI, Kimi Code, OpenCode Go, JetBrains AI and Muse.
 Home screen and lock screen widgets show your usage, and reset alerts notify you when a weekly limit resets.
 
 A SwiftUI app in [`iosApp/`](iosApp/README.md) shares the same Kotlin Multiplatform quota, sign-in and storage logic on iOS 18 and later.
+A menu bar app for the Mac in [`macosApp/`](macosApp/README.md) shares it too, on macOS 26 and later.
 Headroom is free software under the [Apache License 2.0](LICENSE).
 
 <p align="center"><a href="https://play.google.com/store/apps/details?id=dev.sebastiano.headroom"><img src="docs/media/badge_google_play.png" alt="Google Play" height="80"></a></p>
@@ -196,6 +197,7 @@ Install JDK 21 and Android SDK platform 37 before building the Android app:
 
 The Android app runs on Android 16 (API 36) or later.
 For the SwiftUI iOS app (iOS 18 or later), see [iosApp/README.md](iosApp/README.md).
+For the menu bar app for the Mac (macOS 26 or later), see [macosApp/README.md](macosApp/README.md).
 
 ## Project layout
 
@@ -206,14 +208,15 @@ For the SwiftUI iOS app (iOS 18 or later), see [iosApp/README.md](iosApp/README.
 | `:core:auth` | Sign-in flows, token refresh, token store contract |
 | `:core:storage` | Room database (accounts, snapshots, history, reset events), DataStore settings, shared sign-in flow |
 | `:core:data` | Encrypted token store, sync worker, reset alarms, notifications, Android wiring |
-| `:shared` | `HeadroomKit` Kotlin Multiplatform framework and view models for the iOS app |
+| `:shared` | `HeadroomKit` Kotlin Multiplatform framework and view models for the iOS and macOS apps |
 | `:core:designsystem` | Theme, type, quota indicators, provider avatars |
 | `:third-party:compose-charts` | Vendored `compose-charts` library for the detail usage history chart |
 | `:widget` | Remote Compose widgets for the home screen and lock screen |
 | `:app` | Android screens, navigation, adaptive layouts, dependency wiring |
 | [`iosApp/`](iosApp/README.md) | SwiftUI iOS app, WidgetKit widgets, Control Center control and Live Activity |
+| [`macosApp/`](macosApp/README.md) | SwiftUI and AppKit menu bar app for the Mac |
 
-`:core:model`, `:core:quota`, `:core:auth`, `:core:storage` and `:shared` use Kotlin Multiplatform and share business logic between Android and iOS.
+`:core:model`, `:core:quota`, `:core:auth`, `:core:storage` and `:shared` use Kotlin Multiplatform and share business logic between Android, iOS and macOS.
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) describes the modules and their data flow.
 
 ## Tests and quality checks
@@ -227,6 +230,7 @@ It also runs detekt with Compose Rules, ktfmt in KotlinLang style, and Android L
 | `./gradlew check` | Everything above. This is the gate for every commit and for CI. |
 | `./gradlew :app:pixel9api37DebugAndroidTest` | End-to-end tests on a Gradle-managed Pixel 9 emulator with API 37, using demo data. |
 | `iosApp/scripts/test.sh` | Generates the Xcode project and runs the iOS unit and UI tests on macOS. |
+| `macosApp/scripts/test.sh` | Generates the Xcode project and runs the macOS unit tests on macOS. |
 | `./gradlew :app:recordRoborazziDebug` | Records the app screenshots in `docs/screenshots/`. |
 | `./gradlew :widget:recordWidgetGallery` | Records the widget pictures in `docs/screenshots/widgets/`. |
 | `./gradlew ktfmtFormat` | Formats the Kotlin code. |

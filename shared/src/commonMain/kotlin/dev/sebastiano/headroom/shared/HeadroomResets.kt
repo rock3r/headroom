@@ -1,7 +1,6 @@
 package dev.sebastiano.headroom.shared
 
 import dev.sebastiano.headroom.auth.TokenSet
-import dev.sebastiano.headroom.model.Account
 import dev.sebastiano.headroom.model.AskOutcome
 import dev.sebastiano.headroom.model.Provider
 import dev.sebastiano.headroom.model.QuotaErrorKind
@@ -9,25 +8,21 @@ import dev.sebastiano.headroom.model.RedeemIntent
 import dev.sebastiano.headroom.model.RedeemOutcome
 import dev.sebastiano.headroom.model.RedeemSession
 import dev.sebastiano.headroom.model.RedeemStep
-import dev.sebastiano.headroom.model.ResetAttemptKey
 import dev.sebastiano.headroom.model.ResetAttemptMemory
-import dev.sebastiano.headroom.model.ResetAvailability
 import dev.sebastiano.headroom.model.ResetEventLog
 import dev.sebastiano.headroom.model.ResetPool
 import dev.sebastiano.headroom.model.ResetProvider
 import dev.sebastiano.headroom.model.ResetRefresh
+import dev.sebastiano.headroom.model.ResetUsePolicy
 import dev.sebastiano.headroom.signin.DeviceSession
 import dev.sebastiano.headroom.signin.ServiceSignIn
 import dev.sebastiano.headroom.signin.ServiceSignInState
 import kotlin.time.Clock
 import kotlin.time.Instant
-import kotlinx.atomicfu.locks.SynchronizedObject
-import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -36,6 +31,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** The Resets tab. */
 public data class ResetsTabUi(
@@ -167,6 +163,10 @@ internal constructor(
     public val redeem: HeadroomRedeem =
         HeadroomRedeem(sources, provider, memory, events, scope, clock)
 
+    /** Uses resets by itself, right before they expire. */
+    public val automatic: HeadroomAutoResets =
+        HeadroomAutoResets(sources, redeem, memory, scope, clock)
+
     public val zCode: HeadroomServiceSignIn =
         HeadroomServiceSignIn(ServiceSignIn("ZCode", startZCode, saveZCode, scope), scope)
 
@@ -236,9 +236,9 @@ internal constructor(
 public class HeadroomRedeem
 internal constructor(
     private val sources: Sources,
-    private val provider: ResetProvider,
+    provider: ResetProvider,
     private val memory: ResetAttemptMemory,
-    private val events: ResetEventLog,
+    events: ResetEventLog,
     private val scope: CoroutineScope,
     private val clock: () -> Instant = Clock.System::now,
 ) {
@@ -248,12 +248,17 @@ internal constructor(
         UiMapping.pool(Provider.Codex, emptyList(), it)
     }
     private var experimental = false
-    private val lock = SynchronizedObject()
-    private val attemptTimes = LinkedHashMap<ResetAttemptKey, Instant>()
+    internal val settling = SettlingResets(sources, provider, events, scope, clock)
 
-    /** True while the provider is working: the sheet must stay open. */
+    /** The account whose expiring reset [HeadroomAutoResets] is using now, if any. */
+    internal val automatic = MutableStateFlow<String?>(null)
+
+    /** True while the provider is working: the sheet must stay open, and no other can start. */
     public val isBusy: Boolean
         get() = session.value?.busy == true
+
+    /** The account whose sheet is open, or was open last. */
+    private var openAccountId: String? = null
 
     /** Calls [onChange] with the redeem step, until [Watch.cancel]. */
     public fun watch(onChange: (RedeemUi) -> Unit): Watch =
@@ -267,7 +272,29 @@ internal constructor(
      * provider for another.
      */
     public fun start(accountId: String, askForMore: Boolean) {
-        if (isBusy) return
+        start(accountId, askForMore, poolId = null)
+    }
+
+    /**
+     * Opens the sheet at the confirmation of the reset that a notification offered. The offer may
+     * be old, so the account syncs first. False when it no longer holds, and nothing opens then.
+     */
+    public suspend fun startOffered(accountId: String): Boolean =
+        withContext(scope.coroutineContext.minusKey(Job)) {
+            val accounts = sources.syncedAccounts(accountId, clock) ?: return@withContext false
+            val offer =
+                ResetUsePolicy.offers(accounts, clock()).firstOrNull { it.account.id == accountId }
+            if (offer == null || isBusy || automatic.value == accountId) {
+                return@withContext false
+            }
+            start(accountId, askForMore = false, offer.pool.id)
+            pendingStart?.join()
+            session.value != null
+        }
+
+    private fun start(accountId: String, askForMore: Boolean, poolId: String?) {
+        if (isBusy || automatic.value == accountId) return
+        openAccountId = accountId
         pendingStart?.cancel()
         session.value = null
         pendingStart = scope.launch {
@@ -282,14 +309,20 @@ internal constructor(
                 RedeemSession(
                     account = state.account,
                     availability = availability,
-                    provider = Settling(provider, state.account),
+                    provider = settling.of(state.account),
                     intent = if (askForMore) RedeemIntent.AskForMore else RedeemIntent.Use,
                     memory = memory,
                 )
             session.value = redeem
             redeem.start()
+            poolId?.let(redeem::choose)
         }
     }
+
+    /** The user has the account's sheet open, or the provider is working on another one's. */
+    internal fun isInUse(accountId: String): Boolean =
+        isBusy ||
+            openAccountId == accountId && (session.value != null || pendingStart?.isActive == true)
 
     public fun choosePool(poolId: String) {
         session.value?.choose(poolId)
@@ -336,80 +369,6 @@ internal constructor(
             is RedeemStep.Answered -> ResetsMapping.answered(step.answer)
             RedeemStep.SignInRequired -> RedeemUi.SignInRequired
         }
-
-    /**
-     * Records a reset that worked and syncs its account once the provider has applied it, as the
-     * Android app's `ResetCenter` does. A granted ask syncs at once, so "use it now" finds the
-     * reset.
-     */
-    private inner class Settling(private val inner: ResetProvider, private val account: Account) :
-        ResetProvider {
-        override suspend fun availability(account: Account): ResetAvailability? =
-            inner.availability(account)
-
-        override suspend fun redeem(
-            account: Account,
-            poolId: String,
-            attemptKey: ResetAttemptKey,
-        ): RedeemOutcome {
-            val sentAt = clock()
-            return inner.redeem(account, poolId, attemptKey).also {
-                settle(poolId, attemptKey, sentAt, it)
-            }
-        }
-
-        override suspend fun check(
-            account: Account,
-            poolId: String,
-            attemptKey: ResetAttemptKey,
-        ): RedeemOutcome {
-            val sentAt = clock()
-            return inner.check(account, poolId, attemptKey).also {
-                settle(poolId, attemptKey, sentAt, it)
-            }
-        }
-
-        override suspend fun askForMore(account: Account): AskOutcome =
-            inner.askForMore(account).also { outcome ->
-                if (outcome is AskOutcome.Granted) sources.refresh(account.id)
-            }
-
-        private suspend fun settle(
-            poolId: String,
-            attemptKey: ResetAttemptKey,
-            sentAt: Instant,
-            outcome: RedeemOutcome,
-        ) {
-            if (outcome is RedeemOutcome.RateLimited) return
-            val attemptedAt = rememberAttempt(attemptKey, sentAt)
-            if (!outcome.isSettled) return
-            forgetAttempt(attemptKey)
-            if (outcome !is RedeemOutcome.Success) return
-            events.redeemed(account, poolId, attemptKey, attemptedAt)
-            scope.launch {
-                delay(ResetRefresh.DELAY)
-                sources.refresh(account.id)
-            }
-        }
-    }
-
-    private fun rememberAttempt(attemptKey: ResetAttemptKey, sentAt: Instant): Instant =
-        synchronized(lock) {
-            attemptTimes.getOrPut(attemptKey) {
-                while (attemptTimes.size >= MAX_ATTEMPTS) {
-                    attemptTimes.remove(attemptTimes.keys.first())
-                }
-                sentAt
-            }
-        }
-
-    private fun forgetAttempt(attemptKey: ResetAttemptKey) {
-        synchronized(lock) { attemptTimes.remove(attemptKey) }
-    }
-
-    private companion object {
-        const val MAX_ATTEMPTS = 16
-    }
 }
 
 internal object ResetsMapping {

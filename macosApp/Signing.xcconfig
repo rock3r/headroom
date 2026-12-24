@@ -1,0 +1,16 @@
+// Signing for the macOS app.
+//
+// By default the app is signed to run on this Mac only (an ad-hoc signature). macOS then sees each
+// rebuild as a new app, and asks again before it may read the sign-ins in the Keychain. To keep one
+// identity across rebuilds, put yours in Local.xcconfig, next to this file. It is not checked in:
+//
+//     DEVELOPMENT_TEAM = ABCDE12345
+//     CODE_SIGN_IDENTITY = Apple Development
+//     CODE_SIGN_STYLE = Automatic
+
+DEVELOPMENT_TEAM =
+CODE_SIGN_STYLE = Manual
+CODE_SIGN_IDENTITY = -
+BUNDLE_ID_PREFIX = dev.sebastiano
+
+#include? "Local.xcconfig"
