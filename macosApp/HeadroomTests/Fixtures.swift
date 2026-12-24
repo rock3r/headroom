@@ -112,7 +112,7 @@ enum Fixtures {
     static func account(
         _ provider: String, title: String, plan: String? = nil, limits: [Limit], id: String? = nil, updated: Double = -2 / 60,
         signInExpired: Bool = false, error: String? = nil, resets: AccountResetsUi? = nil, balance: BalanceUi? = nil,
-        refreshing: Bool = false, cursor: String? = nil, now: Date = now
+        refreshing: Bool = false, cursor: String? = nil, sharesCursor: Bool = false, now: Date = now
     ) -> AccountUi {
         let windows = limits.map { window($0, now: now) }
         return AccountUi(
@@ -121,7 +121,7 @@ enum Fixtures {
             updatedAtEpochSeconds: epoch(updated, now: now), needsAttention: windows.first?.needsAttention ?? false,
             resets: resets, balance: balance, separateAllowances: false, justReset: false,
             usesApiKey: false, authReason: nil, cursorPrompt: cursor,
-            monthly: windows.dropFirst().first { $0.kind == "monthly" }
+            monthly: windows.dropFirst().first { $0.kind == "monthly" }, sharesCursorPool: sharesCursor
         )
     }
 
@@ -150,6 +150,26 @@ enum Fixtures {
         )
         return AccountResetsUi(availableNow: count, queued: 0, pools: [pool], canAskForMore: false, requiresSignIn: false,
                                canRedeem: true, ineligibleReason: nil, showsSummary: true, holdsNone: count == 0, notes: [], hasFooter: true)
+    }
+
+    /// As Claude gave them out in December 2026: long names, and more than one in line.
+    static func launchResets() -> AccountResetsUi {
+        func pool(_ id: String, _ label: String, clears: String, in hours: Double, isNext: Bool = false) -> ResetPoolUi {
+            ResetPoolUi(
+                id: id, label: label, available: 1, status: isNext ? "ready" : "queued", scope: "windows", scopeWindows: [],
+                soonestExpiryEpochSeconds: epoch(hours, now: now), canUseNow: isNext, total: 1,
+                expiryLines: [ExpiryLineUi(kind: "at", atEpochSeconds: epoch(hours, now: now), count: 1)],
+                anyTime: true, scopeWindowIds: [clears], clearsWindowIds: [], isOffered: isNext
+            )
+        }
+        let pools = [
+            pool("full", "One full limit reset (December 2026)", clears: "weekly_limits", in: 14, isNext: true),
+            pool("fable", "New model launch: one Fable reset for Max, Team Premium and Enterprise Premium", clears: "weekly_scoped_fable", in: 1800),
+            pool("fable-12", "New model launch: one more Fable reset at 12 months' tenure", clears: "weekly_scoped_fable", in: 1800),
+            pool("fable-6", "New model launch: one more Fable reset at 6 months' tenure", clears: "weekly_scoped_fable", in: 1800),
+        ]
+        return AccountResetsUi(availableNow: 1, queued: 3, pools: pools, canAskForMore: false, requiresSignIn: false, canRedeem: true,
+                               ineligibleReason: nil, showsSummary: true, holdsNone: false, notes: ["queued"], hasFooter: true)
     }
 
     static func epoch(_ hours: Double, now: Date) -> KotlinLong {
@@ -210,8 +230,8 @@ enum Fixtures {
         return Scene(name: name, model: model, configure: { $0.show(accounts[1].id) })
     }
 
-    static func grok(_ title: String = "Grok", cursor: String?, signInExpired: Bool = false) -> AccountUi {
-        account("grok", title: title, plan: "SuperGrok", limits: [Limit(used: 61, resetsIn: 20, pace: 88)], signInExpired: signInExpired, cursor: cursor)
+    static func grok(_ title: String = "Grok", cursor: String?, signInExpired: Bool = false, sharesCursor: Bool = false) -> AccountUi {
+        account("grok", title: title, plan: "SuperGrok", limits: [Limit(used: 61, resetsIn: 20, pace: 88)], signInExpired: signInExpired, cursor: cursor, sharesCursor: sharesCursor)
     }
 
     /// A Grok account that is not connected to Cursor, at one step of connecting it.
@@ -246,7 +266,7 @@ enum Fixtures {
             Scene(name: "typical", model: model(typical, outlook: outlook("runningOut", typical[3], in: 9, roomiest: typical[1]))),
             Scene(name: "expanded", model: model(typical), configure: { $0.toggle(typical[0].id) }),
             Scene(name: "resets", model: model(typical), configure: { $0.toggle(typical[1].id) }),
-            resetScene("reset-confirm", RedeemUiConfirm(pool: resets(2).pools[0], canGoBack: false, experimental: false)),
+            resetScene("reset-confirm", RedeemUiConfirm(pool: resets(2).pools[0], canGoBack: false, keepsWeeklyDay: false)),
             resetScene("reset-working", RedeemUiResetting(pool: resets(2).pools[0])),
             Scene(name: "reset-by-itself", model: model(typical), configure: { state in
                 state.toggle(typical[1].id)
@@ -265,6 +285,10 @@ enum Fixtures {
                 ]).overview
                 state.prepareToOpen()
             }),
+            Scene(name: "resets-long-names", model: model([
+                account("claude", title: "Claude", plan: "Max 20x", limits: [Limit(used: 34, resetsIn: 91, pace: 46), session(18)], resets: launchResets()),
+            ]), configure: { $0.toggle($0.model.accounts[0].id) }),
+            Scene(name: "cursor-included", model: model([grok(cursor: nil, sharesCursor: true)]), configure: { $0.toggle($0.model.accounts[0].id) }),
             Scene(name: "cursor-unread", model: model([grok(cursor: "readFailed")]), configure: { $0.toggle($0.model.accounts[0].id) }),
             Scene(name: "ahead", model: model(typical), configure: { $0.lookAhead(to: now.addingTimeInterval(95 * 3600)) }),
             Scene(name: "used", model: model(typical, display: "used")),

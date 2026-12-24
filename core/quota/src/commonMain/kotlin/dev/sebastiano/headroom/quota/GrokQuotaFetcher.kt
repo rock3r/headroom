@@ -25,13 +25,13 @@ import kotlinx.serialization.json.jsonObject
  * `X-XAI-Token-Auth` header the proxy expects). API keys are not supported.
  *
  * The weekly credit pool comes first. Accounts on unified billing without a weekly period fall back
- * to the monthly included budget; unified billing with a weekly period is The X Subscription. The
- * plan is often missing from billing; the CLI settings (`subscription_tier_display`) or the user
- * profile fill it in, best effort.
+ * to the monthly included budget. The plan is often missing from billing; the CLI settings
+ * (`subscription_tier_display`) or the user profile fill it in, best effort.
  *
  * When the account has a Cursor sign-in, the Cursor model pools and the Grok Bot pool join the
- * snapshot, except on The X Subscription, where they are the weekly pool itself. A Cursor read that
- * fails never fails the Grok fetch: the snapshot flags it instead.
+ * snapshot, except on The X Subscription, where they are the weekly pool itself: see
+ * [isSharedPool]. A Cursor read that fails never fails the Grok fetch: the snapshot flags it
+ * instead.
  */
 public class GrokQuotaFetcher(
     private val httpClient: QuotaHttpClient,
@@ -63,23 +63,25 @@ public class GrokQuotaFetcher(
                             ?: return parseFailure(PROVIDER_NAME)
                     is HttpOutcome.Failed -> return outcome.failure
                 }
-        val planLabel =
-            usage.planLabel
-                ?: fetchSettingsPlanLabel(baseUrl, headers)
-                ?: fetchUserPlanLabel(baseUrl, headers)
+        val knownPlanLabel = usage.planLabel ?: fetchSettingsPlanLabel(baseUrl, headers)
+        val user =
+            if (knownPlanLabel == null || usage.isUnifiedWeekly) fetchUser(baseUrl, headers)
+            else null
+        val planLabel = knownPlanLabel ?: user?.let { grokPlanLabel(subscriptionTier(it)) }
         val cursor = readCursorWindows(credentials)
+        val isShared = isSharedPool(usage, user)
         return QuotaResult.Success(
             QuotaSnapshot(
                 provider = provider,
                 accountId = credentials.accountId.orEmpty(),
                 planLabel = planLabel,
                 windows =
-                    if (usage.sharedPool) sharedPool(usage.window, cursor.windows)
+                    if (isShared) sharedPool(usage, cursor.windows)
                     else listOf(usage.window) + cursor.windows,
                 fetchedAt = clock.now(),
                 cursorLinked = cursor.linked,
                 cursorReadFailed = cursor.readFailed,
-                sharesCursorPool = usage.sharedPool,
+                sharesCursorPool = isShared,
             ),
         )
     }
@@ -111,14 +113,23 @@ public class GrokQuotaFetcher(
     }
 
     /**
+     * Whether Grok, Cursor and Grok Bot draw on one weekly pool, as on The X Subscription. Unified
+     * billing alone does not say so: SuperGrok accounts have it too, with Cursor limits of their
+     * own. The profile says it with `cursorMerged`. Without that answer, a pool that counts Grok
+     * Bot is the shared one.
+     */
+    private fun isSharedPool(usage: GrokUsage, user: JsonObject?): Boolean =
+        usage.isUnifiedWeekly && (user?.booleanOrNull("cursorMerged") ?: usage.countsGrokBot)
+
+    /**
      * The windows of an account on The X Subscription, whose Grok, Cursor and Grok Bot usage draws
      * on one weekly pool. The xAI window is that pool's own meter, so it stays, named for all
      * three, and Cursor's readings of the same pool go. Third-party models are billed apart, so a
      * Cursor "Other Models" pool, if one is ever sent, stays.
      */
-    private fun sharedPool(grok: QuotaWindow, cursor: List<QuotaWindow>): List<QuotaWindow> =
-        listOf(grok.copy(label = SHARED_POOL_LABEL)) +
-            cursor.filterNot { it.id == CURSOR_MODELS_ID || it.id == GROK_BOT_ID }
+    private fun sharedPool(usage: GrokUsage, cursor: List<QuotaWindow>): List<QuotaWindow> =
+        listOf(usage.window.copy(label = SHARED_POOL_LABEL, parts = usage.parts)) +
+            cursor.filterNot { it.id in SHARED_CURSOR_IDS }
 
     /** The Cursor windows of one read, with the account's linked state. */
     private data class CursorReading(
@@ -154,7 +165,8 @@ public class GrokQuotaFetcher(
         }
     }
 
-    private suspend fun fetchUserPlanLabel(baseUrl: String, headers: Map<String, String>): String? {
+    /** The user profile, or null when it cannot be read: nothing in it is worth failing for. */
+    private suspend fun fetchUser(baseUrl: String, headers: Map<String, String>): JsonObject? {
         val body =
             httpClient.fetchBodyOrNull(
                 QuotaHttpRequest(
@@ -163,9 +175,7 @@ public class GrokQuotaFetcher(
                     timeout = USER_TIMEOUT,
                 ),
             ) ?: return null
-        return parseOrNull {
-            grokPlanLabel(subscriptionTier(quotaJson.parseToJsonElement(body).jsonObject))
-        }
+        return parseOrNull { quotaJson.parseToJsonElement(body).jsonObject }
     }
 
     private fun parseBillingConfig(body: String): BillingConfig {
@@ -182,6 +192,10 @@ public class GrokQuotaFetcher(
                     val id = product.nonBlankStringOrNull("product") ?: return@mapNotNull null
                     val percent = product.doubleOrNull("usagePercent") ?: return@mapNotNull null
                     (id to percent).takeIf { percent > MIN_PERCENT && percent <= MAX_PERCENT }
+                },
+            countsGrokBot =
+                config.arrayOrNull("productUsage").orEmpty().any {
+                    (it as? JsonObject)?.nonBlankStringOrNull("product") == GROK_BOT_PRODUCT
                 },
             hasWeeklyPeriod = currentPeriod != null,
             periodStart = currentPeriod?.instantOrNull("start"),
@@ -208,13 +222,12 @@ public class GrokQuotaFetcher(
                 resetsAt = periodEnd,
                 length = lengthBetween(periodStart, periodEnd) ?: ONE_WEEK,
             )
-        // Unified billing with a weekly period is The X Subscription: one pool for Grok, Cursor and
-        // Grok Bot, whose product shares add up to it. Other plans' shares do not.
-        if (!isUnifiedBillingUser) return GrokUsage(window, grokPlanLabel(tier))
         return GrokUsage(
-            window.copy(parts = grokProductParts(productUsage)),
+            window,
             grokPlanLabel(tier),
-            sharedPool = true,
+            isUnifiedWeekly = isUnifiedBillingUser,
+            countsGrokBot = countsGrokBot,
+            parts = grokProductParts(productUsage),
         )
     }
 
@@ -254,6 +267,8 @@ public class GrokQuotaFetcher(
         val isUnifiedBillingUser: Boolean,
         /** Each product's share of the weekly pool, by xAI's product id. */
         val productUsage: List<Pair<String, Double>>,
+        /** True when Grok Bot is among the products, even with nothing used. */
+        val countsGrokBot: Boolean,
         val hasWeeklyPeriod: Boolean,
         val periodStart: Instant?,
         val periodEnd: Instant?,
@@ -267,7 +282,10 @@ public class GrokQuotaFetcher(
     private data class GrokUsage(
         val window: QuotaWindow,
         val planLabel: String?,
-        val sharedPool: Boolean = false,
+        val isUnifiedWeekly: Boolean = false,
+        val countsGrokBot: Boolean = false,
+        /** The product shares, which only add up to the window when it is a shared pool. */
+        val parts: List<WindowPart> = emptyList(),
     )
 
     private companion object {
@@ -283,6 +301,8 @@ public class GrokQuotaFetcher(
         const val CREDIT_USAGE_PERCENT_KEY = "creditUsagePercent"
         const val WEEKLY_ID = "weekly"
         const val MONTHLY_ID = "monthly"
+        const val GROK_BOT_PRODUCT = "GrokBot"
+        val SHARED_CURSOR_IDS = setOf(CURSOR_MODELS_ID, GROK_BOT_ID)
         const val SHARED_POOL_LABEL = "Weekly · Grok, Cursor and Grok Bot"
     }
 }

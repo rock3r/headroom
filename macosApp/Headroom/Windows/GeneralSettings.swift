@@ -51,7 +51,7 @@ struct GeneralSettings: View {
                 } footer: {
                     footnote(useBefore == 0
                         ? "Headroom can use a spare reset by itself when it is about to expire, rather than let it go to waste."
-                        : "Headroom uses a spare reset that is about to expire and tells you what you got back. This Mac must be awake then. Claude's are still experimental.")
+                        : "Headroom uses a spare reset that is about to expire and tells you what you got back. This Mac must be awake then.")
                 }
                 if let updates { UpdateSettings(updates: updates) }
             }

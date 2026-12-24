@@ -111,10 +111,7 @@ private struct ConfirmStep: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 6) {
-                StepTitle(title).modifier(FadesIn())
-                if step.experimental { ExperimentalTag() }
-            }
+            StepTitle(title).modifier(FadesIn())
             // As in the summary, where this step came from, and in the same place.
             ResetDetail(Text(RedeemTexts.scope(step.pool)))
             VStack(alignment: .leading, spacing: 4) {
@@ -122,7 +119,7 @@ private struct ConfirmStep: View {
                     ResetDetail(Text("This uses the one that expires first, on \(Formats.long(Date(epochSeconds: expiry)))."))
                 }
                 // Claude's weekly day does not move when a reset is used.
-                if step.experimental {
+                if step.keepsWeeklyDay {
                     ResetDetail(Text("Your weekly limit still resets on its usual day."))
                 }
                 Text("This can't be undone.").font(.system(size: 11, weight: .semibold))

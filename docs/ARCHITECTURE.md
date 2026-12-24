@@ -49,6 +49,7 @@ XcodeGen creates the Xcode project from `iosApp/project.yml`.
 
 The menu bar app for the Mac lives in `macosApp/`. Its [README](../macosApp/README.md) describes the same.
 It compiles some files of the iOS app by path, such as the provider logos, the Keychain store and the notification scheduler.
+On the Mac, `SignInVault` keeps all sign-ins in one Keychain item, because macOS can ask the user about each item.
 `HeadroomHorizon` in `:shared` gives it a headline ("Grok is running out") and a forecast of every limit at a later time.
 The rules are in `Outlook.kt` and `Forecast.kt` in `:core:model`. Only the Mac app uses them so far.
 
@@ -161,7 +162,7 @@ Only a successful sync clears the Auth error.
 ## Usage-limit resets
 
 Sync reads Codex, Grok, Claude and Z.AI resets alongside usage. Room saves them with the snapshot.
-Users can redeem Codex, Grok, Claude and Z.AI resets and request more Z.AI cards. Claude's confirmation step marks redemption as experimental because Claude has not published this API.
+Users can redeem Codex, Grok, Claude and Z.AI resets and request more Z.AI cards.
 Z.AI requires a separate ZCode sign-in. `:core:auth` stores that credential alongside the account's API key.
 Headroom reminds users about usable resets about a day before expiry.
 Sync records used and expired resets for Stats.

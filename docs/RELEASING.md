@@ -92,40 +92,50 @@ Check a release from `/Applications` too.
 
 Sparkle compares `CURRENT_PROJECT_VERSION`, not the version name. A release with the same number is not an update.
 
-### Set up once
+### Check signing before a tag
 
-The macOS release needs a key pair for updates, a Developer ID certificate and a notarization key.
-Until then, the workflow stops at its first step. A build without the public key does not look for updates.
+Run the [Notarize macOS app](../.github/workflows/notarize-macos.yml) workflow from the Actions tab.
+It runs the same steps as a release and publishes nothing. Download the app from the workflow run.
+GitHub shows this workflow only after it is on `main`.
 
-1. Create the key pair for updates. Build the macOS app once, so that Sparkle's tools are there, then run:
+Both workflows build only commits that are in the history of `main`. A tag on another branch fails.
 
-   ```bash
-   macosApp/build/SourcePackages/artifacts/sparkle/Sparkle/bin/generate_keys --account headroom
-   ```
+### Secrets
 
-   The command keeps the private key in your login keychain and prints the public key.
-   Set the public key as `UPDATE_PUBLIC_KEY` in `macosApp/project.yml`.
-2. Export the private key with `generate_keys --account headroom -x <file>`. Save it in 1Password and in the secret below, then delete the file.
-   Keep this key safe. Installed copies accept only updates that are signed with it.
-3. Export the "Developer ID Application" certificate and its private key from Keychain Access as a `.p12` file with a password.
-4. Set these in the repository's Actions settings:
+GitHub does not show the value of a secret. The values are in 1Password.
 
-| Name | Kind | Contents |
-|---|---|---|
-| `HEADROOM_UPDATE_PRIVATE_KEY` | Secret | The exported private key for updates |
-| `DEVELOPER_ID_CERTIFICATE_BASE64` | Secret | The `.p12` file, encoded with `base64` |
-| `DEVELOPER_ID_CERTIFICATE_PASSWORD` | Secret | The password of the `.p12` file |
-| `NOTARY_PRIVATE_KEY`, `NOTARY_KEY_ID`, `NOTARY_ISSUER_ID` | Secrets | An App Store Connect API key of the team that owns the certificate |
-| `DEVELOPER_ID_TEAM` | Variable | The team ID in the certificate's name |
+| Secret | Contents |
+|---|---|
+| `APPLE_DEVELOPER_ID_P12` | The Developer ID Application certificate and its key: the `.p12` file as base64 |
+| `APPLE_DEVELOPER_ID_P12_PASSWORD` | The password of the `.p12` file |
+| `APPLE_SIGNING_KEYCHAIN_PASSWORD` | The password of the temporary keychain: a long random value |
+| `APPLE_DEVELOPER_IDENTITY` | The full name of the certificate, such as `Developer ID Application: Example Developer (TEAMID)` |
+| `APPLE_NOTARY_API_KEY` | An App Store Connect API key of the same team: the `.p8` file as base64 |
+| `APPLE_NOTARY_API_KEY_ID` | The ID of that key |
+| `APPLE_NOTARY_API_ISSUER` | The issuer ID of that key |
+| `HEADROOM_UPDATE_PRIVATE_KEY` | The private key for updates, from the 1Password item "Headroom Sparkle update key" |
+
+Pull requests never get these secrets.
 
 Use the same Apple team for every release. macOS ties the saved sign-ins to the team that signed the app.
 
-To try the script on a Mac without notarization, set `SKIP_NOTARIZATION=1`:
+Never replace the key for updates. Installed copies accept only updates that are signed with it.
+Its public half is `UPDATE_PUBLIC_KEY` in `macosApp/project.yml`.
+
+### Build a release on a Mac
+
+The Developer ID certificate must be in the login keychain.
+Set `SKIP_NOTARIZATION=1` to try the script without Apple's check:
 
 ```bash
-SKIP_NOTARIZATION=1 DEVELOPER_ID_TEAM=<team ID> UPDATE_PRIVATE_KEY=<private key> \
+SKIP_NOTARIZATION=1 \
+SIGN_IDENTITY="Developer ID Application: Example Developer (TEAMID)" \
+UPDATE_PRIVATE_KEY="$(op read 'op://Private/Headroom Sparkle update key/password')" \
     macosApp/scripts/release.sh build/mac-release
 ```
+
+For a notarized app, leave out `SKIP_NOTARIZATION`.
+Set `APPLE_NOTARY_API_KEY_PATH` to the `.p8` file, and set `APPLE_NOTARY_API_KEY_ID` and `APPLE_NOTARY_API_ISSUER`.
 
 ## The smoke test
 

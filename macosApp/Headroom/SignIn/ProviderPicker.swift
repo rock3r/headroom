@@ -42,7 +42,7 @@ struct ProviderPicker: View {
 
 /// Whether Cursor can be connected now. It goes with a Grok account.
 enum CursorOffer {
-    case open, needsGrok, needsGrokSignIn, connected
+    case open, needsGrok, needsGrokSignIn, connected, included
 
     var detail: LocalizedStringKey {
         switch self {
@@ -50,6 +50,7 @@ enum CursorOffer {
         case .needsGrok: "Add Grok first"
         case .needsGrokSignIn: "Sign in to Grok first"
         case .connected: "Connected"
+        case .included: "Included in Grok"
         }
     }
 }
@@ -59,7 +60,8 @@ extension AppModel {
         if !accountsWithoutCursor.isEmpty { return .open }
         let grok = isDemo ? [] : accounts.filter { $0.providerId == "grok" }
         if grok.isEmpty { return .needsGrok }
-        return grok.contains { $0.cursorPrompt == "notLinked" } ? .needsGrokSignIn : .connected
+        if grok.contains(where: { $0.cursorPrompt == "notLinked" }) { return .needsGrokSignIn }
+        return grok.allSatisfy(\.sharesCursorPool) ? .included : .connected
     }
 }
 

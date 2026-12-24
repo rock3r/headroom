@@ -16,8 +16,7 @@ import kotlinx.serialization.json.jsonObject
 import okio.ByteString.Companion.encodeUtf8
 
 /**
- * Uses one of Claude's saved resets. Experimental: the app only offers it when the user turned it
- * on, and it was never tried with a real account.
+ * Uses one of Claude's saved resets.
  *
  * A redeem reads the organization from `GET /api/oauth/profile`, then sends `POST
  * /api/organizations/{organization}/reset_rate_limits` with the grant and a `request_id` made from

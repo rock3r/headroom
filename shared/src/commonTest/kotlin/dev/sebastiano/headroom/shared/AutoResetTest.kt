@@ -364,6 +364,20 @@ class AutoResetTest {
         assertEquals(RedeemUi.Idle, step())
     }
 
+    @Test
+    fun `only a Claude confirmation says that the weekly day stays`() {
+        listOf(Provider.Claude to true, Provider.Codex to false).forEach { (provider, stays) ->
+            val state = state(listOf(soon))
+            repository.accounts.value =
+                listOf(state.copy(account = state.account.copy(provider = provider)))
+            redeem.start("c", askForMore = false)
+            scope.runCurrent()
+
+            assertEquals(stays, (step() as RedeemUi.Confirm).keepsWeeklyDay, "$provider")
+            redeem.close()
+        }
+    }
+
     private inner class SyncingRepository : AccountsRepository {
         override val accounts = MutableStateFlow(emptyList<AccountState>())
         val syncs = mutableListOf<String?>()

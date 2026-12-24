@@ -81,8 +81,8 @@ targets:
         ENABLE_HARDENED_RUNTIME: YES
         UPDATE_FEED_URL: https://github.com/rock3r/headroom/releases/latest/download/appcast.xml
         # The public half of the key that signs updates. Without it Headroom does not look for them.
-        # See docs/RELEASING.md.
-        UPDATE_PUBLIC_KEY: ""
+        # Installed copies accept only this key, so do not replace it. See docs/RELEASING.md.
+        UPDATE_PUBLIC_KEY: 1otEOy5Nc8rNYF117OkTx7SuUK6x6VJZxnnUv1OYtdg=
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_FILE: Headroom/Info.plist
         INFOPLIST_KEY_CFBundleDisplayName: Headroom

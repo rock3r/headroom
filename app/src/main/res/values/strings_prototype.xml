@@ -69,6 +69,8 @@
     <string name="reset_clears_seven_day">your weekly limit</string>
     <string name="reset_clears_seven_day_opus">your weekly Opus limit</string>
     <string name="reset_clears_seven_day_sonnet">your weekly Sonnet limit</string>
+    <string name="reset_clears_weekly_limits">your weekly limits</string>
+    <string name="reset_clears_weekly_of">your weekly %1$s limit</string>
     <string name="reset_clears_other">your %1$s limit</string>
     <string name="reset_note_week_day_stays">Your weekly limit still resets on its usual day.</string>
 
@@ -95,7 +97,6 @@
         <item quantity="other">Use 1 of your %d resets?</item>
     </plurals>
     <string name="redeem_confirm_soonest">Headroom uses the reset that expires first, on %1$s.</string>
-    <string name="redeem_experimental">Experimental</string>
     <string name="redeem_any_time">You can use this reset before you reach a limit. It cannot be undone.</string>
     <string name="redeem_use">Use a reset</string>
     <string name="redeem_not_now">Not now</string>

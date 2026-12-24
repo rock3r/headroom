@@ -1,0 +1,143 @@
+name: macOS release artifacts
+
+# The shared path of a tag release and of a signing check that a person starts. It builds, signs,
+# notarizes and staples the macOS app. It never publishes anything. See docs/RELEASING.md.
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: The commit or ref to build. It must be in the history of the default branch.
+        required: true
+        type: string
+      tag:
+        description: The release tag, such as v1.5.0, which the app's version must match. Empty for a check.
+        required: false
+        default: ""
+        type: string
+    secrets:
+      APPLE_DEVELOPER_ID_P12:
+        required: true
+      APPLE_DEVELOPER_ID_P12_PASSWORD:
+        required: true
+      APPLE_SIGNING_KEYCHAIN_PASSWORD:
+        required: true
+      APPLE_DEVELOPER_IDENTITY:
+        required: true
+      APPLE_NOTARY_API_KEY:
+        required: true
+      APPLE_NOTARY_API_KEY_ID:
+        required: true
+      APPLE_NOTARY_API_ISSUER:
+        required: true
+      HEADROOM_UPDATE_PRIVATE_KEY:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Check the commit
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.validate.outputs.sha }}
+
+    steps:
+      - name: Check out the requested ref
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          ref: ${{ inputs.ref }}
+
+      # Only code that is on the default branch may run next to the signing keys.
+      - name: Check that the commit is on the default branch
+        id: validate
+        env:
+          TRUSTED_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          sha="$(git rev-parse HEAD)"
+          git fetch --no-tags origin "+refs/heads/$TRUSTED_BRANCH:refs/remotes/origin/$TRUSTED_BRANCH"
+          if ! git merge-base --is-ancestor "$sha" "origin/$TRUSTED_BRANCH"; then
+            echo "::error::$sha is not in the history of $TRUSTED_BRANCH"
+            exit 1
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+  app:
+    name: Build, sign and notarize the macOS app
+    needs: validate
+    runs-on: xcode-27
+    timeout-minutes: 60
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.validate.outputs.sha }}
+
+      - name: Check the version
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          version=$(macosApp/scripts/version.sh)
+          if [ -n "$TAG" ] && [ "${TAG#v}" != "$version" ]; then
+            echo "::error::The tag $TAG does not match version $version in macosApp/project.yml"
+            exit 1
+          fi
+
+      - name: Set up CI
+        uses: ./.github/actions/setup-ci
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      # A keychain of its own, which the last step deletes.
+      - name: Import the Developer ID certificate
+        env:
+          APPLE_DEVELOPER_ID_P12: ${{ secrets.APPLE_DEVELOPER_ID_P12 }}
+          APPLE_DEVELOPER_ID_P12_PASSWORD: ${{ secrets.APPLE_DEVELOPER_ID_P12_PASSWORD }}
+          KEYCHAIN_PASSWORD: ${{ secrets.APPLE_SIGNING_KEYCHAIN_PASSWORD }}
+        run: |
+          for name in APPLE_DEVELOPER_ID_P12 APPLE_DEVELOPER_ID_P12_PASSWORD KEYCHAIN_PASSWORD; do
+            [ -n "${!name}" ] || { echo "::error::$name is not set. See docs/RELEASING.md"; exit 1; }
+          done
+          umask 077
+          keychain="$RUNNER_TEMP/headroom-signing.keychain-db"
+          echo "$APPLE_DEVELOPER_ID_P12" | base64 --decode > "$RUNNER_TEMP/developer-id.p12"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$keychain"
+          security import "$RUNNER_TEMP/developer-id.p12" -P "$APPLE_DEVELOPER_ID_P12_PASSWORD" \
+            -T /usr/bin/codesign -t cert -f pkcs12 -k "$keychain"
+          security list-keychains -d user -s "$keychain" login.keychain-db
+          security set-key-partition-list -S apple-tool:,apple:,codesign: \
+            -s -k "$KEYCHAIN_PASSWORD" "$keychain" > /dev/null
+          security find-identity -v -p codesigning "$keychain"
+
+      - name: Build, sign, notarize and staple
+        env:
+          SIGN_IDENTITY: ${{ secrets.APPLE_DEVELOPER_IDENTITY }}
+          APPLE_NOTARY_API_KEY: ${{ secrets.APPLE_NOTARY_API_KEY }}
+          APPLE_NOTARY_API_KEY_ID: ${{ secrets.APPLE_NOTARY_API_KEY_ID }}
+          APPLE_NOTARY_API_ISSUER: ${{ secrets.APPLE_NOTARY_API_ISSUER }}
+          UPDATE_PRIVATE_KEY: ${{ secrets.HEADROOM_UPDATE_PRIVATE_KEY }}
+        run: |
+          umask 077
+          export APPLE_NOTARY_API_KEY_PATH="$RUNNER_TEMP/notary.p8"
+          echo "$APPLE_NOTARY_API_KEY" | base64 --decode > "$APPLE_NOTARY_API_KEY_PATH"
+          unset APPLE_NOTARY_API_KEY
+          macosApp/scripts/release.sh "$RUNNER_TEMP/mac"
+
+      - name: Remove the signing keys
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/headroom-signing.keychain-db" || true
+          rm -f "$RUNNER_TEMP/developer-id.p12" "$RUNNER_TEMP/notary.p8"
+
+      - name: Upload the notarized app
+        uses: actions/upload-artifact@v5
+        with:
+          name: macos-release
+          path: ${{ runner.temp }}/mac/
+          if-no-files-found: error
+          retention-days: 7

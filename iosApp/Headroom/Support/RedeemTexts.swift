@@ -18,7 +18,7 @@ enum RedeemTexts {
     }
 
     /// "your 5-hour session and your weekly limit", from the window ids a reset clears.
-    private static func refills(_ ids: [String]) -> String {
+    static func refills(_ ids: [String]) -> String {
         let parts = ids.map(clears)
         guard let first = parts.first else { return "" }
         return parts.dropFirst().reduce(first) { all, next in String(localized: "\(all) and \(next)") }
@@ -28,10 +28,19 @@ enum RedeemTexts {
         switch windowId {
         case "five_hour": String(localized: "your 5-hour session")
         case "seven_day": String(localized: "your weekly limit")
+        case "weekly_limits": String(localized: "your weekly limits")
         case "seven_day_opus": String(localized: "your weekly Opus limit")
         case "seven_day_sonnet": String(localized: "your weekly Sonnet limit")
+        case let id where id.hasPrefix(weeklyOf): String(localized: "your weekly \(name(id.dropFirst(weeklyOf.count))) limit")
         default: String(localized: "your \(windowId.replacingOccurrences(of: "_", with: " ")) limit")
         }
+    }
+
+    /// What the ids of Claude's weekly limits for one model start with: `weekly_scoped_fable`.
+    private static let weeklyOf = "weekly_scoped_"
+
+    private static func name(_ id: Substring) -> String {
+        id.prefix(1).uppercased() + id.dropFirst().replacingOccurrences(of: "_", with: " ")
     }
 
     /// The service a provider's resets need a separate sign-in to, such as Z.AI's ZCode.

@@ -33,7 +33,8 @@ struct CardMetersTests {
             isRefreshing: false, signInExpired: false, error: nil, updatedAtEpochSeconds: nil,
             needsAttention: false, resets: nil, balance: nil,
             separateAllowances: separateAllowances, justReset: false,
-            usesApiKey: false, authReason: nil, cursorPrompt: nil, monthly: monthly
+            usesApiKey: false, authReason: nil, cursorPrompt: nil, monthly: monthly,
+            sharesCursorPool: false
         )
     }
 

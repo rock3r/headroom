@@ -398,9 +398,17 @@ struct CursorTests {
         #expect(offer([Fixtures.typical()[0]]) == .needsGrok)
         #expect(offer([Fixtures.grok(cursor: "notLinked")]) == .open)
         #expect(offer([Fixtures.grok(cursor: nil)]) == .connected)
+        // One limit for both: there is nothing to connect, and nothing is connected either.
+        #expect(offer([Fixtures.grok(cursor: nil, sharesCursor: true)]) == .included)
+        #expect(offer([Fixtures.grok("Work", cursor: nil, sharesCursor: true), Fixtures.grok("Home", cursor: nil)]) == .connected)
         #expect(offer([Fixtures.grok("Work", cursor: nil), Fixtures.grok("Home", cursor: "notLinked")]) == .open)
         #expect(offer([Fixtures.grok(cursor: "notLinked", signInExpired: true)]) == .needsGrokSignIn)
         #expect(Fixtures.model([Fixtures.grok(cursor: "notLinked")], isDemo: true).cursorOffer == .needsGrok)
+    }
+
+    @Test func aSharedLimitSaysWhatEachOneUsed() {
+        #expect(SharedLimitLine.detail([]) == "Your plan has one limit for all three.")
+        #expect(SharedLimitLine.detail([("Grok", 12.4), ("Cursor", 7.6)]).hasSuffix("Used so far: Grok 12%, Cursor 8%."))
     }
 
     /// The same margin at the bottom as at the top, however many providers there are.

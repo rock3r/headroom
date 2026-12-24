@@ -15,13 +15,19 @@ struct ResetFlowTests {
         model.redeemStep = step
     }
 
+    @Test func aResetNamesLimitsAsTheUserKnowsThem() {
+        #expect(RedeemTexts.refills(["five_hour", "weekly_limits"]) == "your 5-hour session and your weekly limits")
+        #expect(RedeemTexts.refills(["weekly_scoped_fable"]) == "your weekly Fable limit")
+        #expect(RedeemTexts.refills(["weekly_scoped_claude_code"]) == "your weekly Claude code limit")
+    }
+
     @Test func noFlowIsOpenAtFirst() {
         #expect(!model.isUsingReset)
         #expect(model.resetAccountId == nil)
     }
 
     @Test func theFlowBelongsToItsAccount() {
-        show(RedeemUiConfirm(pool: pool, canGoBack: false, experimental: false))
+        show(RedeemUiConfirm(pool: pool, canGoBack: false, keepsWeeklyDay: false))
         #expect(model.resetAccountId == "codex")
     }
 
@@ -41,7 +47,7 @@ struct ResetFlowTests {
     }
 
     @Test func escapeLeavesTheConfirmation() {
-        show(RedeemUiConfirm(pool: pool, canGoBack: false, experimental: false))
+        show(RedeemUiConfirm(pool: pool, canGoBack: false, keepsWeeklyDay: false))
         #expect(model.stepBackInReset())
         #expect(model.resetFlow.accountId == nil)
     }

@@ -86,7 +86,7 @@ private struct ResetsSummary: View {
 
     var body: some View {
         let buttons = model.resetButtons(account)
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 12) {
             if let reason = resets.ineligibleReason {
                 ResetDetail(Text(reason))
             } else if resets.requiresSignIn {
@@ -99,15 +99,18 @@ private struct ResetsSummary: View {
                     ResetDetail(Text("Spare resets show here when \(account.providerName) gives them out."))
                 }
             } else {
-                ForEach(resets.pools) { ResetPoolLine(pool: $0, isExperimental: account.providerId == "claude" && resets.canRedeem) }
+                VStack(alignment: .leading, spacing: 16) {
+                    ForEach(resets.pools.filter { !$0.isQueued }) { pool in
+                        ResetPoolLine(pool: pool, isOnlyOne: resets.pools.count == 1, usedBefore: isUsedBeforeExpiry(pool) ? useBefore : nil)
+                    }
+                }
                 // The reset that was just used is still in the list.
                 if model.automaticResetAccountId == account.id {
                     ResetDetail(Text("Using the spare reset that is about to expire…"))
                 } else if model.isSettling(account) {
                     ResetDetail(Text("Updating your usage…"))
-                } else {
-                    if isUsedBeforeExpiry { ResetDetail(Text("Headroom uses it \(useBefore) minutes before it expires, if that gives you something back.")) }
-                    if !buttons.isEmpty { notes }
+                } else if !buttons.isEmpty {
+                    notes
                 }
             }
             if let failure = model.automaticFailures[account.id] { ResetDetail(Text(failure)) }
@@ -115,22 +118,26 @@ private struct ResetsSummary: View {
                 ResetDetail(Text("Headroom used a spare reset for you on \(Formats.long(used))."))
             }
             if !buttons.isEmpty { actions(buttons) }
+            // After the button, which uses one of those above.
+            if showsPools { QueuedResets(pools: resets.pools.filter(\.isQueued)) }
         }
         .opacity(account.signInExpired ? 0.7 : 1)
     }
 
     private var service: String { RedeemTexts.signInService(account.providerId, providerName: account.providerName) }
 
-    private var isUsedBeforeExpiry: Bool {
+    private func isUsedBeforeExpiry(_ pool: ResetPoolUi) -> Bool {
         !model.isDemo && !account.signInExpired && resets.canRedeem && ResetHabits.choices.contains(useBefore)
-            && resets.pools.contains { $0.canUseNow && $0.soonestExpiryEpochSeconds != nil }
+            && model.automaticResetAccountId != account.id && !model.isSettling(account)
+            && pool.canUseNow && pool.soonestExpiryEpochSeconds != nil
     }
 
+    private var showsPools: Bool { resets.ineligibleReason == nil && !resets.requiresSignIn && !resets.holdsNone }
+
+    /// The heading of the queued ones already says why they wait.
     private var notes: some View {
-        ForEach(resets.notes, id: \.self) { note in
-            ResetDetail(Text(note == "queued"
-                    ? "Queued spare resets become usable after the ones before them."
-                    : "You can use this spare reset once you reach a limit. You are not at a limit now."))
+        ForEach(resets.notes.filter { $0 != "queued" }, id: \.self) { _ in
+            ResetDetail(Text("You can use this spare reset once you reach a limit. You are not at a limit now."))
         }
     }
 
@@ -170,44 +177,66 @@ private struct ResetsSummary: View {
     }
 }
 
-/// One pool of spare resets: its name and count, what one gives back, and when each one expires.
-private struct ResetPoolLine: View {
-    let pool: ResetPoolUi
-    let isExperimental: Bool
+private extension ResetPoolUi {
+    var isQueued: Bool { status == "queued" }
+}
+
+/// The spare resets that wait for others, quieter than those the user can use now.
+private struct QueuedResets: View {
+    let pools: [ResetPoolUi]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
+        if !pools.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Queued until the ones before are used")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.quietInk)
+                    .accessibilityAddTraits(.isHeader)
+                ForEach(pools) { ResetPoolLine(pool: $0, isOnlyOne: false, usedBefore: nil) }
+            }
+            .padding(.top, 4)
+        }
+    }
+}
+
+/// One pool of spare resets: its name, what one gives back, and when each one expires. The provider's
+/// names can be long, so at most one short word stands beside them.
+private struct ResetPoolLine: View {
+    let pool: ResetPoolUi
+    let isOnlyOne: Bool
+    /// How many minutes before it expires Headroom uses the first one, if it does.
+    let usedBefore: Int?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
                 Text(pool.label)
-                    .font(.system(size: 12, weight: .medium))
-                if isExperimental { ExperimentalTag() }
-                Spacer(minLength: 8)
-                if let status = RedeemTexts.status(pool.status) {
-                    Text(status)
-                        .font(.system(size: 11, weight: .medium))
+                    .font(.system(size: 12, weight: pool.isQueued ? .regular : .medium))
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                if let side {
+                    Text(side)
+                        .font(.system(size: 11, weight: .medium).monospacedDigit())
                         .foregroundStyle(.quietInk)
+                        .fixedSize()
                 }
-                Text(pool.available > 0 ? "\(pool.available) available" : "None available")
-                    .font(.system(size: 12, weight: .medium).monospacedDigit())
-                    .fixedSize()
             }
             .frame(minHeight: StepTitle.height)
             ResetDetail(Text(RedeemTexts.scope(pool)))
             ResetExpiries(lines: pool.expiryLines)
+            if let usedBefore {
+                ResetDetail(Text("Headroom uses it \(usedBefore) minutes before, if that gives you something back."))
+            }
         }
         .accessibilityElement(children: .combine)
     }
-}
 
-/// Headroom found out by itself how this works, and it can stop working.
-struct ExperimentalTag: View {
-    var body: some View {
-        Text("Experimental")
-            .font(.system(size: 10, weight: .semibold))
-            .padding(.horizontal, 6)
-            .padding(.vertical, 1)
-            .background(.primary.opacity(0.1), in: .capsule)
-            .fixedSize()
+    /// Why it cannot be used now, or how many there are. The section counts them all, so a single one
+    /// among others needs no number, and the queued ones have a heading.
+    private var side: LocalizedStringKey? {
+        if !pool.isQueued, let status = RedeemTexts.status(pool.status) { return status }
+        if pool.available == 0 { return "None available" }
+        return pool.available > 1 || isOnlyOne ? "\(pool.available) available" : nil
     }
 }
 

@@ -209,6 +209,17 @@ class UiMappingTest {
     }
 
     @Test
+    fun `an account whose limit counts Cursor too says so`() {
+        val grok = DemoData.accounts(now).first { it.account.provider == Provider.Grok }
+        val shared = grok.copy(snapshot = grok.snapshot?.copy(sharesCursorPool = true))
+
+        assertTrue(UiMapping.account(shared, now).sharesCursorPool)
+        assertNull(UiMapping.account(shared, now).cursorPrompt)
+        assertFalse(UiMapping.account(grok, now).sharesCursorPool)
+        assertFalse(UiMapping.account(grok.copy(snapshot = null), now).sharesCursorPool)
+    }
+
+    @Test
     fun `providers say how they sign in and carry their logo`() {
         val zai = UiMapping.provider(Provider.ZAi, SignInKind.ApiKey)
 

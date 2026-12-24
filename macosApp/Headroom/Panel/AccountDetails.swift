@@ -14,6 +14,7 @@ struct AccountDetails: View {
             if let primary = account.primary, !primary.isUnlimited, !account.signInExpired {
                 PaceLine(account: account, window: primary)
             }
+            if let primary = account.primary, account.sharesCursorPool, !account.signInExpired { SharedLimitLine(window: primary) }
             ForEach(others) { LimitLine(account: account, window: $0) }
             if let balance = account.balance, account.primary != nil {
                 HStack {

@@ -89,11 +89,11 @@ public sealed interface RedeemUi {
 
     public data class ChoosePool(val pools: List<ResetPoolUi>) : RedeemUi
 
-    /** [experimental] is true for Claude, whose resets Headroom uses on an experimental basis. */
+    /** [keepsWeeklyDay] is true for Claude, whose weekly day does not move with a reset. */
     public data class Confirm(
         val pool: ResetPoolUi,
         val canGoBack: Boolean,
-        val experimental: Boolean,
+        val keepsWeeklyDay: Boolean,
     ) : RedeemUi
 
     public data class Resetting(val pool: ResetPoolUi) : RedeemUi
@@ -247,7 +247,7 @@ internal constructor(
     private var pools: (ResetPool) -> ResetPoolUi = {
         UiMapping.pool(Provider.Codex, emptyList(), it)
     }
-    private var experimental = false
+    private var keepsWeeklyDay = false
     internal val settling = SettlingResets(sources, provider, events, scope, clock)
 
     /** The account whose expiring reset [HeadroomAutoResets] is using now, if any. */
@@ -304,7 +304,7 @@ internal constructor(
             val availability = state.snapshot?.resets ?: return@launch
             val windows = state.snapshot?.windows.orEmpty()
             pools = { UiMapping.pool(state.account.provider, windows, it) }
-            experimental = state.account.provider == Provider.Claude
+            keepsWeeklyDay = state.account.provider == Provider.Claude
             val redeem =
                 RedeemSession(
                     account = state.account,
@@ -361,7 +361,7 @@ internal constructor(
         when (step) {
             is RedeemStep.ChoosePool -> RedeemUi.ChoosePool(step.pools.map(pools))
             is RedeemStep.Confirm ->
-                RedeemUi.Confirm(pools(step.pool), step.canGoBack, experimental)
+                RedeemUi.Confirm(pools(step.pool), step.canGoBack, keepsWeeklyDay)
             is RedeemStep.Resetting -> RedeemUi.Resetting(pools(step.pool))
             is RedeemStep.Checking -> RedeemUi.Checking(pools(step.pool))
             is RedeemStep.Finished -> ResetsMapping.finished(step.outcome)

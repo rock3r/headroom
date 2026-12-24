@@ -90,7 +90,7 @@ These images come from the Android 16 widget player:
 
 - Provider-issued resets refill limits early. Headroom lists each reset and its expiry date for ChatGPT Codex, Grok, Claude and Z.AI.
 - The confirmation sheet refills the affected bars after a successful reset and shows the remaining reset count.
-  Claude's confirmation notes that its reset API is unpublished. Z.AI resets use a separate ZCode sign-in and let you ask Z.AI for new reset cards.
+  Z.AI resets use a separate ZCode sign-in and let you ask Z.AI for new reset cards.
   See [Usage-limit resets](docs/RESETS.md).
 - Headroom schedules an alarm for each weekly window. It fetches usage when the alarm fires and posts a heads-up notification after confirming the reset.
   Session and daily limits never trigger alerts, and monthly alerts require opt-in. Each alert has a bell switch in the Resets tab.

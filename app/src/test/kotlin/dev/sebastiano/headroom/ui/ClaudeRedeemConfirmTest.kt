@@ -29,8 +29,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * The confirmation of a Claude reset says that using it is experimental, warns that a reset that
- * works at any time cannot be undone, and explains why the button is off away from a limit.
+ * The confirmation of a Claude reset warns that a reset that works at any time cannot be undone,
+ * and explains why the button is off away from a limit.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w411dp-h891dp")
@@ -56,21 +56,11 @@ class ClaudeRedeemConfirmTest {
     private val claude = ScenarioAccounts.claudeAccount(FIXED_NOW)
 
     @Test
-    fun `a Claude confirmation is labelled experimental`() {
+    fun `a Claude confirmation is not labelled experimental`() {
         confirm(claude, ResetScenarios.claudeGrants(FIXED_NOW))
 
-        rule.onNodeWithText("Experimental").assertIsDisplayed()
-        rule.onNodeWithTag(REDEEM_CONFIRM_TAG).assertIsEnabled()
-    }
-
-    @Test
-    fun `other providers' confirmations are not`() {
-        confirm(
-            ScenarioAccounts.codexAccount(FIXED_NOW),
-            ResetScenarios.codexPool(FIXED_NOW, available = 2),
-        )
-
         rule.onAllNodes(hasText("Experimental")).assertCountEquals(0)
+        rule.onNodeWithTag(REDEEM_CONFIRM_TAG).assertIsEnabled()
     }
 
     @Test

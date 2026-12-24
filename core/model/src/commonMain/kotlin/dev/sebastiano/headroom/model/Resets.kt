@@ -23,6 +23,18 @@ public data class ResetScope(
     val isKnown: Boolean
         get() = kinds != null || windowIds.isNotEmpty()
 
+    /**
+     * The [windowIds] to name to the user, in order. A reset of the whole week also lists its
+     * parts, some of which Headroom shows nowhere, so [WEEKLY_LIMITS] then stands for all of them.
+     */
+    val namedWindowIds: List<String>
+        get() {
+            val weekly = windowIds.filter { id -> WEEKLY_PREFIXES.any(id::startsWith) }
+            val isWholeWeek = WHOLE_WEEK in weekly && weekly.size > 1
+            return if (isWholeWeek) (windowIds - weekly.toSet()).sorted() + WEEKLY_LIMITS
+            else windowIds.sorted()
+        }
+
     /** True when a reset of this scope restores the window [windowId] of [kind]. */
     public fun covers(windowId: String, kind: WindowKind): Boolean =
         when {
@@ -32,6 +44,12 @@ public data class ResetScope(
         }
 
     public companion object {
+        /** In [namedWindowIds], the weekly limits of an account, all together. */
+        public const val WEEKLY_LIMITS: String = "weekly_limits"
+
+        private const val WHOLE_WEEK = "seven_day"
+        private val WEEKLY_PREFIXES = listOf(WHOLE_WEEK, "weekly_scoped_")
+
         /** The provider does not say which limits a reset restores. */
         public val Unknown: ResetScope = ResetScope()
 
@@ -53,13 +71,6 @@ public fun Provider.canRedeemResets(): Boolean =
         Provider.Claude -> true
         else -> false
     }
-
-/**
- * True for the providers whose redeem is experimental: Claude's. Its API is not public, so the
- * confirmation says it is experimental.
- */
-public val Provider.redeemsResetsExperimentally: Boolean
-    get() = this == Provider.Claude
 
 /** Whether a pool's reset can be used now, and if not, why not. */
 public enum class ResetPoolStatus {

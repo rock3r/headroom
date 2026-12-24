@@ -63,7 +63,7 @@ final class AppModel {
         if SampleRun.isOn { return open(in: SampleRun.folder(), secrets: ForgetfulStore()) }
         #endif
         let support = URL.applicationSupportDirectory.appending(path: "Headroom", directoryHint: .isDirectory)
-        return open(in: support, secrets: KeychainStore())
+        return open(in: support, secrets: SignInVault())
     }
 
     private static func open(in folder: URL, secrets: any SecureValueStore) -> AppModel {

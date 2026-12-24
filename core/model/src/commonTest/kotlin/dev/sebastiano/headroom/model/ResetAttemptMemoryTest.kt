@@ -84,11 +84,4 @@ class ResetAttemptMemoryTest {
         val redeemable = setOf(Provider.Codex, Provider.Grok, Provider.ZAi, Provider.Claude)
         Provider.entries.forEach { assertEquals(it in redeemable, it.canRedeemResets(), "$it") }
     }
-
-    @Test
-    fun `only Claude's redeem is experimental`() {
-        Provider.entries.forEach {
-            assertEquals(it == Provider.Claude, it.redeemsResetsExperimentally, "$it")
-        }
-    }
 }
