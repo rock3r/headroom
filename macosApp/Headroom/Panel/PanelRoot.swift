@@ -218,30 +218,6 @@ private struct UpdateButton: View {
     }
 }
 
-/// Turns while the numbers are on their way, and always finishes its turn.
-private struct RefreshButton: View {
-    let isRefreshing: Bool
-    let action: () -> Void
-    @State private var turns = 0.0
-    @Environment(\.calm) private var calm
-
-    var body: some View {
-        Button(action: action) {
-            Label("Refresh", systemImage: "arrow.clockwise")
-                .rotationEffect(.degrees(turns * 360))
-        }
-        .disabled(isRefreshing)
-        .help("Refresh (⌘R)")
-        .task(id: isRefreshing) {
-            guard isRefreshing, !calm else { return }
-            repeat {
-                withAnimation(.linear(duration: 0.8)) { turns += 1 }
-                try? await Task.sleep(for: .milliseconds(800))
-            } while !Task.isCancelled
-        }
-    }
-}
-
 /// Says that the accounts are samples, and how to get real ones.
 private struct DemoNotice: View {
     @Environment(PanelState.self) private var state

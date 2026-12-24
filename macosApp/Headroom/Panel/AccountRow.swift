@@ -187,7 +187,7 @@ private struct AccountSummary: View {
             } else {
                 let value = shown(window)
                 HStack(alignment: .firstTextBaseline, spacing: 3) {
-                    if isInTrouble(window) { TroubleMark(size: 13) }
+                    if isInTrouble(window) { TroubleMark(size: 17) }
                     Text(Words.percent(value))
                         .font(.system(size: 17, weight: .semibold, design: .rounded).monospacedDigit())
                         .foregroundStyle(isInTrouble(window) ? AnyShapeStyle(Ink.alarm(colorScheme)) : AnyShapeStyle(.primary))
@@ -240,16 +240,21 @@ private struct AccountSummary: View {
     }
 }
 
-/// Says without a colour that a limit is out, or runs out before its reset.
+/// Says without a colour that a limit is out, or runs out before its reset, for those who turned on
+/// "Differentiate without colour" in System Settings. The red says it to everyone else.
 struct TroubleMark: View {
     let size: Double
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var needsSign
 
     var body: some View {
-        Image(systemName: "exclamationmark")
-            .font(.system(size: size, weight: .heavy))
-            .foregroundStyle(Ink.alarm(colorScheme))
-            .accessibilityHidden(true)
+        if needsSign {
+            // Text, as the symbol does not stand on the line of the number after it.
+            Text(verbatim: "!")
+                .font(.system(size: size, weight: .heavy, design: .rounded))
+                .foregroundStyle(Ink.alarm(colorScheme))
+                .accessibilityHidden(true)
+        }
     }
 }
 

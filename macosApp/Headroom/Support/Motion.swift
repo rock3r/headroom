@@ -77,6 +77,8 @@ struct PressableStyle: ButtonStyle {
 struct IconButtonStyle: ButtonStyle {
     var size = 26.0
     var isOn = false
+    /// At work, which it shows in another way: it stays as strong as ever while it is disabled.
+    var isBusy = false
     @State private var hovered = false
     @Environment(\.calm) private var calm
     @Environment(\.isEnabled) private var isEnabled
@@ -90,8 +92,9 @@ struct IconButtonStyle: ButtonStyle {
             .overlay { FocusRing(shape: .circle, outset: 0) }
             .contentShape(.circle)
             .scaleEffect(configuration.isPressed && !calm ? 0.94 : 1)
-            .opacity(isEnabled ? 1 : 0.4)
+            .opacity(isEnabled || isBusy ? 1 : 0.4)
             .animation(Motion.press, value: configuration.isPressed)
+            .animation(Motion.press, value: isEnabled)
             // In at once, so nothing trails a pointer that only passes by.
             .animation(hovered ? nil : Motion.press, value: hovered)
             .onHover { hovered = $0 }
