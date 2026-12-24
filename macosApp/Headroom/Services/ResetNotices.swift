@@ -11,15 +11,15 @@ enum ResetNotices {
     static let offerKey = "resetOffer"
 
     static var category: UNNotificationCategory {
-        let use = UNNotificationAction(identifier: useAction, title: String(localized: "Use a Reset…"), options: .foreground)
+        let use = UNNotificationAction(identifier: useAction, title: String(localized: "Use Spare Reset…"), options: .foreground)
         return UNNotificationCategory(identifier: offerCategory, actions: [use], intentIdentifiers: [])
     }
 
     static func offer(_ offer: ResetOfferUi) -> UNNotificationRequest {
         let content = UNMutableNotificationContent()
         content.title = String(localized: "\(offer.accountName): \(offer.limits.formatted(.list(type: .and))) used up")
-        var lines = [String(localized: "You have a reset that brings it back. Use it now?")]
-        if offer.limits.count > 1 { lines = [String(localized: "You have a reset that brings them back. Use it now?")] }
+        var lines = [String(localized: "You have a spare reset that brings it back. Use it now?")]
+        if offer.limits.count > 1 { lines = [String(localized: "You have a spare reset that brings them back. Use it now?")] }
         if !offer.stillOut.isEmpty {
             lines.append(String(localized: "It does not cover \(offer.stillOut.formatted(.list(type: .and)))."))
         }
@@ -35,12 +35,12 @@ enum ResetNotices {
     /// What to say about a reset that was about to expire, or nil when there is nothing to say.
     static func outcome(_ result: AutoResetUi) -> UNNotificationRequest? {
         let expiry = expiry(result)
-        let failure = String(localized: "Headroom could not use your \(result.accountName) reset")
+        let failure = String(localized: "Headroom could not use your \(result.accountName) spare reset")
         switch result.outcome {
         case "success":
             let back = result.givenBack.filter { $0.percent >= 1 }.map { "\(Words.percent($0.percent)) of \($0.label)" }
             return request(
-                result, title: String(localized: "Used your \(result.accountName) reset before it expired"),
+                result, title: String(localized: "Used your \(result.accountName) spare reset before it expired"),
                 body: back.isEmpty
                     ? String(localized: "It would have been lost at \(expiry).")
                     : String(localized: "You got back \(back.formatted(.list(type: .and))).")
@@ -49,19 +49,19 @@ enum ResetNotices {
             return nil
         case "unconfirmed":
             return request(
-                result, title: String(localized: "Your \(result.accountName) reset may have been used"),
+                result, title: String(localized: "Your \(result.accountName) spare reset may have been used"),
                 body: String(localized: "The answer got lost on the way, so Headroom does not try again. The next sync shows if it worked.")
             )
         case "signInAgain":
             return request(
-                result, title: String(localized: "Sign in again to keep your \(result.accountName) reset"),
+                result, title: String(localized: "Sign in again to keep your \(result.accountName) spare reset"),
                 body: String(localized: "It expires at \(expiry), and nothing can use it until you sign in.")
             )
         case "ineligible", "unsupported":
             return request(result, title: failure, body: String(localized: "\(result.accountName) says that it can no longer be used."))
         case "busy":
             return request(
-                result, title: String(localized: "Your \(result.accountName) reset is about to expire"),
+                result, title: String(localized: "Your \(result.accountName) spare reset is about to expire"),
                 body: String(localized: "It expires at \(expiry). You have it open in Headroom, so it is yours to use.")
             )
         default:
@@ -73,7 +73,7 @@ enum ResetNotices {
 
     /// It expired while Headroom was still trying.
     static func lost(_ result: AutoResetUi) -> UNNotificationRequest {
-        request(result, title: String(localized: "Your \(result.accountName) reset expired"),
+        request(result, title: String(localized: "Your \(result.accountName) spare reset expired"),
                 body: String(localized: "Headroom tried to use it, but it did not work before \(expiry(result))."))
     }
 

@@ -11,14 +11,16 @@ struct HoldGesture: Equatable {
         case holding(since: TimeInterval)
         /// Let go too early: the button says what to do.
         case hinting(until: TimeInterval)
-        /// Activated once from the keyboard: the next time confirms.
-        case armed(since: TimeInterval)
+        /// Activated once from the keyboard or by VoiceOver: the next time confirms.
+        case armed(since: TimeInterval, until: TimeInterval)
         case confirmed
     }
 
     var duration = Motion.holdToUse
     var hintFor = 1.8
     var armedFor = 4.0
+    /// VoiceOver first says what the button wants now, and the user has to find it again.
+    var armedForVoiceOver = 30.0
     /// Two presses closer together than this are one slip of the finger.
     var shortestGap = 0.5
     private(set) var phase = Phase.idle
@@ -44,18 +46,18 @@ struct HoldGesture: Equatable {
         if case .holding = phase { phase = .idle }
     }
 
-    /// Return, Space or VoiceOver. Whether it confirmed.
-    mutating func activate(at time: TimeInterval) -> Bool {
+    /// Return or Space, or VoiceOver when it is `spoken`. Whether it confirmed.
+    mutating func activate(at time: TimeInterval, spoken: Bool = false) -> Bool {
         switch phase {
         case .confirmed, .holding:
             return false
-        case let .armed(since) where time < since + shortestGap:
+        case let .armed(since, _) where time < since + shortestGap:
             return false
-        case let .armed(since) where time < since + armedFor:
+        case let .armed(_, until) where time < until:
             phase = .confirmed
             return true
         default:
-            phase = .armed(since: time)
+            phase = .armed(since: time, until: time + (spoken ? armedForVoiceOver : armedFor))
             return false
         }
     }
@@ -81,7 +83,7 @@ struct HoldGesture: Equatable {
         switch phase {
         case let .holding(since): since + duration
         case let .hinting(until): until
-        case let .armed(since): since + armedFor
+        case let .armed(_, until): until
         case .idle, .confirmed: nil
         }
     }

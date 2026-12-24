@@ -10,6 +10,7 @@ import dev.sebastiano.headroom.data.prefs.DataStorePromptDismissals
 import dev.sebastiano.headroom.data.prefs.DataStoreSettingsRepository
 import dev.sebastiano.headroom.model.Account
 import dev.sebastiano.headroom.model.AlertPreferences
+import dev.sebastiano.headroom.model.AppSettings
 import dev.sebastiano.headroom.model.HistoryRetention
 import dev.sebastiano.headroom.model.PromptDismissals
 import dev.sebastiano.headroom.model.QuotaResult
@@ -30,8 +31,10 @@ internal constructor(
     private val database: HeadroomDatabase,
     settingsStore: DataStore<Preferences>,
     alertStore: DataStore<Preferences>,
+    settingsDefaults: AppSettings = AppSettings(),
 ) {
-    public val settings: SettingsRepository = DataStoreSettingsRepository(settingsStore)
+    public val settings: SettingsRepository =
+        DataStoreSettingsRepository(settingsStore, settingsDefaults)
 
     public val alertPreferences: AlertPreferences = DataStoreAlertPreferences(alertStore)
 

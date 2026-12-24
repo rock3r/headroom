@@ -36,6 +36,11 @@ public data class Outlook(
 
     public data class Room(val account: Account, val leftPercent: Double)
 
+    /**
+     * A time the [account] cannot be used: [from] when it runs out, [until] it resets, if known.
+     */
+    public data class Outage(val account: Account, val from: Instant, val until: Instant?)
+
     public companion object {
         public fun of(accounts: List<AccountState>, now: Instant): Outlook {
             val live = accounts.filterNot { it.isSignInExpired }.map { Limits(it, now) }
@@ -45,6 +50,59 @@ public data class Outlook(
                 tightestUsedPercent = live.flatMap { it.windows }.maxOfOrNull { it.usedPercent },
             )
         }
+
+        /**
+         * When the [window] runs out at its average rate so far, or null when it lasts until its
+         * reset. A little over its pace does not count: the estimate is not that good.
+         */
+        public fun runsOutAt(window: QuotaWindow, now: Instant): Instant? =
+            if (Forecast.hasRate(window, now) && Pace.needsAttention(window, now)) {
+                Pace.projectedLimitAt(window, now)
+            } else {
+                null
+            }
+
+        /** Whether the [window] is used up, or runs out before its reset. */
+        public fun isInTrouble(window: QuotaWindow, now: Instant): Boolean =
+            isOut(window, now) || !window.isUnlimited && runsOutAt(window, now) != null
+
+        /**
+         * The times until [end] that an account is out, soonest first. A limit that runs out now
+         * does so again after its reset, as the forecast goes on at the same rate.
+         */
+        public fun outages(accounts: List<AccountState>, now: Instant, end: Instant): List<Outage> =
+            accounts
+                .filterNot { it.isSignInExpired }
+                .flatMap { state ->
+                    val limits = Limits(state, now)
+                    limits.windows
+                        .filter { isInTrouble(it, now) }
+                        .flatMap { outages(limits.account, it, now, end) }
+                }
+                .sortedBy { it.from }
+
+        private fun outages(
+            account: Account,
+            window: QuotaWindow,
+            now: Instant,
+            end: Instant,
+        ): List<Outage> {
+            val first = Outage(account, runsOutAt(window, now) ?: now, window.resetsAt)
+            val later =
+                Forecast.resets(window, now, end).mapNotNull { reset ->
+                    val next = Forecast.at(window, now, reset)
+                    Forecast.fullAt(window, now, reset)
+                        ?.takeIf { it < end && next.resetsAt != null && it < next.resetsAt }
+                        ?.let { Outage(account, it, next.resetsAt) }
+                }
+            return listOf(first) + later
+        }
+
+        private fun isOut(window: QuotaWindow, now: Instant): Boolean =
+            !window.isUnlimited &&
+                !window.isInformational &&
+                window.usedPercent >= MAX_PERCENT &&
+                window.resetsAt?.let { it <= now } != true
 
         private fun headline(
             accounts: List<AccountState>,
@@ -75,13 +133,9 @@ public data class Outlook(
         private fun runningOut(live: List<Limits>, now: Instant): Headline? =
             live
                 .flatMap { limits ->
-                    limits.windows
-                        .filter { Forecast.hasRate(it, now) && Pace.needsAttention(it, now) }
-                        .mapNotNull { window ->
-                            Pace.projectedLimitAt(window, now)?.let {
-                                Headline.RunningOut(limits.account, it)
-                            }
-                        }
+                    limits.windows.mapNotNull { window ->
+                        runsOutAt(window, now)?.let { Headline.RunningOut(limits.account, it) }
+                    }
                 }
                 .minByOrNull { it.at }
 

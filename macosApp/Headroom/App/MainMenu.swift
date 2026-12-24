@@ -9,6 +9,7 @@ enum MainMenu {
         add(app(), to: main)
         add(file(), to: main)
         add(edit(), to: main)
+        add(view(), to: main)
         let windows = window()
         add(windows, to: main)
         NSApp.windowsMenu = windows
@@ -24,6 +25,7 @@ enum MainMenu {
     private static func app() -> NSMenu {
         let menu = NSMenu(title: "Headroom")
         menu.addItem(item("About Headroom", #selector(NSApplication.orderFrontStandardAboutPanel(_:))))
+        menu.addItem(item("Check for Updates…", #selector(AppDelegate.checkForUpdates)))
         menu.addItem(item("Open-Source Licences", #selector(AppDelegate.openLicences)))
         menu.addItem(.separator())
         menu.addItem(item("Settings…", #selector(AppDelegate.openSettings), ","))
@@ -55,6 +57,12 @@ enum MainMenu {
         menu.addItem(item("Paste", #selector(NSText.paste(_:)), "v"))
         menu.addItem(item("Delete", #selector(NSText.delete(_:))))
         menu.addItem(item("Select All", #selector(NSText.selectAll(_:)), "a"))
+        return menu
+    }
+
+    private static func view() -> NSMenu {
+        let menu = NSMenu(title: String(localized: "View"))
+        menu.addItem(item("Refresh", #selector(AppDelegate.refresh), "r"))
         return menu
     }
 

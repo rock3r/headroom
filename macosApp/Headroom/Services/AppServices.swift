@@ -6,15 +6,19 @@ import HeadroomKit
 final class AppServices {
     private let model: AppModel
     private let notifications: NotificationScheduler
+    private let permission: NotificationPermission
     private let router: NotificationRouter
     private let scheduler: SyncScheduler
     private let pages: BrowserPages
     private let resets: ResetKeeper
     private var settling: Task<Void, Never>?
 
-    init(model: AppModel, open: @escaping @MainActor @Sendable (AppDelegate.Destination) -> Void) {
+    init(model: AppModel, permission: NotificationPermission, open: @escaping @MainActor @Sendable (AppDelegate.Destination) -> Void) {
         self.model = model
-        notifications = NotificationScheduler(headroom: model.headroom)
+        self.permission = permission
+        notifications = NotificationScheduler(headroom: model.headroom) { [headroom = model.headroom] in
+            try await headroom.notifications.planByAccount(signInNotified: $0, reminded: $1)
+        }
         // Set at launch, so a click on a notification that launched the app is not missed.
         router = NotificationRouter(model: model, open: open)
         router.install()
@@ -34,14 +38,14 @@ final class AppServices {
     private func stateChanged() {
         guard let overview = model.overview, model.settings != nil else { return }
         settling?.cancel()
-        settling = Task { [notifications, resets, previous = settling] in
+        settling = Task { [notifications, permission, resets, previous = settling] in
             // One at a time: two that overlap could leave a reminder twice, or not at all.
             await previous?.value
             try? await Task.sleep(for: .seconds(1))
             guard !Task.isCancelled else { return }
             if !overview.isDemo {
                 // Asked once there is an account to notify about, not over the sample data.
-                await notifications.requestAuthorization()
+                await permission.request()
             }
             guard !Task.isCancelled else { return }
             await notifications.reschedule()

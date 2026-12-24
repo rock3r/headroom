@@ -4,7 +4,8 @@ import HeadroomKit
 /// Puts the parts of the app together at launch, and sends links, notifications and menu commands
 /// to the part they are for.
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
+    private let mode: LaunchMode
     private var parts: Parts?
     /// Links that opened the app, from before its parts were there.
     private var waiting: [URL] = []
@@ -16,10 +17,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let panel: PanelController
         let statusItem: StatusItemController
         let windows: WindowCoordinator
-        let services: AppServices
+        let services: AppServices?
+        let updates: Updates?
+        let surroundings: Surroundings
     }
 
     private static let introducedKey = "introduced"
+
+    init(mode: LaunchMode) {
+        self.mode = mode
+    }
 
     /// The unit tests run inside the app, and must not open the user's database or Keychain.
     static var isTestHost: Bool {
@@ -28,13 +35,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_: Notification) {
         guard !Self.isTestHost else { return }
-        let model = AppModel.live()
+        let surroundings = mode.surroundings
+        let model = surroundings.openModel()
         let state = PanelState(model: model)
-        let panel = PanelController(state: state, model: model)
-        let windows = WindowCoordinator(model: model)
-        let statusItem = StatusItemController(model: model, state: state, panel: panel)
-        let services = AppServices(model: model) { [weak self] in self?.go(to: $0) }
-        parts = Parts(model: model, state: state, panel: panel, statusItem: statusItem, windows: windows, services: services)
+        let updates = surroundings.updates()
+        state.updates = updates
+        let panel = PanelController(state: state, model: model, surroundings: surroundings)
+        let windows = WindowCoordinator(model: model, updates: updates, surroundings: surroundings)
+        let statusItem = StatusItemController(model: model, state: state, panel: panel, surroundings: surroundings)
+        let services = surroundings.runsServices ? AppServices(model: model, permission: surroundings.notifications) { [weak self] in self?.go(to: $0) } : nil
+        parts = Parts(
+            model: model, state: state, panel: panel, statusItem: statusItem, windows: windows, services: services,
+            updates: updates, surroundings: surroundings
+        )
 
         state.actions = PanelState.Actions(
             close: { [weak panel] in panel?.onDismiss() },
@@ -42,9 +55,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             addAccount: { [weak self] in self?.addAccount() },
             signIn: { [weak self] in self?.signIn(to: $0) }
         )
-        services.start()
+        if surroundings.staysInBackground {
+            // A reviewer may have no way to click the menu bar item.
+            windows.onLastClose = { [weak statusItem] in statusItem?.open() }
+        }
+        services?.start()
+        Task { [permission = surroundings.notifications] in await permission.update() }
         follow { [weak model] in Self.apply(theme: model?.settings?.theme) }
         introduce()
+        surroundings.atLaunch()
+        if surroundings.opensPanelAtLaunch { go(to: .panel) }
 
         let links = waiting
         waiting = []
@@ -126,12 +146,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    @objc func refresh() { parts?.model.refresh() }
+
     @objc func openSettings() {
         closePanel()
         parts?.windows.showSettings()
     }
 
     @objc func openLicences() { parts?.windows.showLicences() }
+
+    @objc func checkForUpdates() { parts?.updates?.check() }
 
     @objc func addAccount() {
         closePanel()
@@ -149,6 +173,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     // MARK: The system's requests
+
+    func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        switch item.action {
+        case #selector(checkForUpdates): parts?.updates != nil
+        case #selector(refresh): parts?.model.isDemo == false && parts?.model.isRefreshing == false
+        default: true
+        }
+    }
 
     func application(_: NSApplication, open urls: [URL]) {
         guard parts != nil else {
@@ -175,10 +207,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Opens the panel by itself the first time, so nobody has to look for a new icon.
     private func introduce() {
-        guard !UserDefaults.standard.bool(forKey: Self.introducedKey), let model = parts?.model else { return }
+        guard let model = parts?.model, let defaults = parts?.surroundings.defaults, !defaults.bool(forKey: Self.introducedKey) else { return }
         follow { [weak self, weak model] in
-            guard let overview = model?.overview, !UserDefaults.standard.bool(forKey: Self.introducedKey) else { return }
-            UserDefaults.standard.set(true, forKey: Self.introducedKey)
+            guard let overview = model?.overview, !defaults.bool(forKey: Self.introducedKey) else { return }
+            defaults.set(true, forKey: Self.introducedKey)
             guard overview.isDemo else { return }
             self?.go(to: .panel)
         }

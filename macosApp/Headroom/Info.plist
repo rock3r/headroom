@@ -13,5 +13,25 @@
 			</array>
 		</dict>
 	</array>
+	<!-- Updates. Sparkle reads the list of versions from the newest GitHub release. The list and
+	     every update must be signed with Headroom's own key. -->
+	<key>SUFeedURL</key>
+	<string>$(UPDATE_FEED_URL)</string>
+	<key>SUPublicEDKey</key>
+	<string>$(UPDATE_PUBLIC_KEY)</string>
+	<key>SUVerifyUpdateBeforeExtraction</key>
+	<true/>
+	<key>SURequireSignedFeed</key>
+	<true/>
+	<key>SURequireFeedBundleIdentifier</key>
+	<true/>
+	<key>SUAllowsPackageUpdates</key>
+	<false/>
+	<!-- On from the start, without a question. Settings turns it off. -->
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
+	<!-- A sandboxed app cannot replace itself: a helper of Sparkle does it. -->
+	<key>SUEnableInstallerLauncherService</key>
+	<true/>
 </dict>
 </plist>

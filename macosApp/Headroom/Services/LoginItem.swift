@@ -13,37 +13,51 @@ final class LoginItem {
         case needsApproval
     }
 
+    /// The list macOS keeps.
+    @MainActor
+    struct Service {
+        let status: () -> Status
+        let set: (Bool) throws -> Void
+        let openSettings: () -> Void
+
+        static let system = Service(
+            status: {
+                switch SMAppService.mainApp.status {
+                case .enabled: .on
+                case .requiresApproval: .needsApproval
+                default: .off
+                }
+            },
+            set: { try $0 ? SMAppService.mainApp.register() : SMAppService.mainApp.unregister() },
+            openSettings: { SMAppService.openSystemSettingsLoginItems() }
+        )
+    }
+
+    private let service: Service
     private(set) var status: Status = .off
     private(set) var failed = false
 
-    init() {
+    init(service: Service = .system) {
+        self.service = service
         update()
     }
 
     func update() {
-        status = switch SMAppService.mainApp.status {
-        case .enabled: .on
-        case .requiresApproval: .needsApproval
-        default: .off
-        }
+        status = service.status()
     }
 
     func set(_ enabled: Bool) {
         failed = false
         do {
-            if enabled {
-                try SMAppService.mainApp.register()
-            } else {
-                try SMAppService.mainApp.unregister()
-            }
+            try service.set(enabled)
         } catch {
             // Waiting for approval is reported as an error too, and has its own message.
-            failed = SMAppService.mainApp.status != .requiresApproval
+            failed = service.status() != .needsApproval
         }
         update()
     }
 
     func openSystemSettings() {
-        SMAppService.openSystemSettingsLoginItems()
+        service.openSettings()
     }
 }

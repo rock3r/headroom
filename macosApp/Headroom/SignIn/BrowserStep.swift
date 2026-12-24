@@ -39,6 +39,7 @@ struct BrowserStep: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 TextField("Code from the page", text: $code)
+                    .accessibilityLabel("Code from the page")
                     .textFieldStyle(.roundedBorder)
                     .autocorrectionDisabled()
                     .focused($codeFocused)
@@ -51,7 +52,7 @@ struct BrowserStep: View {
             if step.codeRejected {
                 Text("That code did not work. Copy it again from the page.")
                     .font(.callout)
-                    .foregroundStyle(.red)
+                    .foregroundStyle(.alarmInk)
             }
         }
         .transition(.opacity)

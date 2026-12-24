@@ -23,8 +23,17 @@ enum PanelPlacement {
         return CGRect(x: x, y: top - height, width: size.width, height: height)
     }
 
+    /// The share of the screen that the panel takes at most. What is longer scrolls.
+    static let share = 0.82
+
     static func maxHeight(anchor: CGRect, visible: CGRect) -> Double {
-        max(min(anchor.minY, visible.maxY) - gap - visible.minY - screenMargin, 200)
+        let room = min(anchor.minY, visible.maxY) - gap - visible.minY - screenMargin
+        return max(min(room, visible.height * share), 200)
+    }
+
+    /// The top part of the sheet, as tall as asked or as the sheet is.
+    static func fitted(_ sheet: CGRect, to height: Double) -> CGRect {
+        sheet.divided(atDistance: height.rounded(.up), from: .maxYEdge).slice
     }
 
     /// Where on the card's top edge the item is, from 0 to 1, so the card grows out of it.

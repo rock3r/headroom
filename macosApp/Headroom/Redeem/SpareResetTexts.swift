@@ -1,0 +1,50 @@
+import HeadroomKit
+import SwiftUI
+
+/// What the Mac app says about the resets that the user can spend. It calls them "spare resets", as
+/// every limit also resets by itself on its day. Where that makes no difference, the words are the
+/// ones of the iOS app.
+enum SpareResetTexts {
+    static func outcomeTitle(_ id: String) -> LocalizedStringKey {
+        switch id {
+        case "noCredit": "No spare resets left"
+        case "ineligible": "Spare reset no longer available"
+        case "unsupported": "Spare resets are not available"
+        default: RedeemTexts.outcomeTitle(id)
+        }
+    }
+
+    static func outcomeBody(_ finished: RedeemUiFinished, provider: String) -> LocalizedStringKey {
+        switch finished.outcome {
+        case "success":
+            finished.resetsLeft.map { left in
+                left.intValue == 0 ? "No spare resets left." : "\(Words.spareResets(left.int32Value)) left."
+            } ?? ""
+        case "nothingToReset": "Your usage is already low, so your spare reset was not used."
+        case "noCredit": "You have no spare resets to use right now."
+        case "ineligible": "This spare reset cannot be used any more. Nothing was used."
+        case "signInAgain": "\(provider) no longer accepts your sign-in. Sign in again, then try the spare reset."
+        case "unsupported": "This account cannot use spare resets."
+        case "cooldown", "unconfirmed", "rateLimited": RedeemTexts.outcomeBody(finished, provider: provider)
+        default: "Headroom could not reach \(provider). Trying again is safe: it can never use two spare resets for one try."
+        }
+    }
+
+    static func answerTitle(_ id: String) -> LocalizedStringKey {
+        switch id {
+        case "granted": "You got a spare reset"
+        case "notYet": "No spare reset yet"
+        case "unsupported": "Spare resets are not available"
+        default: RedeemTexts.answerTitle(id)
+        }
+    }
+
+    static func answerBody(_ id: String, provider: String) -> LocalizedStringKey {
+        switch id {
+        case "signInAgain": "\(provider) no longer accepts your sign-in. Sign in again, then ask for a spare reset."
+        case "notYet": "\(provider) gives spare resets off-peak, and only once your usage is high enough."
+        case "unsupported": "This account cannot use spare resets."
+        default: RedeemTexts.answerBody(id, provider: provider)
+        }
+    }
+}

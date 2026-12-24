@@ -25,7 +25,7 @@ struct ResetFlowView: View {
             case let step as RedeemUiFinished:
                 FinishedStep(step: step, account: account, onSignIn: { signIn(after: step.outcome) })
             case is RedeemUiAsking:
-                BusyStep(text: "Asking \(account.providerName) for a reset card…")
+                BusyStep(text: "Asking \(account.providerName) for a spare reset…")
             case let step as RedeemUiAnswered:
                 AnsweredStep(step: step, account: account, onSignIn: { signIn(after: step.answer) })
             case is RedeemUiSignInRequired:
@@ -68,7 +68,7 @@ private struct ChoosePoolStep: View {
             HStack {
                 Spacer()
                 Button("Not Now", action: model.closeReset)
-                    .buttonStyle(ChipButtonStyle())
+                    .buttonStyle(CardButtonStyle())
             }
         }
     }
@@ -81,19 +81,20 @@ private struct PoolChoice: View {
     var body: some View {
         HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("\(pool.label) · ^[\(pool.available) available](inflect: true)")
+                Text("\(pool.label) · \(pool.available) available")
                     .font(.system(size: 12, weight: .medium).monospacedDigit())
                 ResetDetail(Text(RedeemTexts.scope(pool)))
             }
             Spacer(minLength: 0)
             Image(systemName: "chevron.right")
                 .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.quietInk)
                 .accessibilityHidden(true)
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
         .background(.primary.opacity(hovered ? 0.09 : 0.05), in: .rect(cornerRadius: 10))
+        .overlay { FocusRing(shape: .rect(cornerRadius: 10), outset: 0) }
         .contentShape(.rect(cornerRadius: 10))
         .onHover { hovered = $0 }
         .animation(Motion.press, value: hovered)
@@ -109,60 +110,54 @@ private struct ConfirmStep: View {
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 6) {
-                StepTitle(title)
-                if step.experimental {
-                    Text("Experimental")
-                        .font(.system(size: 10, weight: .semibold))
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 1)
-                        .background(.primary.opacity(0.1), in: .capsule)
+                StepTitle(title).modifier(FadesIn())
+                if step.experimental { ExperimentalTag() }
+            }
+            // As in the summary, where this step came from, and in the same place.
+            ResetDetail(Text(RedeemTexts.scope(step.pool)))
+            VStack(alignment: .leading, spacing: 4) {
+                if step.pool.available > 1, let expiry = step.pool.soonestExpiryEpochSeconds?.int64Value {
+                    ResetDetail(Text("This uses the one that expires first, on \(Formats.long(Date(epochSeconds: expiry)))."))
                 }
+                // Claude's weekly day does not move when a reset is used.
+                if step.experimental {
+                    ResetDetail(Text("Your weekly limit still resets on its usual day."))
+                }
+                Text("This can't be undone.").font(.system(size: 11, weight: .semibold))
             }
-            Text(RedeemTexts.scope(step.pool))
-                .font(.system(size: 12))
-                .fixedSize(horizontal: false, vertical: true)
-            if let expiry = step.pool.soonestExpiryEpochSeconds?.int64Value {
-                ResetDetail(Text("Headroom uses the reset that expires first, on \(Formats.long(Date(epochSeconds: expiry)))."))
-            }
-            // Claude's weekly day does not move when a reset is used.
-            if step.experimental {
-                ResetDetail(Text("Your weekly limit still resets on its usual day."))
-            }
-            // When the resets expire at different times, the list shows which ones are left after.
-            if step.pool.expiryLines.count > 1 {
-                ResetExpiries(lines: step.pool.expiryLines)
-            }
+            .modifier(FadesIn())
             if let warning {
-                Label { Text(warning) } icon: { Image(systemName: "exclamationmark.circle").foregroundStyle(.orange) }
+                Label { Text(warning) } icon: { Image(systemName: "exclamationmark.circle") }
                     .font(.system(size: 11))
                     .fixedSize(horizontal: false, vertical: true)
             }
             HStack(spacing: 8) {
                 Button(step.canGoBack ? "Back" : "Not Now", action: { model.stepBackInReset() })
-                    .buttonStyle(ChipButtonStyle())
+                    .buttonStyle(CardButtonStyle())
                 HoldToConfirmButton(
-                    title: "Hold to use 1 reset",
-                    armedTitle: "Press again to use 1 reset",
+                    title: "Hold to use spare reset",
+                    armedTitle: "Press again to use it",
                     tint: ProviderColors(providerId: account.providerId, colorScheme: colorScheme).accent,
                     action: model.headroom.resets.redeem.confirm
                 )
                 .disabled(!step.pool.canUseNow)
             }
             .padding(.top, 4)
+            .modifier(FadesIn())
         }
     }
 
     private var title: Text {
-        step.pool.available <= 1 ? Text("Use this reset?") : Text("Use 1 of your \(step.pool.available) resets?")
+        step.pool.available <= 1 ? Text("Use this spare reset?") : Text("Use 1 of your \(step.pool.available) spare resets?")
     }
 
     private var warning: LocalizedStringKey? {
         switch step.pool.status {
-        case "waitingForLimit": "You can use this reset once you reach a limit. You are not at a limit now."
-        case "notUsableYet": "\(account.providerName) does not let you use this reset yet. Try again later."
-        default: step.pool.anyTime ? "You can use this reset before you reach a limit. It cannot be undone." : nil
+        case "waitingForLimit": "You can use this spare reset once you reach a limit. You are not at a limit now."
+        case "notUsableYet": "\(account.providerName) does not let you use this spare reset yet. Try again later."
+        default: step.pool.anyTime ? "You are not at a limit yet, but you can use it now." : nil
         }
     }
 }
@@ -190,9 +185,9 @@ private struct FinishedStep: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            StepTitle(Text(RedeemTexts.outcomeTitle(step.outcome)), symbol: symbol, isWarning: isWarning, takesFocus: true)
+            StepTitle(Text(SpareResetTexts.outcomeTitle(step.outcome)), symbol: symbol, isWarning: isWarning, takesFocus: true)
             if !succeeded || step.resetsLeft != nil {
-                ResetDetail(Text(RedeemTexts.outcomeBody(step, provider: account.providerName)))
+                ResetDetail(Text(SpareResetTexts.outcomeBody(step, provider: account.providerName)))
             }
             if let retry = step.retryAfterEpochSeconds?.int64Value {
                 ResetDetail(Text("Try again after \(Formats.long(Date(epochSeconds: retry)))."))
@@ -207,7 +202,7 @@ private struct FinishedStep: View {
                     Button("Sign In Again…", action: onSignIn)
                 }
                 if step.outcome == "noCredit", account.resets?.canAskForMore == true {
-                    Button("Ask for a Reset Card") { model.startReset(accountId: account.id, askForMore: true) }
+                    Button("Ask for a Spare Reset") { model.startReset(accountId: account.id, askForMore: true) }
                 }
                 if step.canTryAgain {
                     Button("Try Again", action: model.headroom.resets.redeem.tryAgain)
@@ -216,7 +211,7 @@ private struct FinishedStep: View {
                     Button("Check Again", action: model.headroom.resets.redeem.checkAgain)
                 }
             }
-            .buttonStyle(ChipButtonStyle())
+            .buttonStyle(CardButtonStyle())
         }
     }
 
@@ -239,8 +234,8 @@ private struct AnsweredStep: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            StepTitle(Text(RedeemTexts.answerTitle(step.answer)), symbol: granted ? "gift" : "info.circle", takesFocus: true)
-            ResetDetail(Text(RedeemTexts.answerBody(step.answer, provider: account.providerName)))
+            StepTitle(Text(SpareResetTexts.answerTitle(step.answer)), symbol: granted ? "gift" : "info.circle", takesFocus: true)
+            ResetDetail(Text(SpareResetTexts.answerBody(step.answer, provider: account.providerName)))
             if let retry = step.retryAfterEpochSeconds?.int64Value {
                 ResetDetail(Text("Ask again after \(Date(epochSeconds: retry), format: .dateTime.weekday().hour().minute())."))
             }
@@ -254,7 +249,7 @@ private struct AnsweredStep: View {
                     Button("Use It Now…", action: model.headroom.resets.redeem.useNow)
                 }
             }
-            .buttonStyle(ChipButtonStyle())
+            .buttonStyle(CardButtonStyle())
         }
     }
 
@@ -272,7 +267,7 @@ private struct ZCodeStep: View {
         case is ServiceSignInUiStarting:
             BusyStep(text: "Getting the sign-in ready…")
         case is ServiceSignInUiDone:
-            BusyStep(text: "Signed in. Getting your resets…")
+            BusyStep(text: "Signed in. Getting your spare resets…")
         case is ServiceSignInUiWaiting:
             step(
                 text: Text("Sign in to ZCode in your browser. Headroom carries on when you are done."),
@@ -287,7 +282,7 @@ private struct ZCodeStep: View {
             )
         default:
             step(
-                text: Text("\(account.providerName) resets need a separate sign-in to ZCode. Your API key cannot see or use resets."),
+                text: Text("\(account.providerName) spare resets need a separate sign-in to ZCode. Your API key cannot see or use them."),
                 button: "Sign In to ZCode…"
             )
         }
@@ -302,18 +297,19 @@ private struct ZCodeStep: View {
                 Button("Cancel", action: model.closeReset)
                 Button(button, action: model.startZCodeSignIn)
             }
-            .buttonStyle(ChipButtonStyle())
+            .buttonStyle(CardButtonStyle())
         }
     }
 }
 
 /// A step's title. The result of a step takes VoiceOver's focus, so it is read out by itself.
-private struct StepTitle: View {
+struct StepTitle: View {
     let title: Text
     var symbol: String?
     var isWarning = false
     var takesFocus = false
     @AccessibilityFocusState private var isFocused: Bool
+    static let height = 18.0
 
     init(_ title: Text, symbol: String? = nil, isWarning: Bool = false, takesFocus: Bool = false) {
         self.title = title
@@ -326,12 +322,13 @@ private struct StepTitle: View {
         HStack(spacing: 6) {
             if let symbol {
                 Image(systemName: symbol)
-                    .foregroundStyle(isWarning ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+                    .foregroundStyle(isWarning ? AnyShapeStyle(.primary) : AnyShapeStyle(.quietInk))
                     .accessibilityHidden(true)
             }
             title.fixedSize(horizontal: false, vertical: true)
         }
         .font(.system(size: 13, weight: .semibold))
+        .frame(minHeight: Self.height)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
         .accessibilityFocused($isFocused)

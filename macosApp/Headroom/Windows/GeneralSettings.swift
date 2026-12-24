@@ -1,10 +1,11 @@
 import HeadroomKit
 import SwiftUI
-import UserNotifications
 
 struct GeneralSettings: View {
     @Environment(AppModel.self) private var model
-    @State private var loginItem = LoginItem()
+    @State var loginItem = LoginItem()
+    var updates: Updates?
+    @Environment(NotificationPermission.self) private var permission
     @AppStorage(ResetHabits.useBeforeKey) private var useBefore = 0
 
     var body: some View {
@@ -16,19 +17,20 @@ struct GeneralSettings: View {
                         Text("Left").tag("left")
                     }
                     .pickerStyle(.segmented)
+                } footer: {
+                    footnote("Hold Option in the panel to switch.")
+                }
+                Section {
                     Picker("Appearance", selection: binding(settings.theme) { api.setTheme(id: $0) }) {
                         Text("System").tag("system")
                         Text("Light").tag("light")
                         Text("Dark").tag("dark")
                     }
-                } footer: {
-                    footnote(settings.quotaDisplay == "left"
-                        ? "Numbers and bars show how much of each limit you have left. Hold Option in the panel to see how much you have used."
-                        : "Numbers and bars show how much of each limit you have used. Hold Option in the panel to see how much you have left.")
+                    Toggle("Reset confetti", isOn: binding(settings.resetConfetti) { api.setSwitch(id: "resetConfetti", enabled: $0) })
                 }
                 Section {
                     openAtLogin
-                    Picker("Update", selection: binding(settings.syncFrequency) { api.setSyncFrequency(id: $0) }) {
+                    Picker("Refresh limits", selection: binding(settings.syncFrequency) { api.setSyncFrequency(id: $0) }) {
                         Text("Every 15 minutes").tag("minutes15")
                         Text("Every 30 minutes").tag("minutes30")
                         Text("Every hour").tag("hour1")
@@ -37,11 +39,9 @@ struct GeneralSettings: View {
                         Divider()
                         Text("Only when I open Headroom").tag("onOpen")
                     }
-                } footer: {
-                    footnote("Opening the panel always brings the latest numbers.")
                 }
                 Section {
-                    Picker("Use expiring resets", selection: $useBefore) {
+                    Picker("Use spare resets before they expire", selection: $useBefore) {
                         Text("Never").tag(0)
                         Divider()
                         ForEach(ResetHabits.choices, id: \.self) { Text("\($0) minutes before").tag($0) }
@@ -50,19 +50,10 @@ struct GeneralSettings: View {
                     .onChange(of: useBefore) { if useBefore > 0 { allowNotifications() } }
                 } footer: {
                     footnote(useBefore == 0
-                        ? "Headroom can use a reset by itself when it is about to expire, rather than let it go to waste."
-                        : "Headroom uses a reset that is about to expire and tells you what you got back. This Mac must be awake then. Claude's resets are still experimental.")
+                        ? "Headroom can use a spare reset by itself when it is about to expire, rather than let it go to waste."
+                        : "Headroom uses a spare reset that is about to expire and tells you what you got back. This Mac must be awake then. Claude's are still experimental.")
                 }
-                Section {
-                    Toggle(isOn: binding(settings.resetConfetti) { api.setSwitch(id: "resetConfetti", enabled: $0) }) {
-                        Text("Reset confetti")
-                        Text("Confetti bursts from an account when its limit resets while the panel is open.")
-                    }
-                    Toggle(isOn: binding(settings.reduceMotion) { api.setReduceMotion(enabled: $0) }) {
-                        Text("Reduce motion")
-                        Text("Short fades instead of movement, and no confetti. Always on when Reduce Motion is on in System Settings.")
-                    }
-                }
+                if let updates { UpdateSettings(updates: updates) }
             }
         }
         .formStyle(.grouped)
@@ -79,7 +70,7 @@ struct GeneralSettings: View {
             Text("Open at login")
             if loginItem.failed {
                 Text("macOS did not accept the change. Try again.")
-                    .foregroundStyle(.red)
+                    .foregroundStyle(.alarmInk)
             }
         }
         if loginItem.status == .needsApproval {
@@ -87,7 +78,7 @@ struct GeneralSettings: View {
                 Button("Open Login Items", action: loginItem.openSystemSettings)
             } label: {
                 Label("Allow Headroom in System Settings to finish.", systemImage: "exclamationmark.triangle")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.quietInk)
             }
         }
     }
@@ -99,13 +90,34 @@ struct GeneralSettings: View {
     }
 
     private func allowNotifications() {
-        Task { _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) }
+        Task { await permission.request() }
     }
 
     private func footnote(_ text: LocalizedStringKey) -> some View {
         Text(text)
             .font(.callout)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(.quietInk)
             .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// How Headroom gets its new versions.
+private struct UpdateSettings: View {
+    @Bindable var updates: Updates
+
+    var body: some View {
+        Section {
+            Toggle("Look for new versions of Headroom", isOn: $updates.checksByItself)
+            Toggle("Install new versions automatically", isOn: $updates.installsByItself)
+                .disabled(!updates.checksByItself)
+            LabeledContent {
+                Button("Check Now", action: updates.check)
+            } label: {
+                Text("Headroom \(Updates.current)")
+                if let date = updates.lastChecked {
+                    Text("Last checked \(date.formatted(date: .abbreviated, time: .shortened))")
+                }
+            }
+        }
     }
 }

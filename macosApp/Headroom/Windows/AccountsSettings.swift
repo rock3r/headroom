@@ -19,7 +19,7 @@ struct AccountsSettings: View {
                 if ordered.count > 1 {
                     Text("Drag the accounts to change their order.")
                         .font(.callout)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.quietInk)
                 }
                 Spacer()
                 Button("Add Account…", action: onAdd)
@@ -62,14 +62,12 @@ struct AccountsSettings: View {
                 AccountSettingsRow(
                     account: account,
                     details: details(account),
+                    onMoveUp: index(of: account) > 0 ? { move(account, to: index(of: account) - 1) } : nil,
+                    onMoveDown: index(of: account) < ordered.count - 1 ? { move(account, to: index(of: account) + 1) } : nil,
                     onSignIn: { onSignIn(account) },
                     onRename: { startRenaming(account) },
                     onRemove: { removing = account }
                 )
-                .accessibilityActions {
-                    Button("Move up") { move(account, to: index(of: account) - 1) }
-                    Button("Move down") { move(account, to: index(of: account) + 1) }
-                }
             }
             .onMove(perform: move)
         }
@@ -144,6 +142,9 @@ struct AccountsSettings: View {
 private struct AccountSettingsRow: View {
     let account: AccountUi
     let details: String
+    /// Nil at the end of the list.
+    let onMoveUp: (() -> Void)?
+    let onMoveDown: (() -> Void)?
     let onSignIn: () -> Void
     let onRename: () -> Void
     let onRemove: () -> Void
@@ -157,7 +158,7 @@ private struct AccountSettingsRow: View {
                     .lineLimit(1)
                 Text(details)
                     .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.quietInk)
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .help(details)
@@ -171,14 +172,21 @@ private struct AccountSettingsRow: View {
             } label: {
                 Label("Actions for \(account.title)", systemImage: "ellipsis.circle")
                     .labelStyle(.iconOnly)
+                    .frame(width: 28, height: 28)
+                    .contentShape(.rect)
             }
             .menuStyle(.button)
-            .buttonStyle(.borderless)
+            .buttonStyle(.plain)
             .menuIndicator(.hidden)
             .fixedSize()
         }
         .padding(.vertical, 6)
+        .contentShape(.rect)
         .contextMenu { actions }
+        .accessibilityActions {
+            if let onMoveUp { Button("Move Up", action: onMoveUp) }
+            if let onMoveDown { Button("Move Down", action: onMoveDown) }
+        }
     }
 
     private var signInTitle: LocalizedStringKey {
@@ -187,6 +195,11 @@ private struct AccountSettingsRow: View {
 
     @ViewBuilder
     private var actions: some View {
+        Button("Move Up", systemImage: "arrow.up") { onMoveUp?() }
+            .disabled(onMoveUp == nil)
+        Button("Move Down", systemImage: "arrow.down") { onMoveDown?() }
+            .disabled(onMoveDown == nil)
+        Divider()
         Button("Rename…", systemImage: "pencil", action: onRename)
         Button(signInTitle, systemImage: "person.badge.key", action: onSignIn)
         Divider()

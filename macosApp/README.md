@@ -53,25 +53,47 @@ This script runs `HeadroomUITests`: it opens the built app with sample accounts,
 The tests take the mouse and the keyboard for about a minute, so CI does not run them.
 They need developer mode, which you turn on once with `sudo DevToolsSecurity -enable`.
 
+```bash
+macosApp/build/Build/Products/Debug/Headroom.app/Contents/MacOS/Headroom --critique
+```
+
+Debug builds take `--critique`, for a design review by a tool that works in the background.
+Headroom then shows made-up accounts, and each launch starts from the same state in a new temporary folder.
+It does not read or change your accounts, your Keychain or your preferences.
+It sends no requests, opens no web pages, shows no notifications, installs no updates and does not change the login items.
+The panel opens at launch and stays open until you close it, and no window takes the keyboard from the app you use.
+It also comes back when you close the last window.
+`LaunchMode` reads the argument, and `Surroundings` holds everything that differs.
+
 ## How it fits together
 
 - `App/AppModel` holds HeadroomKit's state for the views. `AppDelegate` creates the parts and joins them.
-- `StatusItem/` draws the menu bar item. The user chooses what it shows: one column per account, the tightest limit, or the time until the next reset.
+- `StatusItem/` draws the menu bar item. The user chooses what it shows: one column per account, the tightest limit, or the next reset.
+  The last two show the logo of the account that they are about. An account that runs out before it resets gets an exclamation mark instead of a plain column.
   Sample numbers never appear in the menu bar.
 - `Panel/` is the panel under the item. `PanelController` owns the window, and `PanelPlacement` says where it goes.
   The window is fixed and clear, and larger than the card inside it. The card can then grow without moving a window on every frame.
-  `PanelState` holds what the user is doing: the open rows, the selected row, and the time they look ahead to.
-- `Rail/` is the timeline at the bottom of the panel. Drag along it, or press the left and right arrow keys, to see each limit at that time.
+  `PanelState` holds what the user is doing: the open row, the control with the focus, and the time they look ahead to.
+  One row is open at a time. Up and Down move between the rows, Tab goes to the next control, and Return opens a row.
+  The bell in an open row turns the reset notification of that account on or off. It is off for as long as macOS does not allow notifications.
+- `Rail/` is the timeline at the bottom of the panel. Drag along it, or press Left and Right, to see each limit at that time.
+  The arrow keys move by whole hours. With Option they move from reset to reset. Escape goes back to now.
   The forecast comes from `HeadroomHorizon` in `:shared`. It assumes that you keep your average pace since the last reset.
-- `Redeem/` uses an available reset. The user holds a button until it fills, because a used reset cannot come back.
+- `Redeem/` uses a spare reset, which is a reset that the provider gives the user to use when they want. The user holds a button until it fills, because a used reset cannot come back.
   Headroom can also use a reset by itself, right before it expires. This is off until the user picks a time in Settings.
   When a limit runs out and a reset gives it back, a notification offers that reset. It leads to the button, and never uses the reset itself.
   Headroom never sends a reset by itself with less than one minute left: a late request could use the next reset instead.
   A reset for one model, as Claude has for Fable, is not offered when the whole account is out.
   `ResetUsePolicy` in `:core:model` has these rules, `HeadroomAutoResets` in `:shared` uses the reset, and `Services/ResetKeeper` runs both.
 - `SignIn/` and `Windows/` hold the sign-in, Settings and licences windows. While one is open, Headroom has a Dock icon and a menu bar.
+  Cursor is in the list of providers too, but it has its own sign-in in `App/AppModel+Cursor`.
+- `Support/Ink` has the colours for text and marks. The accent colour of the Mac can be too light to read, so text uses a darker or lighter shade of it.
+- `Support/Motion` has every animation. Headroom follows the Reduce Motion setting of macOS and has no switch of its own.
+  Debug builds take `--reduce-motion`, to see that without a change to the whole Mac.
 - `Services/` syncs, sends notifications, opens web pages, and starts Headroom at login.
   `SyncScheduler` syncs as often as Settings says, right after a reset, when the Mac wakes, and when the network returns.
+  `Updates` looks for new versions of Headroom, and `SparkleUpdater` does the work with Sparkle. When Headroom finds a version by itself, the panel shows an Update button.
+  Debug builds never update themselves, and neither does a build without `UPDATE_PUBLIC_KEY`. See [RELEASING.md](../docs/RELEASING.md#macos).
 - The project also compiles some files of the iOS app: provider logos and colours, number formats, texts, the Keychain store and the notification scheduler.
   `project.yml` lists them. Changes to those files change both apps.
 - `AppIcon.icon` is the app icon, in layers. Open it with Icon Composer, which comes with Xcode.

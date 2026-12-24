@@ -2,7 +2,7 @@ import AppKit
 import UserNotifications
 
 /// Shows Headroom's notifications while the app is in front, and acts on a click: "Mute" turns the
-/// limit's alert off, and a click opens the panel at the account, its reset or its sign-in.
+/// account's bell off, and a click opens the panel at the account, its reset or its sign-in.
 final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate, Sendable {
     private let model: AppModel
     private let open: @MainActor @Sendable (AppDelegate.Destination) -> Void
@@ -28,18 +28,17 @@ final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate, Send
     func userNotificationCenter(_: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         let info = response.notification.request.content.userInfo
         guard let accountId = info["accountId"] as? String else { return }
-        let windowId = info["windowId"] as? String
         let signIn = info["signIn"] as? Bool ?? false
         let isOffer = info[ResetNotices.offerKey] as? Bool ?? false
         let action = response.actionIdentifier
-        await handle(accountId: accountId, windowId: windowId, isOffer: isOffer, signIn: signIn, action: action)
+        await handle(accountId: accountId, isOffer: isOffer, signIn: signIn, action: action)
     }
 
     @MainActor
-    private func handle(accountId: String, windowId: String?, isOffer: Bool, signIn: Bool, action: String) async {
-        if action == NotificationScheduler.muteAction, let windowId {
+    private func handle(accountId: String, isOffer: Bool, signIn: Bool, action: String) async {
+        if action == NotificationScheduler.muteAction {
             // The handler must stay alive until the preference is stored.
-            try? await model.headroom.accounts.setAlertAndWait(accountId: accountId, windowId: windowId, enabled: false)
+            try? await model.headroom.accounts.setAlertsAndWait(accountId: accountId, enabled: false)
         } else if action == UNNotificationDismissActionIdentifier {
             return
         } else if isOffer {

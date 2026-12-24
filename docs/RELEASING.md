@@ -3,7 +3,8 @@
 Pushing a version tag, such as `v1.0.0`, starts the [Release workflow](../.github/workflows/release.yml).
 The workflow builds a minified APK and a Play bundle. It signs both with the release key and checks their signatures.
 An emulator then runs a smoke test on the APK. A failed smoke test stops publication.
-After success, the workflow attaches the APK and SHA-256 checksum to the GitHub release, then uploads the bundle to Google Play.
+The same workflow first builds, signs and notarizes the macOS app. See [macOS](#macos).
+After success, the workflow attaches both apps and their SHA-256 checksums to the GitHub release, then uploads the bundle to Google Play.
 The same tag also starts the [iOS release workflow](../.github/workflows/ios-release.yml), which uploads an iOS build to TestFlight.
 See [iOS and TestFlight](#ios-and-testflight).
 
@@ -11,6 +12,8 @@ See [iOS and TestFlight](#ios-and-testflight).
 
 1. Set `versionName` in `app/build.gradle.kts` and increase `versionCode` by one.
    Set the same version as `MARKETING_VERSION` in `iosApp/project.yml`.
+   In `macosApp/project.yml`, set `MARKETING_VERSION` to `versionName` and `CURRENT_PROJECT_VERSION` to `versionCode`.
+   `macosApp/scripts/version.sh` checks that the macOS app and the Android app match, and CI runs it.
    Each workflow stops if the tag does not match its version.
 2. Write `docs/release-notes/<version>.md`. If the file is missing, GitHub generates notes from commits.
 3. Write plain-text Play notes in `app/src/main/play/release-notes/en-US/default.txt`, using at most 500 characters.
@@ -71,6 +74,57 @@ asc xcode archive --project iosApp/Headroom.xcodeproj --scheme Headroom --config
 asc xcode export --archive-path build/Headroom.xcarchive --ipa-path build/Headroom.ipa \
     --xcodebuild-flag=-allowProvisioningUpdates
 asc publish testflight --app <app ID> --ipa build/Headroom.ipa --upload-only --wait
+```
+
+## macOS
+
+The macOS app ships in the GitHub release as `headroom-mac-<version>.zip`. It is not in the Mac App Store.
+Installed copies update themselves with [Sparkle](https://sparkle-project.org).
+They read `appcast.xml`, the list of versions, from the newest GitHub release.
+
+`macosApp/scripts/release.sh` builds the app, signs it with a Developer ID, sends it to Apple for notarization, and writes the zip and `appcast.xml`.
+The release job waits for this step. A GitHub release without `appcast.xml` would stop updates for every Mac.
+So a macOS failure also stops the Android release.
+A release that you create by hand must have `appcast.xml` too, or must not be marked as the latest release.
+
+The app must be installed in `/Applications`. Vanilla, a menu bar manager, hides the icon of a copy that runs from another folder, such as a build folder.
+Check a release from `/Applications` too.
+
+Sparkle compares `CURRENT_PROJECT_VERSION`, not the version name. A release with the same number is not an update.
+
+### Set up once
+
+The macOS release needs a key pair for updates, a Developer ID certificate and a notarization key.
+Until then, the workflow stops at its first step. A build without the public key does not look for updates.
+
+1. Create the key pair for updates. Build the macOS app once, so that Sparkle's tools are there, then run:
+
+   ```bash
+   macosApp/build/SourcePackages/artifacts/sparkle/Sparkle/bin/generate_keys --account headroom
+   ```
+
+   The command keeps the private key in your login keychain and prints the public key.
+   Set the public key as `UPDATE_PUBLIC_KEY` in `macosApp/project.yml`.
+2. Export the private key with `generate_keys --account headroom -x <file>`. Save it in 1Password and in the secret below, then delete the file.
+   Keep this key safe. Installed copies accept only updates that are signed with it.
+3. Export the "Developer ID Application" certificate and its private key from Keychain Access as a `.p12` file with a password.
+4. Set these in the repository's Actions settings:
+
+| Name | Kind | Contents |
+|---|---|---|
+| `HEADROOM_UPDATE_PRIVATE_KEY` | Secret | The exported private key for updates |
+| `DEVELOPER_ID_CERTIFICATE_BASE64` | Secret | The `.p12` file, encoded with `base64` |
+| `DEVELOPER_ID_CERTIFICATE_PASSWORD` | Secret | The password of the `.p12` file |
+| `NOTARY_PRIVATE_KEY`, `NOTARY_KEY_ID`, `NOTARY_ISSUER_ID` | Secrets | An App Store Connect API key of the team that owns the certificate |
+| `DEVELOPER_ID_TEAM` | Variable | The team ID in the certificate's name |
+
+Use the same Apple team for every release. macOS ties the saved sign-ins to the team that signed the app.
+
+To try the script on a Mac without notarization, set `SKIP_NOTARIZATION=1`:
+
+```bash
+SKIP_NOTARIZATION=1 DEVELOPER_ID_TEAM=<team ID> UPDATE_PRIVATE_KEY=<private key> \
+    macosApp/scripts/release.sh build/mac-release
 ```
 
 ## The smoke test

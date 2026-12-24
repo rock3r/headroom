@@ -38,6 +38,16 @@ class DataStoreSettingsRepositoryTest {
     }
 
     @Test
+    fun `an app's own default holds until the user chooses`() = runTest {
+        val store = store()
+        val settings =
+            DataStoreSettingsRepository(store, AppSettings(quotaDisplay = QuotaDisplay.Left))
+        assertEquals(QuotaDisplay.Left, settings.settings.first().quotaDisplay)
+        settings.setQuotaDisplay(QuotaDisplay.Used)
+        assertEquals(QuotaDisplay.Used, settings.settings.first().quotaDisplay)
+    }
+
+    @Test
     fun `each choice is stored and read back`() = runTest {
         val store = store()
         val settings = DataStoreSettingsRepository(store)

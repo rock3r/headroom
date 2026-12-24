@@ -8,7 +8,7 @@ struct HoldToConfirmButton: View {
     /// The title once the keyboard pressed it once.
     let armedTitle: LocalizedStringKey
     /// Spoken without "Hold": VoiceOver has no hold, it presses twice.
-    var accessibleTitle: LocalizedStringKey = "Use 1 reset"
+    var accessibleTitle: LocalizedStringKey = "Use spare reset"
     let tint: Color
     let action: () -> Void
 
@@ -21,6 +21,7 @@ struct HoldToConfirmButton: View {
     @Environment(\.calm) private var calm
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.showsFocus) private var showsFocus
 
     var body: some View {
         label
@@ -38,7 +39,7 @@ struct HoldToConfirmButton: View {
                 Capsule().strokeBorder(tint.opacity(0.45), lineWidth: 1)
             }
             .contentShape(.capsule)
-            .contentShape(.focusEffect, .capsule)
+            .overlay { if isFocused, showsFocus { Capsule().strokeBorder(.accentInk, lineWidth: 2).padding(-3) } }
             .scaleEffect(gesture.isHolding && !calm ? 0.98 : 1)
             .animation(Motion.press, value: gesture.isHolding)
             .opacity(isEnabled ? 1 : 0.5)
@@ -59,9 +60,11 @@ struct HoldToConfirmButton: View {
             .onChange(of: gesture.phase) { _, phase in animateFill(phase) }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(isArmed ? Text(armedTitle) : Text(accessibleTitle))
-            .accessibilityHint("Press twice to confirm. This cannot be undone.")
+            // The pointer holds, so what it reads here never mentions the other way.
+            .help("Hold until the button is full")
+            .accessibilityHint("Press twice to confirm")
             .accessibilityAddTraits(.isButton)
-            .accessibilityAction { activate() }
+            .accessibilityAction { activate(spoken: true) }
     }
 
     private var label: some View {
@@ -72,7 +75,7 @@ struct HoldToConfirmButton: View {
             .contentTransition(.opacity)
             .animation(Motion.swap, value: gesture.phase)
             .padding(.horizontal, 12)
-            .frame(maxWidth: .infinity, minHeight: 30)
+            .frame(maxWidth: .infinity, minHeight: CardButtonStyle.height)
     }
 
     private var words: LocalizedStringKey {
@@ -114,9 +117,9 @@ struct HoldToConfirmButton: View {
             }
     }
 
-    private func activate() {
+    private func activate(spoken: Bool = false) {
         guard isEnabled else { return }
-        if gesture.activate(at: now) { confirm() }
+        if gesture.activate(at: now, spoken: spoken) { confirm() }
     }
 
     private func waitForDeadline() async {

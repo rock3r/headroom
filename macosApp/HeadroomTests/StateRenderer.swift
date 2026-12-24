@@ -10,13 +10,22 @@ enum StateRenderer {
         let state = PanelState(model: scene.model)
         state.isShown = true
         scene.configure(state)
+        let permission = await allowed()
         return await png(size: CGSize(width: 420, height: 900), dark: dark) {
             PanelRoot()
                 .environment(state)
                 .environment(scene.model)
+                .environment(permission)
                 .padding(.top, 20)
                 .background { if wallpaper { Wallpaper(dark: dark) } }
         }
+    }
+
+    /// macOS lets Headroom notify, so the bells show what the accounts say.
+    static func allowed() async -> NotificationPermission {
+        let permission = NotificationPermission(NotificationAccess(status: { .authorized }, request: {}, openSettings: {}))
+        await permission.update()
+        return permission
     }
 
     static func png(size: CGSize, dark: Bool, @ViewBuilder _ content: () -> some View) async -> Data? {
@@ -51,11 +60,11 @@ private struct Wallpaper: View {
 struct StatusSheet: View {
     private let contents: [StatusContent] = [
         .mark,
-        .skyline([Column(level: 0.38), Column(level: 0.79), Column(level: 0.26), Column(level: 0.09, urgent: true)]),
+        .skyline([Column(level: 0.38), Column(level: 0.79), Column(level: 0.26), Column(level: 0.09, isInTrouble: true)]),
         .skyline([Column(level: 1), Column(level: 0), Column(level: 0.5, stale: true)]),
         .skyline([Column(level: 0.6)]),
-        .ring(level: 0.38, text: "38%"),
-        .text("20h"),
+        .account(Fixtures.provider("claude"), text: "38%"),
+        .account(Fixtures.provider("grok"), text: "20h"),
     ]
 
     var body: some View {
@@ -68,9 +77,8 @@ struct StatusSheet: View {
                                 let image = StatusImage.image(for: content)
                                 Image(nsImage: image).resizable().renderingMode(.template)
                                     .frame(width: image.size.width * scale, height: 18 * scale)
-                                switch content {
-                                case let .ring(_, text), let .text(text): Text(text).font(.system(size: 12 * scale, weight: .medium).monospacedDigit())
-                                default: EmptyView()
+                                if case let .account(_, text) = content {
+                                    Text(text).font(.system(size: 12 * scale, weight: .medium).monospacedDigit())
                                 }
                             }
                         }
@@ -94,7 +102,10 @@ enum WindowScenes {
         let view: AnyView
     }
 
-    static var all: [Scene] {
+    static func all() async -> [Scene] {
+        let permission = await StateRenderer.allowed()
+        func framed(_ view: some View, _ model: AppModel) -> AnyView { Self.framed(view, model, permission) }
+        let signIn = CGSize(width: ProviderPicker.width, height: SignInWindow.height(of: Fixtures.model(Fixtures.typical())))
         let steps: [(String, any SignInUi)] = [
             ("picker", SignInUiIdle.shared),
             ("browser", SignInUiBrowser(providerId: "claude", providerName: "Claude", authorizationUrl: "https://example.com/authorize", codeRejected: false)),
@@ -107,9 +118,17 @@ enum WindowScenes {
         var scenes = steps.map { name, step in
             let model = Fixtures.model(Fixtures.typical())
             model.signInStep = step
-            return Scene(name: "signin-\(name)", size: CGSize(width: 480, height: 456), view: framed(SignInView(mode: .add) {}, model))
+            return Scene(name: "signin-\(name)", size: signIn, view: framed(SignInView(mode: .add, height: signIn.height) {}, model))
+        }
+        let cursor: [(String, any ServiceSignInUi)] = [
+            ("waiting", ServiceSignInUiWaiting(url: "https://example.com", opened: 1)), ("done", ServiceSignInUiDone.shared),
+            ("failed", ServiceSignInUiFailed(error: "network")),
+        ]
+        scenes += cursor.map { name, step in
+            Scene(name: "cursor-\(name)", size: signIn, view: framed(SignInView(mode: .add, height: signIn.height) {}, Fixtures.connectingCursor(step)))
         }
         let model = Fixtures.model(Fixtures.typical())
+        scenes.append(Scene(name: "settings-notifications", size: CGSize(width: 500, height: 520), view: framed(NotificationSettings(), model)))
         scenes.append(Scene(name: "settings-menubar", size: CGSize(width: 500, height: 320), view: framed(MenuBarSettings(), model)))
         scenes.append(Scene(name: "settings-general", size: CGSize(width: 500, height: 560), view: framed(GeneralSettings(), model)))
         let chosen = UserDefaults(suiteName: "headroom-pictures")
@@ -120,7 +139,7 @@ enum WindowScenes {
         return scenes
     }
 
-    private static func framed(_ view: some View, _ model: AppModel) -> AnyView {
-        AnyView(view.modifier(WindowEnvironment()).environment(model).background(Color(nsColor: .windowBackgroundColor)))
+    private static func framed(_ view: some View, _ model: AppModel, _ permission: NotificationPermission) -> AnyView {
+        AnyView(view.modifier(WindowEnvironment()).environment(model).environment(permission).background(Color(nsColor: .windowBackgroundColor)))
     }
 }

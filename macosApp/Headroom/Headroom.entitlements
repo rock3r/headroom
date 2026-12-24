@@ -10,5 +10,11 @@
 	<!-- The loopback listener that receives a sign-in's redirect from the browser. -->
 	<key>com.apple.security.network.server</key>
 	<true/>
+	<!-- Sparkle's helper, which installs updates outside the sandbox. -->
+	<key>com.apple.security.temporary-exception.mach-lookup.global-name</key>
+	<array>
+		<string>$(PRODUCT_BUNDLE_IDENTIFIER)-spks</string>
+		<string>$(PRODUCT_BUNDLE_IDENTIFIER)-spki</string>
+	</array>
 </dict>
 </plist>

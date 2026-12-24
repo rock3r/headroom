@@ -5,8 +5,12 @@ import SwiftUI
 /// steps are the same as on Android and iOS. Closing the window cancels the sign-in.
 struct SignInView: View {
     let mode: SignInMode
+    /// As tall as the providers need, for every step.
+    var height = 456.0
     let onClose: () -> Void
     @Environment(AppModel.self) private var model
+    /// Cursor goes with one of several Grok accounts, and the user is choosing which.
+    @State private var isChoosingGrok = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -17,20 +21,32 @@ struct SignInView: View {
             if showsBack {
                 Divider()
                 HStack {
-                    Button("Choose Another Provider", systemImage: "chevron.backward", action: model.headroom.signIn.cancel)
-                        .buttonStyle(.borderless)
+                    Button(action: chooseAnother) {
+                        Label("Choose Another Provider", systemImage: "chevron.backward")
+                            .padding(.horizontal, 4)
+                            .frame(minHeight: 20)
+                    }
                     Spacer()
                 }
                 .padding(14)
             }
         }
         .animation(Motion.swap, value: stepName)
-        .frame(width: 480, height: 456)
+        .frame(width: ProviderPicker.width, height: height)
         .onAppear(perform: startSigningInAgain)
     }
 
     @ViewBuilder
     private var step: some View {
+        if isConnectingCursor {
+            CursorStep(accounts: model.accountsWithoutCursor, onDone: onClose)
+        } else {
+            signInStep
+        }
+    }
+
+    @ViewBuilder
+    private var signInStep: some View {
         switch model.signInStep {
         case let browser as SignInUiBrowser:
             BrowserStep(provider: provider(browser.providerId), step: browser, onSubmit: { api.submitCode(code: $0) })
@@ -44,12 +60,12 @@ struct SignInView: View {
             WaitingStep(provider: provider(finishing.providerId), title: "Finishing sign-in",
                         detail: String(localized: "Getting your \(finishing.providerName) limits…"))
         case let success as SignInUiSuccess:
-            SuccessStep(accountLabel: success.accountLabel, onAnother: mode == .add ? api.cancel : nil, onDone: onClose)
+            SuccessStep(detail: "Signed in as \(success.accountLabel). Your limits are in the menu bar.", onAnother: mode == .add ? api.cancel : nil, onDone: onClose)
         case let failed as SignInUiFailed:
-            FailedStep(provider: provider(failed.providerId), error: failed.error, onRetry: api.retry)
+            FailedStep(provider: provider(failed.providerId), reason: Texts.signInError(failed.error), onRetry: api.retry)
         default:
             if mode == .add {
-                ProviderPicker(providers: model.providers) { api.start(providerId: $0.id, accountId: nil) }
+                ProviderPicker(providers: model.providers, cursor: model.cursorOffer, onPick: pick)
             } else {
                 ProgressView("Getting the sign-in ready")
             }
@@ -58,11 +74,31 @@ struct SignInView: View {
 
     /// Changes only when the step does, not when a step only gets a new error.
     private var stepName: String {
-        String(describing: type(of: model.signInStep))
+        isConnectingCursor
+            ? "cursor \(model.cursorAccountId == nil) \(type(of: model.cursorStep))"
+            : String(describing: type(of: model.signInStep))
+    }
+
+    private var isConnectingCursor: Bool { mode == .add && (isChoosingGrok || model.cursorAccountId != nil) }
+
+    private func pick(_ provider: ProviderUi) {
+        guard provider.id == ProviderUi.cursorId else {
+            api.start(providerId: provider.id, accountId: nil)
+            return
+        }
+        let accounts = model.accountsWithoutCursor
+        if accounts.count == 1 { model.connectCursor(accountId: accounts[0].id) } else { isChoosingGrok = true }
+    }
+
+    private func chooseAnother() {
+        isChoosingGrok = false
+        model.cancelCursor()
+        api.cancel()
     }
 
     private var showsBack: Bool {
         guard mode == .add else { return false }
+        if isConnectingCursor { return !(model.cursorStep is ServiceSignInUiDone) }
         return switch model.signInStep {
         case is SignInUiBrowser, is SignInUiDeviceCode, is SignInUiApiKey, is SignInUiFailed: true
         default: false

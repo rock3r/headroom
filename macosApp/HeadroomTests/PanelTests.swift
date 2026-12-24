@@ -2,6 +2,7 @@ import AppKit
 import Foundation
 import HeadroomKit
 import Testing
+import UserNotifications
 @testable import HeadroomApp
 
 struct PanelPlacementTests {
@@ -22,6 +23,8 @@ struct PanelPlacementTests {
 
     @Test func isNeverTallerThanTheScreen() {
         let anchor = CGRect(x: 700, y: 875, width: 30, height: 24)
+        let height = PanelPlacement.maxHeight(anchor: anchor, visible: visible)
+        #expect(height <= visible.height * PanelPlacement.share)
         let card = PanelPlacement.card(size: CGSize(width: 344, height: 5000), anchor: anchor, visible: visible)
         #expect(card.minY >= visible.minY + PanelPlacement.screenMargin)
     }
@@ -51,8 +54,12 @@ struct PanelKeyTests {
     @Test func readsTheKeys() {
         #expect(PanelKey(keyCode: 53, characters: nil, modifiers: []) == .back)
         #expect(PanelKey(keyCode: 124, characters: nil, modifiers: [.numericPad, .function]) == .later)
+        #expect(PanelKey(keyCode: 124, characters: nil, modifiers: [.option, .numericPad, .function]) == .nextReset)
+        #expect(PanelKey(keyCode: 123, characters: nil, modifiers: [.option, .numericPad, .function]) == .previousReset)
+        #expect(PanelKey(keyCode: 36, characters: "\r", modifiers: []) == .activate)
         #expect(PanelKey(keyCode: 15, characters: "r", modifiers: .command) == .refresh)
         #expect(PanelKey(keyCode: 43, characters: ",", modifiers: .command) == .settings)
+        #expect(PanelKey(keyCode: 8, characters: "c", modifiers: .command) == .copy)
     }
 
     @Test func leavesOtherKeysAlone() {
@@ -130,19 +137,6 @@ struct PanelStateTests {
         #expect(state.isCaughtUp)
     }
 
-    @Test func connectingCursorOutlivesThePanelOnlyInTheBrowser() {
-        let state = PanelState(model: Fixtures.model(accounts))
-        state.model.cursorAccountId = accounts[3].id
-        state.model.cursorStep = ServiceSignInUiWaiting(url: "https://example.com", opened: 1)
-        state.didClose()
-        state.prepareToOpen()
-        #expect(state.isExpanded(accounts[3].id))
-
-        state.model.cursorStep = ServiceSignInUiDone.shared
-        state.didClose()
-        #expect(state.model.cursorAccountId == nil)
-    }
-
     @Test func optionFlipsUsedAndLeft() {
         let state = PanelState(model: Fixtures.model(accounts, display: "left"))
         #expect(state.showsLeft)
@@ -170,7 +164,7 @@ struct PanelStateTests {
         #expect(sentence(Fixtures.now).hasPrefix("Resets "))
         #expect(sentence(date.addingTimeInterval(5)).hasPrefix("Reset "))
         state.lookAhead(to: date.addingTimeInterval(3600))
-        #expect(sentence(Fixtures.now).hasPrefix("Already reset"))
+        #expect(sentence(Fixtures.now).hasPrefix("Reset "))
     }
 
     @Test func aSpentLimitSaysWhenItIsBack() throws {
@@ -180,22 +174,38 @@ struct PanelStateTests {
         #expect(state.resetSentence(window, of: spent, at: Fixtures.now.addingTimeInterval(3 * 3600), now: Fixtures.now) == "Back in 3h")
     }
 
-    @Test func lookingAheadKeepsTheLevelOfNowInSight() throws {
+    /// One moment at a time: no trace of now beside it.
+    @Test func lookingAheadShowsOnlyThatMoment() throws {
         let state = PanelState(model: Fixtures.model(accounts))
         let window = try #require(accounts[3].primary)
         state.lookAhead(to: Fixtures.now.addingTimeInterval(30 * 3600))
-        #expect(state.bar(window, of: accounts[3]) == LevelBar.Value(level: 94, ghost: 9))
+        #expect(state.bar(window, of: accounts[3]) == LevelBar.Value(level: 94))
     }
 
-    @Test func aResetPutsItsAccountInTheSpotlight() throws {
+    @Test func aSessionThatEndedHasNothingToShow() throws {
+        let state = PanelState(model: Fixtures.model(accounts))
+        let claude = accounts[0]
+        let session = try #require(claude.second)
+        #expect(!state.isOver(session, of: claude))
+        #expect(state.words(claude).contains("session \(Words.percent(82)) left"))
+        state.lookAhead(to: Fixtures.now.addingTimeInterval(3 * 3600))
+        #expect(state.isOver(session, of: claude))
+        #expect(!state.isOver(try #require(claude.primary), of: claude))
+        #expect(!state.words(claude).contains("session"))
+    }
+
+    @Test func aResetPointsAtItsAccount() throws {
         let model = Fixtures.model(accounts)
         let state = PanelState(model: model)
         let reset = try #require(model.horizon?.events.first { !$0.sessionOnly })
-        #expect(state.spotlight == nil)
+        #expect(!state.isAtReset(of: reset.accountId))
         state.lookAhead(to: reset.date)
-        #expect(state.spotlight == [reset.accountId])
+        #expect(accounts.filter { state.isAtReset(of: $0.id) }.map(\.id) == [reset.accountId])
+        #expect(state.spokenMoment(now: Fixtures.now) == "\(Words.spokenMoment(reset.date, now: Fixtures.now)), \(reset.accountTitle) resets")
         state.lookAhead(to: reset.date.addingTimeInterval(600))
-        #expect(state.spotlight == nil)
+        #expect(!state.isAtReset(of: reset.accountId))
+        state.lookAhead(to: nil)
+        #expect(state.spokenMoment(now: Fixtures.now) == "Now")
     }
 
     @Test func tellsWhenTheRailPassesAReset() throws {
@@ -215,29 +225,55 @@ struct PanelStateTests {
         state.lookAhead(to: Fixtures.now.addingTimeInterval(3600))
         #expect(state.goBack())
         #expect(state.ahead == nil)
-        #expect(!state.expandedIds.isEmpty)
+        #expect(state.expandedId != nil)
         #expect(state.goBack())
-        #expect(state.expandedIds.isEmpty)
+        #expect(state.expandedId == nil)
         #expect(!state.goBack())
     }
 
-    @Test func openingARowLeavesTheOthersAlone() {
+    @Test func onlyOneRowIsOpen() {
         let state = PanelState(model: Fixtures.model(accounts))
         state.toggle(accounts[0].id)
         state.toggle(accounts[1].id)
-        #expect(state.expandedIds == [accounts[0].id, accounts[1].id])
+        #expect(state.expandedId == accounts[1].id)
         state.toggle(accounts[1].id)
-        #expect(state.expandedIds == [accounts[0].id])
+        #expect(state.expandedId == nil)
+        state.toggle(accounts[0].id)
+        // As a notification does.
+        state.show(accounts[2].id)
+        #expect(state.expandedId == accounts[2].id)
+        state.show(accounts[2].id)
+        #expect(state.expandedId == accounts[2].id)
     }
 
     @Test func arrowsStopAtTheEnds() {
         let state = PanelState(model: Fixtures.model(accounts))
-        state.select(forward: false)
-        #expect(state.selectedId == accounts.last?.id)
-        state.select(forward: true)
-        #expect(state.selectedId == accounts.last?.id)
-        for _ in 0 ..< 9 { state.select(forward: false) }
-        #expect(state.selectedId == accounts.first?.id)
+        state.focusRow(forward: false)
+        #expect(state.focus == .account(accounts[3].id))
+        state.focusRow(forward: true)
+        #expect(state.focus == .account(accounts[3].id))
+        for _ in 0 ..< 9 { state.focusRow(forward: false) }
+        #expect(state.focus == .account(accounts[0].id))
+    }
+
+    @Test func aRingShowsOnlyForTheKeyboard() {
+        let state = PanelState(model: Fixtures.model(accounts))
+        // macOS focuses the first row when the panel opens.
+        state.focusMoved(to: .account(accounts[0].id))
+        #expect(!state.showsFocus)
+        #expect(state.rowId == nil)
+        #expect(state.showsFirstFocus())
+        #expect(state.showsFocus)
+        #expect(state.rowId == accounts[0].id)
+        // The next Tab goes on to the next control.
+        #expect(!state.showsFirstFocus())
+        state.usesPointer()
+        #expect(!state.showsFocus)
+        // The arrow keys go on from the row that the pointer was at.
+        state.toggle(accounts[2].id)
+        state.usesKeyboard()
+        state.focusRow(forward: true)
+        #expect(state.focus == .account(accounts[3].id))
     }
 
     @Test func closingForgetsWhereTheUserWas() {
@@ -246,7 +282,7 @@ struct PanelStateTests {
         state.lookAhead(to: Fixtures.now.addingTimeInterval(3600))
         state.isFlipped = true
         state.didClose()
-        #expect(state.expandedIds.isEmpty)
+        #expect(state.expandedId == nil)
         #expect(state.ahead == nil)
         #expect(!state.isFlipped)
     }
@@ -254,6 +290,123 @@ struct PanelStateTests {
     @Test func showIgnoresAnAccountThatIsGone() {
         let state = PanelState(model: Fixtures.model(accounts))
         state.show("gone")
-        #expect(state.expandedIds.isEmpty)
+        #expect(state.expandedId == nil)
+    }
+}
+
+@MainActor
+struct RowWordsTests {
+    @Test func aRowIsSaidInOrder() throws {
+        let accounts = Fixtures.typical()
+        let codex = accounts[1]
+        let state = PanelState(model: Fixtures.model(accounts, outlook: Fixtures.outlook("runningOut", codex, in: 40)))
+        let reset = Words.until(Date(epochSeconds: try #require(codex.primary?.resetsAtEpochSeconds?.int64Value)), now: Fixtures.now)
+        let end = Words.around(Date(epochSeconds: Fixtures.epoch(40, now: Fixtures.now)), now: Fixtures.now)
+        #expect(state.words(codex, now: Fixtures.now) ==
+            "\(Words.percent(79)) left, at its limit \(end), resets \(reset), session \(Words.percent(36)) left, 2 spare resets")
+        #expect(state.sentence(codex).hasPrefix("ChatGPT Codex: "))
+    }
+
+    @Test func spareResetsAreCountedInPlainWords() {
+        #expect(Words.spareResets(1) == "1 spare reset")
+        #expect(Words.spareResets(2) == "2 spare resets")
+    }
+
+    @Test func theButtonsFollowWhatTheProviderAllows() {
+        let accounts = Fixtures.typical()
+        let model = Fixtures.model(accounts)
+        #expect(model.resetButtons(accounts[1]) == [.use])
+        #expect(model.resetButtons(accounts[0]).isEmpty)
+        // Headroom is using it by itself.
+        model.automaticResetAccountId = accounts[1].id
+        #expect(model.resetButtons(accounts[1]).isEmpty)
+        #expect(Fixtures.model(accounts, isDemo: true).resetButtons(accounts[1]).isEmpty)
+    }
+}
+
+/// What the bells and the switches in Settings show, and what a click on a bell does.
+@MainActor
+struct NotificationPermissionTests {
+    /// macOS, with an answer that the user gives when it asks.
+    @MainActor
+    private final class System {
+        var status = UNAuthorizationStatus.notDetermined
+        var answer = UNAuthorizationStatus.authorized
+        var requests = 0
+        var openings = 0
+
+        var access: NotificationAccess {
+            NotificationAccess(
+                status: { self.status },
+                request: {
+                    self.requests += 1
+                    self.status = self.answer
+                },
+                openSettings: { self.openings += 1 }
+            )
+        }
+    }
+
+    private let system = System()
+
+    @Test func nothingIsOnBeforeMacOSHasSaid() async {
+        let permission = NotificationPermission(system.access)
+        #expect(!permission.isAllowed && !permission.canAsk && !permission.isDenied)
+        await permission.update()
+        #expect(!permission.isAllowed)
+        #expect(permission.canAsk)
+    }
+
+    @Test func aBellAsksMacOSFirst() async throws {
+        let permission = NotificationPermission(system.access)
+        await permission.update()
+        let account = Fixtures.typical()[0]
+        Fixtures.model([account]).toggleAlerts(account, permission: permission)
+        for _ in 0 ..< 50 where !permission.isAllowed { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(permission.isAllowed)
+        #expect(system.requests == 1)
+    }
+
+    @Test func afterARefusalABellLeadsToSystemSettings() async {
+        system.answer = .denied
+        let permission = NotificationPermission(system.access)
+        await permission.request()
+        #expect(permission.isDenied && !permission.isAllowed)
+        let account = Fixtures.typical()[0]
+        Fixtures.model([account]).toggleAlerts(account, permission: permission)
+        #expect(system.openings == 1)
+        // macOS asks only once.
+        await permission.request()
+        #expect(system.requests == 1)
+    }
+
+    @Test func anAccountHasOneNextAlert() throws {
+        let account = Fixtures.typical()[0]
+        #expect(account.alertsOn && account.canAlert)
+        // Its session has not run out, so the weekly limit comes first.
+        #expect(account.nextAlert(after: Fixtures.now) == Date(epochSeconds: try #require(account.primary?.resetsAtEpochSeconds?.int64Value)))
+        let out = Fixtures.account("claude", title: "Claude", limits: [Limit(used: 20, alertOn: true), Fixtures.session(100, in: 2)])
+        #expect(out.nextAlert(after: Fixtures.now) == Date(epochSeconds: Fixtures.epoch(2, now: Fixtures.now)))
+        #expect(!Fixtures.account("grok", title: "Grok", limits: [Fixtures.session(20)]).canAlert)
+    }
+}
+
+@MainActor
+struct CursorTests {
+    @Test func cursorGoesWithAGrokAccount() {
+        func offer(_ accounts: [AccountUi]) -> CursorOffer { Fixtures.model(accounts).cursorOffer }
+        #expect(offer([Fixtures.typical()[0]]) == .needsGrok)
+        #expect(offer([Fixtures.grok(cursor: "notLinked")]) == .open)
+        #expect(offer([Fixtures.grok(cursor: nil)]) == .connected)
+        #expect(offer([Fixtures.grok("Work", cursor: nil), Fixtures.grok("Home", cursor: "notLinked")]) == .open)
+        #expect(offer([Fixtures.grok(cursor: "notLinked", signInExpired: true)]) == .needsGrokSignIn)
+        #expect(Fixtures.model([Fixtures.grok(cursor: "notLinked")], isDemo: true).cursorOffer == .needsGrok)
+    }
+
+    /// The same margin at the bottom as at the top, however many providers there are.
+    @Test func thePickerIsAsTallAsItsTiles() {
+        let model = Fixtures.model(Fixtures.typical())
+        #expect(SignInWindow.height(of: model) >= SignInWindow.minHeight)
+        #expect(SignInWindow.height(of: model) < 700)
     }
 }

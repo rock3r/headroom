@@ -22,7 +22,7 @@ final class PanelUITests: XCTestCase {
         continueAfterFailure = false
         app.launchEnvironment["HEADROOM_SAMPLE_RUN"] = "1"
         // The panel opens by itself the first time, also when the menu bar has no room for the item.
-        app.launchArguments = ["-introduced", "NO", "-railUsed", "NO",
+        app.launchArguments = ["-introduced", "NO",
                                // Near the clock, where a menu bar manager does not hide it.
                                "-NSStatusItem Preferred Position Headroom", "250", "-ApplePersistenceIgnoreState", "YES"]
         app.launch()
@@ -58,15 +58,17 @@ final class PanelUITests: XCTestCase {
         XCTAssertTrue(addButton.waitForNonExistence(timeout: 2), "The second closes the panel")
     }
 
-    func testDraggingTheRailLooksAheadAndLettingGoComesBack() {
+    func testDraggingTheRailLooksAheadAndEscapeComesBack() {
         XCTAssertTrue(rail.waitForExistence(timeout: 1), app.debugDescription)
         let now = ahead
         let start = rail.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.4))
         let end = rail.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.4))
         start.click(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.5)
-        XCTAssertTrue(addButton.exists)
-        XCTAssertEqual(ahead, now)
+        XCTAssertNotEqual(ahead, now, "Letting go keeps the moment")
         picture("after-the-rail")
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(addButton.exists, "Escape first goes back to now")
+        XCTAssertEqual(ahead, now)
     }
 
     func testTheKeyboardWalksTheRowsAndTheRail() {

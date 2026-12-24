@@ -34,15 +34,48 @@ struct RailTests {
         #expect(days.allSatisfy { calendar.component(.hour, from: $0) == 0 })
     }
 
-    @Test func beadsDoNotCoverEachOther() {
-        let spots = RailLayout.spots(xs: [0, 5, 10, 40], width: 18, lanes: 3)
-        #expect(spots.map(\.lane) == [0, 1, 2, 0])
+    @Test func markersMoveAsideRatherThanCoverEachOther() {
+        let places = RailLayout.spread([50, 52, 54, 120], width: 20, in: 0 ... 200)
+        #expect(zip(places, places.dropFirst()).allSatisfy { $1 - $0 >= 20 - 1e-9 })
+        // The group stays around its moments, and the one beside it does not move.
+        #expect(abs((places[0] + places[2]) / 2 - 52) < 1e-9)
+        #expect(places[3] == 120)
+        #expect(RailLayout.spread([], width: 20, in: 0 ... 200).isEmpty)
     }
 
-    @Test func aFullRailUsesTheLaneWithMostRoom() {
-        let spots = RailLayout.spots(xs: [0, 4, 8, 12], width: 18, lanes: 3)
-        #expect(spots.map(\.lane) == [0, 1, 2, 0])
-        #expect(RailLayout.spots(xs: [], width: 18, lanes: 3).isEmpty)
+    @Test func markersStayOnTheRail() {
+        #expect(RailLayout.spread([0, 1], width: 20, in: 9 ... 200) == [9, 29])
+        #expect(RailLayout.spread([199, 200], width: 20, in: 0 ... 200) == [180, 200])
+        // Too many for the rail: they share it evenly.
+        #expect(RailLayout.spread([5, 5, 5, 5, 5], width: 20, in: 0 ... 40) == [0, 10, 20, 30, 40])
+    }
+
+    @Test func aTimeStaysClearOfNow() {
+        #expect(RailLayout.label(at: 5, width: 40, after: 30, end: 300) == 30 + RailLayout.labelGap + 20)
+        #expect(RailLayout.label(at: 150, width: 40, after: 30, end: 300) == 150)
+        #expect(RailLayout.label(at: 299, width: 40, after: 30, end: 300) == 280)
+        #expect(RailLayout.touches(0 ... 10, 12 ... 20))
+        #expect(!RailLayout.touches(0 ... 10, 17 ... 20))
+    }
+
+    @Test func arrowsGoFromHourToHour() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "UTC"))
+        // 10:30 on the clock.
+        let now = try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: 24, hour: 10, minute: 30)))
+        let end = now.addingTimeInterval(3 * 3600)
+        func hour(_ from: Double?, _ forward: Bool) -> Double? {
+            RailLayout.hour(from: from.map(now.addingTimeInterval), now: now, end: end, forward: forward, calendar: calendar)?.timeIntervalSince(now)
+        }
+        #expect(hour(nil, true) == 1800)
+        #expect(hour(1800, true) == 5400)
+        // From between two hours, to the one before.
+        #expect(hour(6000, false) == 5400)
+        #expect(hour(5400, false) == 1800)
+        #expect(hour(1800, false) == nil)
+        #expect(hour(nil, false) == nil)
+        // The rail ends.
+        #expect(hour(9000, true) == 9000)
     }
 
     @Test func resetsAttractThePointer() {

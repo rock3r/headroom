@@ -1,6 +1,7 @@
 package dev.sebastiano.headroom.model
 
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
 
 /**
@@ -54,6 +55,13 @@ public object Forecast {
     /** True once enough of the [window] has gone by for its average rate to mean something. */
     internal fun hasRate(window: QuotaWindow, now: Instant): Boolean =
         (Pace.expectedPercent(window, now) ?: 0.0) >= MIN_ELAPSED_FRACTION * MAX_PERCENT
+
+    /** When a [window] that is empty at [reset] is full again, or null without a rate. */
+    internal fun fullAt(window: QuotaWindow, now: Instant, reset: Instant): Instant? {
+        val rate = ratePerMilli(window, now)
+        if (rate <= 0.0 || window.period == null) return null
+        return reset + (MAX_PERCENT / rate).toLong().milliseconds
+    }
 
     private fun QuotaWindow.afterReset(resetsAt: Instant, now: Instant, at: Instant): QuotaWindow {
         val length = period ?: return usedAt(0.0).copy(resetsAt = null)

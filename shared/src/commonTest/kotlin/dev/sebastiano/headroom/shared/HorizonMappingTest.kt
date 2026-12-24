@@ -132,6 +132,66 @@ class HorizonMappingTest {
     }
 
     @Test
+    fun `only a limit that runs out before its reset is in trouble`() {
+        val windows = HorizonMapping.horizon(accounts, now).windows
+
+        assertEquals(
+            listOf("demo-claude" to "seven_day"),
+            windows.filter { it.isInTrouble }.map { it.accountId to it.windowId },
+        )
+        val claude = windows.single { it.windowId == "seven_day" }
+        assertEquals(
+            HorizonMapping.horizon(accounts, now).outlook.atEpochSeconds,
+            claude.runsOutAtEpochSeconds,
+        )
+        // It is nearly used up, but its reset comes first.
+        assertTrue(windows.single { it.accountId == "demo-grok" }.needsAttention)
+    }
+
+    @Test
+    fun `a limit that is out is in trouble until it resets`() {
+        val state = account(window("weekly", WindowKind.Weekly, 2.days, 7.days, used = 100.0))
+        val stale = state.copy(lastError = QuotaErrorKind.Auth)
+
+        val out = HorizonMapping.horizon(listOf(state), now).windows.single()
+        val back = HorizonMapping.project(listOf(state), now, now + 2.days).windows.single()
+
+        assertTrue(out.isInTrouble)
+        assertNull(out.runsOutAtEpochSeconds)
+        assertFalse(back.isInTrouble)
+        assertFalse(HorizonMapping.horizon(listOf(stale), now).windows.single().isInTrouble)
+    }
+
+    @Test
+    fun `an outage lasts from the moment a limit runs out until it resets`() {
+        val horizon = HorizonMapping.horizon(accounts, now)
+
+        val outage = horizon.outages.single()
+        assertEquals("demo-claude", outage.accountId)
+        assertEquals(horizon.outlook.atEpochSeconds, outage.fromEpochSeconds)
+        val reset = horizon.events.first { it.accountId == "demo-claude" && !it.sessionOnly }
+        assertEquals(reset.atEpochSeconds, outage.untilEpochSeconds)
+    }
+
+    @Test
+    fun `a daily limit that runs out does so every day`() {
+        val state = account(window("daily", WindowKind.Daily, 12.hours, 1.days, used = 80.0))
+
+        val outages = HorizonMapping.horizon(listOf(state), now).outages
+
+        assertEquals((now + 3.hours).epochSeconds, outages[0].fromEpochSeconds)
+        assertEquals((now + 12.hours + 15.hours).epochSeconds, outages[1].fromEpochSeconds)
+        assertEquals((now + 36.hours).epochSeconds, outages[1].untilEpochSeconds)
+        outages.forEach {
+            val middle = Instant.fromEpochSeconds(it.fromEpochSeconds + 60)
+            assertEquals(
+                "limitReached",
+                HorizonMapping.project(listOf(state), now, middle).outlook.kind,
+            )
+        }
+    }
+
+    @Test
     fun `a projection never goes back before now`() {
         val projection = HorizonMapping.project(accounts, now, now - 5.minutes)
 
@@ -139,8 +199,13 @@ class HorizonMappingTest {
         assertEquals(71.0, projection.windows.single { it.windowId == "seven_day" }.usedPercent)
     }
 
-    private fun window(id: String, kind: WindowKind, resetsIn: Duration, length: Duration) =
-        QuotaWindow(id, id, kind, 40.0, now + resetsIn, length)
+    private fun window(
+        id: String,
+        kind: WindowKind,
+        resetsIn: Duration,
+        length: Duration,
+        used: Double = 40.0,
+    ) = QuotaWindow(id, id, kind, used, now + resetsIn, length)
 
     private fun account(vararg windows: QuotaWindow) =
         AccountState(

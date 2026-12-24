@@ -2,6 +2,7 @@ package dev.sebastiano.headroom.shared
 
 import dev.sebastiano.headroom.data.account.SignInManager
 import dev.sebastiano.headroom.model.AlertPreferences
+import dev.sebastiano.headroom.model.ResetPolicy
 import kotlin.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -57,6 +58,27 @@ internal constructor(
     @Throws(IOException::class, CancellationException::class)
     public suspend fun setAlertAndWait(accountId: String, windowId: String, enabled: Boolean) {
         alerts.setEnabled(accountId, windowId, enabled)
+    }
+
+    /**
+     * Turns the alerts of all of an account's limits on or off, for an app with one switch per
+     * account: see [HeadroomNotifications.planByAccount].
+     */
+    public fun setAlerts(accountId: String, enabled: Boolean) {
+        scope.launch { setAlertsAndWait(accountId, enabled) }
+    }
+
+    /** Returns after storage finishes, as [setAlertAndWait]. */
+    @Throws(IOException::class, CancellationException::class)
+    public suspend fun setAlertsAndWait(accountId: String, enabled: Boolean) {
+        sources
+            .current()
+            .firstOrNull { it.account.id == accountId }
+            ?.snapshot
+            ?.windows
+            .orEmpty()
+            .filter(ResetPolicy::canAlert)
+            .forEach { alerts.setEnabled(accountId, it.id, enabled) }
     }
 
     /**

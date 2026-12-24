@@ -6,6 +6,8 @@ import dev.sebastiano.headroom.data.account.SyncedResetProvider
 import dev.sebastiano.headroom.data.openHeadroomStorage
 import dev.sebastiano.headroom.data.prefs.FileAttemptTargetStore
 import dev.sebastiano.headroom.data.prefs.FileResetAttemptStore
+import dev.sebastiano.headroom.model.AppSettings
+import dev.sebastiano.headroom.model.QuotaDisplay
 import dev.sebastiano.headroom.model.ResetAttemptMemory
 import dev.sebastiano.headroom.quota.QuotaFetchers
 import dev.sebastiano.headroom.quota.ResetClients
@@ -21,9 +23,22 @@ import okio.Path.Companion.toPath
  * Opens Headroom with its files in [directory], such as Application Support, and the sign-ins in
  * [secrets], the Keychain. Callbacks arrive on the main thread.
  */
-public fun openHeadroom(directory: String, secrets: SecureValueStore): Headroom {
+public fun openHeadroom(directory: String, secrets: SecureValueStore): Headroom =
+    openHeadroom(directory, secrets, AppSettings())
+
+/** [openHeadroom] for the Mac app, which shows what is left until the user chooses otherwise. */
+public fun openMacHeadroom(directory: String, secrets: SecureValueStore): Headroom =
+    openHeadroom(directory, secrets, MacDefaults)
+
+internal val MacDefaults: AppSettings = AppSettings(quotaDisplay = QuotaDisplay.Left)
+
+private fun openHeadroom(
+    directory: String,
+    secrets: SecureValueStore,
+    defaults: AppSettings,
+): Headroom {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    val storage = openHeadroomStorage(directory, scope)
+    val storage = openHeadroomStorage(directory, scope, defaults)
     val folder = directory.toPath()
     val tokenStore = SecureTokenStore(secrets)
     val authMethods = AuthMethods()

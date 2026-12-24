@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import HeadroomKit
 import Observation
 
@@ -68,7 +68,7 @@ final class AppModel {
 
     private static func open(in folder: URL, secrets: any SecureValueStore) -> AppModel {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        return AppModel(headroom: OpenHeadroomKt.openHeadroom(directory: folder.path(percentEncoded: false), secrets: secrets))
+        return AppModel(headroom: OpenHeadroomKt.openMacHeadroom(directory: folder.path(percentEncoded: false), secrets: secrets))
     }
 
     /// Keeps `apply` running on every value `subscribe` delivers, which is on the main thread.
@@ -83,7 +83,7 @@ final class AppModel {
     /// Confetti for a reset, when its switch is on.
     private func play(_ delight: any DelightUi) {
         guard let burst = delight as? DelightUiBurst, settings?.resetConfetti ?? true else { return }
-        delights.burst(accountId: burst.accountId, reduced: settings?.reduceMotion ?? false)
+        delights.burst(accountId: burst.accountId, reduced: Motion.isReduced)
     }
 
     var accounts: [AccountUi] { overview?.accounts ?? [] }

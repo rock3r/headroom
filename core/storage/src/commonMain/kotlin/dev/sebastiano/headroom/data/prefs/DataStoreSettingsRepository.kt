@@ -19,14 +19,15 @@ import kotlinx.coroutines.flow.map
 
 /**
  * The app settings in DataStore: choices by enum name, switches as booleans. A value the app does
- * not know, for example one written by a newer version, reads as the default.
+ * not know, for example one written by a newer version, reads as the one in [defaults].
  */
-internal class DataStoreSettingsRepository(private val store: DataStore<Preferences>) :
-    SettingsRepository {
+internal class DataStoreSettingsRepository(
+    private val store: DataStore<Preferences>,
+    defaults: AppSettings = AppSettings(),
+) : SettingsRepository {
     override val settings: Flow<AppSettings> =
         store.data
             .map { prefs ->
-                val defaults = AppSettings()
                 AppSettings(
                     quotaDisplay =
                         prefs[QUOTA_DISPLAY].toEnum<QuotaDisplay>() ?: defaults.quotaDisplay,

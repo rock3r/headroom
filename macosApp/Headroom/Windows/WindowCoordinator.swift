@@ -7,14 +7,20 @@ import SwiftUI
 @MainActor
 final class WindowCoordinator: NSObject {
     private let model: AppModel
+    private let updates: Updates?
+    private let surroundings: Surroundings
     private var settings: SettingsController?
     private var licences: NSWindow?
     private var signIn: SignInWindow?
     /// The app the user came from, to give the focus back to.
     private var previousApp: NSRunningApplication?
+    /// Called when the last window has closed.
+    var onLastClose: () -> Void = {}
 
-    init(model: AppModel) {
+    init(model: AppModel, updates: Updates?, surroundings: Surroundings) {
         self.model = model
+        self.updates = updates
+        self.surroundings = surroundings
         super.init()
         NotificationCenter.default.addObserver(self, selector: #selector(windowCloses), name: NSWindow.willCloseNotification, object: nil)
         follow { [weak self] in self?.signInMoved() }
@@ -38,7 +44,7 @@ final class WindowCoordinator: NSObject {
 
     func showSettings(_ tab: SettingsTab? = nil) {
         let controller = settings ?? SettingsController(
-            model: model,
+            model: model, updates: updates, surroundings: surroundings,
             addAccount: { [weak self] in self?.addAccount() },
             signIn: { [weak self] in self?.signIn(to: $0) }
         )
@@ -51,7 +57,9 @@ final class WindowCoordinator: NSObject {
     // MARK: Licences
 
     func showLicences() {
-        let window = licences ?? NSWindow(contentViewController: NSHostingController(rootView: LicencesView()))
+        let window = licences ?? NSWindow(contentViewController: NSHostingController(
+            rootView: LicencesView().modifier(SurroundingsEnvironment(surroundings: surroundings))
+        ))
         if licences == nil {
             window.title = String(localized: "Open-Source Licences")
             window.isReleasedWhenClosed = false
@@ -90,24 +98,29 @@ final class WindowCoordinator: NSObject {
 
     private func startSignIn(_ mode: SignInMode) {
         model.headroom.signIn.cancel()
+        model.cancelCursor()
         let window = signIn?.window ?? SignInWindow.makeWindow()
+        let height = mode == .add ? SignInWindow.height(of: model) : SignInWindow.minHeight
         signIn = SignInWindow(mode: mode, window: window)
-        let content = SignInView(mode: mode) { [weak window] in window?.close() }
+        let content = SignInView(mode: mode, height: height) { [weak window] in window?.close() }
             .id(mode)
             .modifier(WindowEnvironment())
+            .modifier(SurroundingsEnvironment(surroundings: surroundings))
             .environment(model)
         window.contentViewController = NSHostingController(rootView: content)
         window.title = mode.title
-        window.setContentSize(SignInWindow.size)
+        window.setContentSize(CGSize(width: ProviderPicker.width, height: height))
         show(window)
     }
 
     /// Back from the browser once the provider answered, without waiting for its "return" link.
     private func signInMoved() {
         let step = model.signInStep
-        defer { signIn?.wasInBrowser = step is SignInUiBrowser || step is SignInUiDeviceCode }
+        let cursor = model.cursorStep
+        defer { signIn?.wasInBrowser = step is SignInUiBrowser || step is SignInUiDeviceCode || cursor is ServiceSignInUiWaiting }
         guard let signIn, signIn.wasInBrowser else { return }
-        if step is SignInUiFinishing || step is SignInUiSuccess || step is SignInUiFailed { show(signIn.window) }
+        if step is SignInUiFinishing || step is SignInUiSuccess || step is SignInUiFailed
+            || cursor is ServiceSignInUiDone || cursor is ServiceSignInUiFailed { show(signIn.window) }
     }
 
     // MARK: Showing and closing
@@ -118,6 +131,7 @@ final class WindowCoordinator: NSObject {
         NSApp.setActivationPolicy(.regular)
         if window.isMiniaturized { window.deminiaturize(nil) }
         window.orderFrontRegardless()
+        guard !surroundings.staysInBackground else { return }
         window.makeKeyAndOrderFront(nil)
         // An app that was in the menu bar only can take the focus once its new policy is in force,
         // which is after this turn of the run loop.
@@ -132,6 +146,7 @@ final class WindowCoordinator: NSObject {
         if window === signIn?.window {
             signIn = nil
             model.headroom.signIn.cancel()
+            model.cancelCursor()
         }
         // It is still there now. Another window may also open in the same turn, as when Settings
         // leads to a sign-in.
@@ -147,14 +162,22 @@ final class WindowCoordinator: NSObject {
             }
             previousApp = nil
             NSApp.setActivationPolicy(.accessory)
+            onLastClose()
         }
     }
 }
 
 /// The sign-in window, and what it is for.
 @MainActor
-private struct SignInWindow {
-    static let size = CGSize(width: 480, height: 456)
+struct SignInWindow {
+    /// Room for the longest step.
+    static let minHeight = 400.0
+
+    /// As tall as the providers need, with the same margin all around.
+    static func height(of model: AppModel) -> Double {
+        let picker = ProviderPicker(providers: model.providers, cursor: model.cursorOffer) { _ in }
+        return max(NSHostingController(rootView: picker).sizeThatFits(in: CGSize(width: ProviderPicker.width, height: 2000)).height, minHeight)
+    }
 
     let mode: SignInMode
     let window: NSWindow
@@ -163,7 +186,7 @@ private struct SignInWindow {
 
     static func makeWindow() -> NSWindow {
         let window = NSWindow(
-            contentRect: CGRect(origin: .zero, size: size),
+            contentRect: CGRect(x: 0, y: 0, width: ProviderPicker.width, height: minHeight),
             styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: true
         )
         window.isReleasedWhenClosed = false

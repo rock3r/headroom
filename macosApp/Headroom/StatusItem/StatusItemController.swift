@@ -13,18 +13,18 @@ final class StatusItemController: NSObject {
     private let model: AppModel
     private let state: PanelState
     private let panel: PanelController
-    private let defaults: UserDefaults
+    private let surroundings: Surroundings
     private var shown: StatusContent?
     private var monitor: Any?
     private var clock: Timer?
 
-    init(model: AppModel, state: PanelState, panel: PanelController, defaults: UserDefaults = .standard) {
+    init(model: AppModel, state: PanelState, panel: PanelController, surroundings: Surroundings) {
         self.model = model
         self.state = state
         self.panel = panel
-        self.defaults = defaults
+        self.surroundings = surroundings
         super.init()
-        item.autosaveName = "Headroom"
+        if let name = surroundings.itemName { item.autosaveName = name }
         item.button?.imagePosition = .imageLeading
         item.button?.font = .monospacedDigitSystemFont(ofSize: 12, weight: .medium)
         panel.onDismiss = { [weak self] in self?.dismiss() }
@@ -45,7 +45,7 @@ final class StatusItemController: NSObject {
         clock.tolerance = 5
         RunLoop.main.add(clock, forMode: .common)
         self.clock = clock
-        NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: defaults, queue: .main) { [weak self] _ in
+        NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: surroundings.defaults, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.draw() }
         }
         observe()
@@ -61,22 +61,15 @@ final class StatusItemController: NSObject {
     }
 
     private func draw() {
-        let style = defaults.string(forKey: StatusStyle.key).flatMap(StatusStyle.init) ?? .skyline
-        let content = StatusContent(
-            style: style, accounts: model.accounts, isDemo: model.isDemo, showsLeft: state.showsLeft,
-            nextReset: (model.overview?.nextReset?.resetsAtEpochSeconds).map { Date(epochSeconds: $0) },
-            projection: state.projection, now: .now
-        )
+        let style = surroundings.defaults.string(forKey: StatusStyle.key).flatMap(StatusStyle.init) ?? .skyline
+        let content = model.statusContent(style, showsLeft: state.showsLeft, projection: state.projection, now: .now)
         let headline = state.headline(now: .now).sentence
         item.button?.setAccessibilityLabel(model.isDemo ? "Headroom" : String(localized: "Headroom. \(headline)"))
         item.button?.toolTip = model.isDemo ? "Headroom" : headline
         guard content != shown else { return }
         shown = content
         item.button?.image = StatusImage.image(for: content)
-        switch content {
-        case let .ring(_, text), let .text(text): item.button?.title = text
-        default: item.button?.title = ""
-        }
+        item.button?.title = if case let .account(_, text) = content { text } else { "" }
     }
 
     // MARK: Opening
@@ -100,15 +93,20 @@ final class StatusItemController: NSObject {
     private func show(animated: Bool = true, byItself: Bool = false) {
         if let place {
             panel.open(under: place.frame, on: place.screen, itemWindow: item.button?.window, animated: animated, byItself: byItself)
-        } else if let screen = NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) }) ?? .main {
-            // The item is hidden, as when the menu bar is full. The panel goes where the items are,
-            // on the screen the user points at.
+        } else if let screen = screenWithoutPlace {
+            // The item is hidden, as when the menu bar is full. The panel goes where the items are.
             let corner = CGRect(x: screen.visibleFrame.maxX - 40, y: screen.visibleFrame.maxY, width: 24, height: 24)
             panel.open(under: corner, on: screen, itemWindow: item.button?.window, animated: animated, byItself: byItself)
         }
         // Fresh numbers, unless the ones it shows are new.
         if SyncPolicy.shouldRefreshOnOpen(updatedAt: model.updatedAt, now: .now) { model.refresh() }
         if #unavailable(macOS 27) { item.button?.highlight(true) }
+    }
+
+    /// The screen the user points at, or the main one when the panel is not there for the user.
+    private var screenWithoutPlace: NSScreen? {
+        if surroundings.staysInBackground { return NSScreen.screens.first }
+        return NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? .main
     }
 
     private func dismiss() {
@@ -164,17 +162,23 @@ extension StatusItemController: @MainActor NSStatusItemExpandedInterfaceDelegate
         // the click has closed it a moment ago, as one outside the panel.
         guard !panel.isOpen, !panel.wasJustLeft else {
             hide()
-            // Not from inside its own beginning.
-            Task { [weak self] in self?.item.expandedInterfaceSession?.cancel() }
+            endSession()
             return
         }
         // Opened from the keyboard, the panel is there at once.
         let byKeyboard = NSApp.currentEvent?.type == .keyDown
         show(animated: !byKeyboard)
+        // macOS ends a session at a click anywhere else. Without one the panel stays.
+        if surroundings.staysInBackground { endSession() }
     }
 
     func statusItemDidEndExpandedInterfaceSession(_: NSStatusItem, animated: Bool) {
-        hide(animated: animated)
+        if !surroundings.staysInBackground { hide(animated: animated) }
+    }
+
+    /// Not from inside its own beginning.
+    private func endSession() {
+        Task { [weak self] in self?.item.expandedInterfaceSession?.cancel() }
     }
 }
 

@@ -15,7 +15,7 @@ struct WaitingStep: View {
 }
 
 struct SuccessStep: View {
-    let accountLabel: String
+    let detail: LocalizedStringKey
     /// Goes back to the providers, or nil when only this account was to be signed in.
     let onAnother: (() -> Void)?
     let onDone: () -> Void
@@ -28,8 +28,8 @@ struct SuccessStep: View {
                 Text("You're all set")
                     .font(.title2.bold())
                     .accessibilityAddTraits(.isHeader)
-                Text("Signed in as \(accountLabel). Your limits are in the menu bar.")
-                    .foregroundStyle(.secondary)
+                Text(detail)
+                    .foregroundStyle(.quietInk)
             }
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
@@ -83,12 +83,12 @@ private struct CheckShape: Shape {
 
 struct FailedStep: View {
     let provider: ProviderUi?
-    /// Why the sign-in stopped, as HeadroomKit names it.
-    let error: String
+    /// Why the sign-in stopped.
+    let reason: LocalizedStringKey
     let onRetry: () -> Void
 
     var body: some View {
-        StepLayout(provider: provider, title: "Sign-in did not finish", detail: Texts.signInError(error)) {
+        StepLayout(provider: provider, title: "Sign-in did not finish", detail: reason) {
             Button("Try Again", action: onRetry)
                 .keyboardShortcut(.defaultAction)
                 .controlSize(.large)

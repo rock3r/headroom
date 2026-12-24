@@ -187,6 +187,16 @@ The APK signing certificate has this SHA-256 fingerprint:
 81:5F:AA:26:1D:76:B2:B3:37:E4:AB:D0:F3:BA:31:84:AD:05:FB:8E:BD:65:01:42:43:47:22:69:BC:DA:5F:C2
 ```
 
+### On a Mac
+
+The Mac app needs macOS 26 or later and a Mac with Apple silicon. Releases after 1.5.0 include it.
+
+1. Download `headroom-mac-<version>.zip` from the [latest release](https://github.com/rock3r/headroom/releases/latest) and open the zip.
+2. Move Headroom to the `/Applications` folder, then open it from there.
+   Some menu bar managers hide the icon of an app that runs from another folder.
+
+Headroom then updates itself from GitHub releases.
+
 ## Building
 
 Install JDK 21 and Android SDK platform 37 before building the Android app:
@@ -261,7 +271,7 @@ The project guides cover [architecture](docs/ARCHITECTURE.md), [testing](docs/TE
 
 Most provider logos come from [models.dev](https://models.dev)
 ([sst/models.dev](https://github.com/sst/models.dev), MIT licence).
-The JetBrains logo comes from [Simple Icons](https://simpleicons.org) (CC0), with adaptations.
+The JetBrains and Cursor logos come from [Simple Icons](https://simpleicons.org) (CC0), with adaptations.
 The logos remain their owners' trademarks. Headroom uses them to identify account providers.
 
 ## Licence

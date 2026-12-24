@@ -1,4 +1,5 @@
 import AppKit
+import HeadroomKit
 
 /// Draws the menu bar item. The images are templates, so macOS gives them the right colour on any
 /// wallpaper, and while the item is pressed.
@@ -9,8 +10,8 @@ enum StatusImage {
         switch content {
         case .mark: mark(size: 18)
         case let .skyline(columns): skyline(columns)
-        case let .ring(level, _): ring(level: level)
-        case .text: mark(size: 14)
+        case let .account(provider?, _): logo(provider)
+        case .account: mark(size: 14)
         }
     }
 
@@ -28,7 +29,7 @@ enum StatusImage {
         static let columnHeight = 13.0
         static let bottom = 2.5
         static let radius = 1.5
-        /// The dot of an urgent column, and the room under the column's shorter end.
+        /// The dot of a column in trouble, and the room under the column's shorter end.
         static let dot = 2.75
         static let dotGap = 1.5
     }
@@ -38,9 +39,9 @@ enum StatusImage {
         return template(width: skylineWidth(columns.count)) {
             for (index, column) in columns.enumerated() {
                 let x = Metrics.margin + Double(index) * (width + Metrics.gap)
-                // An urgent column stands on a dot, like an exclamation mark: it says "look here"
+                // A column in trouble stands on a dot, like an exclamation mark: it says "look here"
                 // without a colour.
-                let lift = column.urgent && !column.stale ? Metrics.dot + Metrics.dotGap : 0
+                let lift = column.isInTrouble && !column.stale ? Metrics.dot + Metrics.dotGap : 0
                 let track = CGRect(x: x, y: Metrics.bottom + lift, width: width, height: Metrics.columnHeight - lift)
                 if lift > 0 {
                     NSColor.black.setFill()
@@ -72,15 +73,13 @@ enum StatusImage {
         }
     }
 
-    private static func ring(level: Double) -> NSImage {
-        template(width: 17) {
-            let centre = CGPoint(x: 8, y: 9)
-            NSColor.black.withAlphaComponent(0.3).setStroke()
-            arc(centre: centre, radius: 5.75, width: 2.6, fraction: 1).stroke()
-            guard level > 0 else { return }
-            NSColor.black.setStroke()
-            arc(centre: centre, radius: 5.75, width: 2.6, fraction: min(max(level, 0.04), 1)).stroke()
-        }
+    /// A provider's logo, as large as the text beside it needs.
+    private static func logo(_ provider: ProviderUi) -> NSImage {
+        let side = 15.0
+        let path = NSBezierPath(cgPath: ProviderLogo(provider: provider).path(in: CGRect(x: 0, y: 0, width: side, height: side)).cgPath)
+        // SVG paths count down from the top.
+        path.transform(using: AffineTransform(m11: 1, m12: 0, m21: 0, m22: -1, tX: 0.5, tY: (height + side) / 2))
+        return template(width: side + 1) { path.fill() }
     }
 
     /// An arc from twelve o'clock, clockwise.

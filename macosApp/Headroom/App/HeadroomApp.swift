@@ -6,7 +6,7 @@ import AppKit
 @MainActor
 enum HeadroomApp {
     // NSApplication does not keep its delegate.
-    private static let delegate = AppDelegate()
+    private static let delegate = AppDelegate(mode: LaunchMode(arguments: CommandLine.arguments))
 
     static func main() {
         let app = NSApplication.shared

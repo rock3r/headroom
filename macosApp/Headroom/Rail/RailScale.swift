@@ -36,24 +36,48 @@ struct RailScale: Equatable {
     }
 }
 
-/// Puts the beads of the rail in lanes, so that two resets close together do not cover each other.
+/// Finds places on the rail for its markers and its labels, and stops for the keyboard.
 enum RailLayout {
-    struct Spot: Equatable {
-        let x: Double
-        /// 0 is on the rail, and each next lane is above the last.
-        let lane: Int
+    /// Where markers of this `width` go for moments at `xs`, which must rise. Markers that would
+    /// cover each other move aside, each group as little as it can, and all of them stay in `range`.
+    static func spread(_ xs: [Double], width: Double, in range: ClosedRange<Double>) -> [Double] {
+        guard xs.count > 1 else { return xs.map { min(max($0, range.lowerBound), range.upperBound) } }
+        // More markers than fit overlap evenly.
+        let step = min(width, (range.upperBound - range.lowerBound) / Double(xs.count - 1))
+        struct Group {
+            var first: Double
+            var count: Int
+        }
+        /// The place of a group's first marker, for the least movement of all of them.
+        func place(_ first: Double, _ count: Int) -> Double {
+            min(max(first, range.lowerBound), range.upperBound - Double(count - 1) * step)
+        }
+        var groups: [Group] = []
+        for x in xs {
+            groups.append(Group(first: place(x, 1), count: 1))
+            while groups.count > 1, let last = groups.last {
+                let previous = groups[groups.count - 2]
+                guard previous.first + Double(previous.count) * step > last.first + 1e-9 else { break }
+                let count = previous.count + last.count
+                let wish = (previous.first * Double(previous.count) + (last.first - Double(previous.count) * step) * Double(last.count)) / Double(count)
+                groups.removeLast(2)
+                groups.append(Group(first: place(wish, count), count: count))
+            }
+        }
+        return groups.flatMap { group in (0 ..< group.count).map { group.first + Double($0) * step } }
     }
 
-    /// `xs` must rise. A bead goes in the lowest lane with room for it. When no lane has room it
-    /// goes in the one with the most, and the beads overlap a little.
-    static func spots(xs: [Double], width: Double, lanes: Int) -> [Spot] {
-        var ends = [Double](repeating: -.infinity, count: max(lanes, 1))
-        return xs.map { x in
-            let free = ends.firstIndex { $0 + width <= x }
-            let lane = free ?? ends.indices.min { ends[$0] < ends[$1] } ?? 0
-            ends[lane] = x
-            return Spot(x: x, lane: lane)
-        }
+    /// The middle of the label for the moment at `x`: under it, but clear of the "Now" at the start,
+    /// which ends at `start`, and on the rail.
+    static func label(at x: Double, width: Double, after start: Double, end: Double) -> Double {
+        max(min(x, end - width / 2), start + labelGap + width / 2)
+    }
+
+    /// The least room between two labels.
+    static let labelGap = 6.0
+
+    static func touches(_ one: ClosedRange<Double>, _ other: ClosedRange<Double>) -> Bool {
+        one.lowerBound - labelGap < other.upperBound && other.lowerBound - labelGap < one.upperBound
     }
 
     /// The reset at `xs` that holds a pointer at `place`, if any. It holds the pointer after it more
@@ -68,11 +92,22 @@ enum RailLayout {
         return moments.count { $0 > low && $0 <= high }
     }
 
-    /// The next stop for an arrow key: the reset after or before `date`, or nil to go back to now.
+    /// The next stop for Option and an arrow key: the reset after or before `date`, or nil to go back
+    /// to now.
     static func step(from date: Date?, now: Date, moments: [Date], forward: Bool) -> Date? {
         let here = date ?? now
         return forward
             ? moments.first { $0 > here } ?? date
             : moments.last { $0 < here && $0 > now }
+    }
+
+    /// The next stop for an arrow key: the whole hour after or before `date`, or nil to go back to
+    /// now.
+    static func hour(from date: Date?, now: Date, end: Date, forward: Bool, calendar: Calendar = .current) -> Date? {
+        guard let hour = calendar.dateInterval(of: .hour, for: date ?? now) else { return date }
+        if forward { return hour.end <= end ? hour.end : date }
+        guard let date else { return nil }
+        let before = hour.start < date ? hour.start : calendar.dateInterval(of: .hour, for: date.addingTimeInterval(-1))?.start
+        return before.flatMap { $0 > now ? $0 : nil }
     }
 }

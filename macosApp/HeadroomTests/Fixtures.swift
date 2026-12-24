@@ -21,13 +21,15 @@ enum Fixtures {
     static let now = Date.now
 
     static func model(
-        _ accounts: [AccountUi], outlook: OutlookUi? = nil, isDemo: Bool = false, display: String = "left", now: Date = now
+        _ accounts: [AccountUi], outlook: OutlookUi? = nil, outages: [OutageUi] = [], isDemo: Bool = false, display: String = "left", now: Date = now
     ) -> AppModel {
         let directory = FileManager.default.temporaryDirectory.appending(path: "headroom-\(UUID().uuidString)", directoryHint: .isDirectory)
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let headroom = OpenHeadroomKt.openHeadroom(directory: directory.path(percentEncoded: false), secrets: ForgetfulStore())
+        let headroom = OpenHeadroomKt.openMacHeadroom(directory: directory.path(percentEncoded: false), secrets: ForgetfulStore())
         let model = AppModel(headroom: headroom, live: false)
         let events = events(accounts, now: now)
+        // The account that is running out does so whatever its numbers are.
+        let runningOut = outlook.flatMap { $0.kind == "runningOut" ? $0 : nil }
         let next = events.first
         model.overview = OverviewUi(
             accounts: accounts, isDemo: isDemo,
@@ -42,7 +44,18 @@ enum Fixtures {
         model.horizon = HorizonUi(
             nowEpochSeconds: Int64(now.timeIntervalSince1970),
             endEpochSeconds: Int64(now.addingTimeInterval(7 * 86_400).timeIntervalSince1970),
-            outlook: outlook ?? Self.outlook(of: accounts, now: now), events: events
+            outlook: outlook ?? Self.outlook(of: accounts, now: now), events: events,
+            windows: accounts.flatMap { account in
+                account.windows.map { window in
+                    let end = window.id == account.primary?.id && account.id == runningOut?.accountId ? runningOut?.atEpochSeconds : nil
+                    return ProjectedWindowUi(
+                        accountId: account.id, windowId: window.id, usedPercent: window.usedPercent, lastResetEpochSeconds: nil,
+                        needsAttention: window.needsAttention, isInTrouble: end != nil || window.isOut, runsOutAtEpochSeconds: end,
+                        expectedPercent: window.expectedPercent, nextResetEpochSeconds: window.resetsAtEpochSeconds
+                    )
+                }
+            },
+            outages: outages
         )
         model.settings = settings(display: display)
         // A stand-in for HeadroomKit's forecast: everything is empty once its reset is past, and
@@ -54,7 +67,8 @@ enum Fixtures {
                     let reset = window.resetsAtEpochSeconds.flatMap { $0.int64Value <= at ? KotlinLong(longLong: $0.int64Value) : nil }
                     let used = reset != nil ? 6 : min(window.usedPercent * 1.35, 100)
                     return ProjectedWindowUi(accountId: account.id, windowId: window.id, usedPercent: used, lastResetEpochSeconds: reset,
-                                             needsAttention: used >= 90 || reset == nil && window.needsAttention)
+                                             needsAttention: used >= 90 || reset == nil && window.needsAttention, isInTrouble: used >= 100,
+                                             runsOutAtEpochSeconds: nil, expectedPercent: nil, nextResetEpochSeconds: reset == nil ? window.resetsAtEpochSeconds : nil)
                 }
             }
             let main = accounts.compactMap { account in
@@ -110,6 +124,8 @@ enum Fixtures {
             monthly: windows.dropFirst().first { $0.kind == "monthly" }
         )
     }
+
+    static func provider(_ id: String) -> ProviderUi? { model([]).provider(id: id) }
 
     static func window(_ limit: Limit, now: Date = now) -> WindowUi {
         WindowUi(
@@ -194,14 +210,17 @@ enum Fixtures {
         return Scene(name: name, model: model, configure: { $0.show(accounts[1].id) })
     }
 
+    static func grok(_ title: String = "Grok", cursor: String?, signInExpired: Bool = false) -> AccountUi {
+        account("grok", title: title, plan: "SuperGrok", limits: [Limit(used: 61, resetsIn: 20, pace: 88)], signInExpired: signInExpired, cursor: cursor)
+    }
+
     /// A Grok account that is not connected to Cursor, at one step of connecting it.
-    private static func cursorScene(_ name: String, _ step: any ServiceSignInUi) -> Scene {
-        let grok = account("grok", title: "Grok", plan: "SuperGrok", limits: [Limit(used: 61, resetsIn: 20, pace: 88)], cursor: "notLinked")
-        return Scene(name: name, model: model([grok]), configure: { state in
-            state.model.cursorAccountId = grok.id
-            state.model.cursorStep = step
-            state.toggle(grok.id)
-        })
+    static func connectingCursor(_ step: any ServiceSignInUi) -> AppModel {
+        let grok = grok(cursor: "notLinked")
+        let model = model([grok])
+        model.cursorAccountId = grok.id
+        model.cursorStep = step
+        return model
     }
 
     static var scenes: [Scene] {
@@ -246,8 +265,7 @@ enum Fixtures {
                 ]).overview
                 state.prepareToOpen()
             }),
-            cursorScene("cursor", ServiceSignInUiIdle.shared),
-            cursorScene("cursor-waiting", ServiceSignInUiWaiting(url: "https://example.com", opened: 1)),
+            Scene(name: "cursor-unread", model: model([grok(cursor: "readFailed")]), configure: { $0.toggle($0.model.accounts[0].id) }),
             Scene(name: "ahead", model: model(typical), configure: { $0.lookAhead(to: now.addingTimeInterval(95 * 3600)) }),
             Scene(name: "used", model: model(typical, display: "used")),
             Scene(name: "one", model: model([typical[0]])),
@@ -263,4 +281,8 @@ enum Fixtures {
             Scene(name: "demo", model: model(typical, isDemo: true)),
         ]
     }
+}
+
+private extension WindowUi {
+    var isOut: Bool { usedPercent >= 100 && !isUnlimited && !isInformational }
 }

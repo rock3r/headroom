@@ -4,8 +4,8 @@ import SwiftUI
 /// The card, hanging from the top of its clear window, as it opens and closes.
 struct PanelRoot: View {
     @Environment(PanelState.self) private var state
-    @Environment(AppModel.self) private var model
-    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private var calm: Bool { reduceMotion || Motion.isReduced }
 
     var body: some View {
         PanelCard()
@@ -15,9 +15,10 @@ struct PanelRoot: View {
             .opacity(state.isShown ? 1 : 0)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .environment(\.calm, calm)
+            .environment(\.showsFocus, state.showsFocus)
+            // The app's own ring follows the shape of what it is on, and is there for the keyboard only.
+            .focusEffectDisabled()
     }
-
-    private var calm: Bool { systemReduceMotion || model.settings?.reduceMotion == true }
 }
 
 /// Everything on one surface: the state in a sentence, the accounts, and the time rail.
@@ -27,9 +28,13 @@ struct PanelCard: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.isRendering) private var isRendering
+    @FocusState private var focus: PanelState.Focus?
 
     static let radius = 22.0
     static let margin = 16.0
+    /// How much of the window colour lies on the glass. Without it, small text is hard to read when
+    /// a dark window is behind a light panel, or a light one behind a dark panel.
+    private static let solidity = 0.7
 
     var body: some View {
         PanelStack(maxHeight: state.maxHeight) {
@@ -37,7 +42,7 @@ struct PanelCard: View {
             ScrollViewReader { scroll in
                 ScrollView {
                     VStack(spacing: 2) {
-                        ForEach(model.accounts) { AccountRow(account: $0) }
+                        ForEach(model.accounts) { AccountRow(account: $0, focus: $focus) }
                     }
                     .padding(.horizontal, Self.margin - AccountRow.inset)
                     .padding(.vertical, 2)
@@ -50,7 +55,9 @@ struct PanelCard: View {
             }
             VStack(spacing: 0) {
                 if let horizon = model.horizon, !horizon.events.isEmpty {
-                    TimeRail(horizon: horizon)
+                    TimeRail(horizon: horizon, isFocused: state.showsFocus && state.focus == .rail)
+                        .focusable()
+                        .focused($focus, equals: .rail)
                         .padding(.horizontal, Self.margin)
                         .padding(.top, 10)
                 }
@@ -58,10 +65,16 @@ struct PanelCard: View {
                 // Made anew, as its buttons would keep a highlight from when the panel closed.
                 PanelFooter().id(state.openings)
             }
+            // One thing, that moves as the card grows. Without this, every marker finds its own way.
+            .geometryGroup()
         }
+        // What moves stays on the card.
+        .clipShape(.rect(cornerRadius: Self.radius, style: .continuous))
         .onChange(of: model.updatedAt) { state.numbersChanged() }
-        // Secondary text here is small, and on glass: a little darker than the system's.
-        .foregroundStyle(Color.primary, Color.primary.opacity(0.66), Color.primary.opacity(0.4))
+        .onChange(of: model.horizon) { state.numbersChanged() }
+        .onChange(of: focus) { if focus != state.focus { state.focusMoved(to: focus) } }
+        .onChange(of: state.focus) { if focus != state.focus { focus = state.focus } }
+        .foregroundStyle(Color.primary, .quietInk, Color.primary.opacity(0.56))
         .background { surface }
         .overlay {
             if contrast == .increased {
@@ -77,7 +90,7 @@ struct PanelCard: View {
             shape.fill(Color(nsColor: .windowBackgroundColor))
                 .shadow(color: .black.opacity(0.25), radius: 16, y: 6)
         } else {
-            Color.clear.glassEffect(.regular, in: shape)
+            shape.fill(Color(nsColor: .windowBackgroundColor).opacity(Self.solidity)).glassEffect(.regular, in: shape)
         }
     }
 }
@@ -131,11 +144,12 @@ private struct PanelHeader: View {
                     Text(headline.detail).truncationMode(.tail)
                 }
                     .font(.system(size: 12).monospacedDigit())
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.quietInk)
                     .lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityElement(children: .combine)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(headline.sentence)
             .accessibilityAddTraits(.isHeader)
         }
         .padding(.horizontal, PanelCard.margin)
@@ -157,10 +171,16 @@ private struct PanelFooter: View {
                 TimelineView(.everyMinute) { context in
                     Text(Words.updated(model.updatedAt, now: max(context.date, .now)))
                         .font(.system(size: 11).monospacedDigit())
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.quietInk)
                 }
             }
             Spacer(minLength: 8)
+            if let updates = state.updates, let version = updates.waiting {
+                UpdateButton(version: version) {
+                    state.actions.close()
+                    updates.check()
+                }
+            }
             if !model.isDemo {
                 Button("Add account", systemImage: "plus", action: state.actions.addAccount)
                     .help("Add account (⌘N)")
@@ -173,6 +193,28 @@ private struct PanelFooter: View {
         .padding(.horizontal, 10)
         .padding(.top, 6)
         .padding(.bottom, 9)
+    }
+}
+
+/// Offers a new version of Headroom.
+private struct UpdateButton: View {
+    let version: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text("Update")
+                .font(.system(size: 11, weight: .semibold))
+                .padding(.horizontal, 9)
+                .padding(.vertical, 4)
+                .foregroundStyle(.background)
+                .background(.primary, in: .capsule)
+                .overlay { FocusRing(shape: .capsule) }
+        }
+        .buttonStyle(PressableStyle())
+        .padding(.trailing, 4)
+        .help("Headroom \(version) is available")
+        .accessibilityLabel("Update to Headroom \(version)")
     }
 }
 
@@ -212,6 +254,7 @@ private struct DemoNotice: View {
                 .padding(.vertical, 8)
                 .foregroundStyle(.background)
                 .background(.primary, in: .capsule)
+                .overlay { FocusRing(shape: .capsule) }
         }
         .buttonStyle(PressableStyle())
         .padding(.horizontal, PanelCard.margin)

@@ -55,6 +55,19 @@ public data class HorizonUi(
     val outlook: OutlookUi,
     /** Soonest first. */
     val events: List<RailEventUi>,
+    /** Every limit as it is now, with where it is heading. */
+    val windows: List<ProjectedWindowUi>,
+    /** The times an account is out, or will be at this rate, soonest first. */
+    val outages: List<OutageUi>,
+)
+
+/** A time that an account cannot be used. */
+public data class OutageUi(
+    val accountId: String,
+    val accountTitle: String,
+    val fromEpochSeconds: Long,
+    /** When the limit is back, or null when the provider does not say. */
+    val untilEpochSeconds: Long?,
 )
 
 public data class ProjectedWindowUi(
@@ -65,6 +78,14 @@ public data class ProjectedWindowUi(
     val lastResetEpochSeconds: Long?,
     /** Over its pace or nearly used up at that moment, by the same rule as [WindowUi]. */
     val needsAttention: Boolean,
+    /** Used up, or on its way to run out before its reset. */
+    val isInTrouble: Boolean,
+    /** When it runs out at that rate, or null when it lasts until its reset, or is out already. */
+    val runsOutAtEpochSeconds: Long?,
+    /** Where usage would be at even pace at that moment, in percent, or null without a pace. */
+    val expectedPercent: Double?,
+    /** The next reset after that moment, when it is known. */
+    val nextResetEpochSeconds: Long?,
 )
 
 /** The accounts at a moment to come, if usage goes on at the average rate so far. */
@@ -118,6 +139,7 @@ internal constructor(
 internal object HorizonMapping {
     /** Limits of one account this close together reset as one event. */
     private val TOGETHER = 10.minutes
+    private const val FULL = 100.0
 
     fun horizon(accounts: List<AccountState>, now: Instant): HorizonUi =
         HorizonUi(
@@ -125,6 +147,16 @@ internal object HorizonMapping {
             endEpochSeconds = (now + HeadroomHorizon.SPAN).epochSeconds,
             outlook = outlook(Outlook.of(accounts, now)),
             events = events(accounts, now),
+            windows = windows(accounts, accounts, now, now),
+            outages =
+                Outlook.outages(accounts, now, now + HeadroomHorizon.SPAN).map {
+                    OutageUi(
+                        accountId = it.account.id,
+                        accountTitle = it.account.name,
+                        fromEpochSeconds = it.from.epochSeconds,
+                        untilEpochSeconds = it.until?.epochSeconds,
+                    )
+                },
         )
 
     fun project(accounts: List<AccountState>, now: Instant, at: Instant): ProjectionUi {
@@ -133,22 +165,37 @@ internal object HorizonMapping {
         return ProjectionUi(
             atEpochSeconds = then.epochSeconds,
             outlook = outlook(Outlook.of(projected, then)),
-            windows =
-                accounts.zip(projected).flatMap { (before, after) ->
-                    before.windows().zip(after.windows()) { was, will ->
-                        ProjectedWindowUi(
-                            accountId = before.account.id,
-                            windowId = will.id,
-                            usedPercent = will.usedPercent,
-                            lastResetEpochSeconds =
-                                Forecast.resets(was, now, then).lastOrNull()?.epochSeconds,
-                            needsAttention =
-                                !before.isSignInExpired && Pace.needsAttention(will, then),
-                        )
-                    }
-                },
+            windows = windows(accounts, projected, now, then),
         )
     }
+
+    /** The limits of the [projected] accounts, which are the [accounts] as they are [then]. */
+    private fun windows(
+        accounts: List<AccountState>,
+        projected: List<AccountState>,
+        now: Instant,
+        then: Instant,
+    ): List<ProjectedWindowUi> =
+        accounts.zip(projected).flatMap { (before, after) ->
+            val isLive = !before.isSignInExpired
+            before.windows().zip(after.windows()) { was, will ->
+                ProjectedWindowUi(
+                    accountId = before.account.id,
+                    windowId = will.id,
+                    usedPercent = will.usedPercent,
+                    lastResetEpochSeconds =
+                        Forecast.resets(was, now, then).lastOrNull()?.epochSeconds,
+                    needsAttention = isLive && Pace.needsAttention(will, then),
+                    isInTrouble = isLive && Outlook.isInTrouble(will, then),
+                    runsOutAtEpochSeconds =
+                        Outlook.runsOutAt(will, then)
+                            .takeIf { isLive && will.usedPercent < FULL }
+                            ?.epochSeconds,
+                    expectedPercent = Pace.expectedPercent(will, then),
+                    nextResetEpochSeconds = will.resetsAt?.epochSeconds,
+                )
+            }
+        }
 
     fun outlook(outlook: Outlook): OutlookUi {
         val headline = outlook.headline

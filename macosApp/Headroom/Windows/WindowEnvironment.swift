@@ -1,11 +1,10 @@
 import SwiftUI
 
-/// What every window's content needs: less motion when the user wants it, from either setting.
+/// What every window's content needs: less motion when the user asked macOS for it.
 struct WindowEnvironment: ViewModifier {
-    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
-    @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
-        content.environment(\.calm, systemReduceMotion || model.settings?.reduceMotion == true)
+        content.environment(\.calm, reduceMotion || Motion.isReduced)
     }
 }

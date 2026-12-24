@@ -1,3 +1,4 @@
+import AppKit
 import HeadroomKit
 import SwiftUI
 
@@ -8,48 +9,96 @@ struct MenuBarSettings: View {
     var body: some View {
         Form {
             Section {
-                ForEach(StatusStyle.allCases) { option in
-                    StyleRow(style: option, isSelected: option.rawValue == style) { style = option.rawValue }
-                }
+                RadioGroup(
+                    options: StatusStyle.allCases, title: "Menu bar item",
+                    selection: Binding(get: { StatusStyle(rawValue: style) ?? .skyline }, set: { style = $0.rawValue })
+                ) { StyleLabel(style: $0) }
             } footer: {
                 Text("Hold Command and drag the item to move it along the menu bar.")
                     .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.quietInk)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .formStyle(.grouped)
+        .scrollDisabled(true)
         .fixedSize(horizontal: false, vertical: true)
     }
 }
 
-private struct StyleRow: View {
-    let style: StatusStyle
-    let isSelected: Bool
-    let onSelect: () -> Void
+/// Radio buttons with more than a line of text each. SwiftUI's own radio group takes only a line. As
+/// there, the group is one stop for the Tab key, and the arrow keys change the choice.
+private struct RadioGroup<Option: Identifiable & Hashable, Label: View>: View {
+    let options: [Option]
+    let title: LocalizedStringKey
+    @Binding var selection: Option
+    @ViewBuilder let label: (Option) -> Label
+    @FocusState private var isFocused: Bool
 
     var body: some View {
-        Button(action: onSelect) {
-            HStack(spacing: 14) {
-                StatusPreview(style: style)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(style.title)
-                    Text(style.detail)
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(options) { option in
+                let isSelected = option == selection
+                HStack(spacing: 12) {
+                    RadioMark(isSelected: isSelected)
+                        .overlay {
+                            if isFocused, isSelected { Circle().strokeBorder(.accentInk, lineWidth: 2).padding(-4) }
+                        }
+                    label(option)
+                    Spacer(minLength: 0)
                 }
-                Spacer(minLength: 8)
-                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                    .font(.title3)
-                    .foregroundStyle(isSelected ? AnyShapeStyle(.tint) : AnyShapeStyle(.tertiary))
-                    .accessibilityHidden(true)
+                .padding(.vertical, 6)
+                .contentShape(.rect)
+                .onTapGesture { selection = option }
             }
-            .contentShape(.rect)
         }
-        .buttonStyle(.plain)
-        .padding(.vertical, 4)
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .focusable()
+        .focused($isFocused)
+        .focusEffectDisabled()
+        .onKeyPress(.downArrow) { move(1) }
+        .onKeyPress(.upArrow) { move(-1) }
+        // What assistive technology gets: macOS's own radio group.
+        .accessibilityRepresentation {
+            Picker(title, selection: $selection) {
+                ForEach(options) { label($0).accessibilityElement(children: .combine).tag($0) }
+            }
+            .pickerStyle(.radioGroup)
+        }
+    }
+
+    private func move(_ step: Int) -> KeyPress.Result {
+        let index = (options.firstIndex(of: selection) ?? 0) + step
+        if options.indices.contains(index) { selection = options[index] }
+        return .handled
+    }
+}
+
+private struct RadioMark: View {
+    let isSelected: Bool
+
+    var body: some View {
+        Circle()
+            .fill(isSelected ? AnyShapeStyle(.tint) : AnyShapeStyle(.background))
+            .overlay { Circle().strokeBorder(isSelected ? AnyShapeStyle(.accentInk) : AnyShapeStyle(.primary.opacity(0.6)), lineWidth: 1) }
+            .overlay { if isSelected { Circle().fill(OnAccentInk()).padding(5) } }
+            .frame(width: 16, height: 16)
+    }
+}
+
+private struct StyleLabel: View {
+    let style: StatusStyle
+
+    var body: some View {
+        HStack(spacing: 14) {
+            StatusPreview(style: style)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(style.title)
+                Text(style.detail)
+                    .font(.callout)
+                    .foregroundStyle(.quietInk)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
     }
 }
 
@@ -64,7 +113,7 @@ private struct StatusPreview: View {
             HStack(spacing: 4) {
                 Image(nsImage: StatusImage.image(for: content))
                     .renderingMode(.template)
-                if let text = text(content) {
+                if case let .account(_, text) = content {
                     Text(text)
                         .font(.system(size: 12, weight: .medium).monospacedDigit())
                 }
@@ -76,10 +125,7 @@ private struct StatusPreview: View {
     }
 
     private func content(at now: Date) -> StatusContent {
-        let content = StatusContent(
-            style: style, accounts: model.accounts, isDemo: model.isDemo, showsLeft: model.showsLeft,
-            nextReset: (model.overview?.nextReset?.resetsAtEpochSeconds).map { Date(epochSeconds: $0) }, now: now
-        )
+        let content = model.statusContent(style, showsLeft: model.showsLeft, now: now)
         // Without numbers of the user's own, a sample shows more than Headroom's mark would.
         return content == .mark ? sample : content
     }
@@ -87,15 +133,8 @@ private struct StatusPreview: View {
     private var sample: StatusContent {
         switch style {
         case .skyline: .skyline([Column(level: 0.62), Column(level: 0.3), Column(level: 0.85)])
-        case .tightest: .ring(level: model.showsLeft ? 0.38 : 0.62, text: Words.percent(model.showsLeft ? 38 : 62))
-        case .nextReset: .text(Formats.countdown(to: .now + 2 * 86_400 + 4 * 3_600 + 60))
-        }
-    }
-
-    private func text(_ content: StatusContent) -> String? {
-        switch content {
-        case let .ring(_, text), let .text(text): text
-        default: nil
+        case .tightest: .account(model.provider(id: "claude"), text: Words.percent(model.showsLeft ? 38 : 62))
+        case .nextReset: .account(model.provider(id: "codex"), text: Words.brief(until: .now + 2 * 86_400 + 4 * 3_600, now: .now))
         }
     }
 }

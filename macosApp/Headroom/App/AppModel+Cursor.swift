@@ -12,9 +12,8 @@ extension AppModel {
         cursorAccountId = nil
     }
 
-    /// The panel closed. A sign-in that is under way goes on in the browser; any other step is done.
-    func leaveCursor() {
-        guard !(cursorStep is ServiceSignInUiStarting || cursorStep is ServiceSignInUiWaiting) else { return }
-        cancelCursor()
+    /// The Grok accounts that Cursor can still be connected to.
+    var accountsWithoutCursor: [AccountUi] {
+        isDemo ? [] : accounts.filter { $0.cursorPrompt == "notLinked" && !$0.signInExpired }
     }
 }

@@ -17,7 +17,7 @@ struct StepLayout<Content: View>: View {
                     .accessibilityAddTraits(.isHeader)
                 if let detail {
                     Text(detail)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.quietInk)
                 }
             }
             .multilineTextAlignment(.center)
@@ -36,7 +36,7 @@ struct WaitingLine: View {
     var body: some View {
         HStack(spacing: 8) {
             ProgressView().controlSize(.small)
-            Text(text).foregroundStyle(.secondary)
+            Text(text).foregroundStyle(.quietInk)
         }
         .accessibilityElement(children: .combine)
     }
@@ -46,6 +46,7 @@ struct WaitingLine: View {
 struct CopyButton: View {
     let title: LocalizedStringKey
     let text: String
+    @Environment(\.pasteboard) private var pasteboard
     @State private var copies = 0
     @State private var isCopied = false
 
@@ -71,8 +72,7 @@ struct CopyButton: View {
     }
 
     private func copy() {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(text, forType: .string)
+        pasteboard.copy(text)
         isCopied = true
         copies += 1
         AccessibilityNotification.Announcement(String(localized: "Copied")).post()

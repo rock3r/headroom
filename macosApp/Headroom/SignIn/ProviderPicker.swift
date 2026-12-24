@@ -1,76 +1,103 @@
 import HeadroomKit
 import SwiftUI
 
-/// The providers an account can be added for.
+/// The providers an account can be added for. It is as tall as its tiles need.
 struct ProviderPicker: View {
+    static let width = 520.0
+
     let providers: [ProviderUi]
+    let cursor: CursorOffer
     let onPick: (ProviderUi) -> Void
-    private static let ring = 6.0
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 3)
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 4)
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 3) {
                 Text("Choose a provider")
                     .font(.title2.bold())
                     .accessibilityAddTraits(.isHeader)
-                Text("Headroom reads your limits straight from it. Your sign-in stays on this Mac.")
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                Text("Your sign-in stays on this Mac.")
+                    .foregroundStyle(.quietInk)
             }
-            ScrollView {
-                LazyVGrid(columns: columns, spacing: 10) {
-                    ForEach(providers) { provider in
-                        ProviderTile(provider: provider) { onPick(provider) }
-                    }
+            LazyVGrid(columns: columns, spacing: 10) {
+                ForEach(providers) { provider in
+                    ProviderTile(provider: provider, detail: method(provider)) { onPick(provider) }
                 }
-                .padding(.bottom, 20)
-                // Room for the focus ring, which the scroll view would cut off.
-                .padding(.top, Self.ring)
-                .padding(.horizontal, Self.ring)
+                ProviderTile(provider: .cursor, detail: cursor.detail) { onPick(.cursor) }
+                    .disabled(cursor != .open)
             }
-            .scrollBounceBehavior(.basedOnSize)
-            .padding(.top, -Self.ring)
-            .padding(.horizontal, -Self.ring)
         }
-        .padding([.horizontal, .top], 20)
-    }
-}
-
-private struct ProviderTile: View {
-    let provider: ProviderUi
-    let onPick: () -> Void
-    @State private var hovered = false
-
-    var body: some View {
-        Button(action: onPick) {
-            VStack(spacing: 7) {
-                ProviderBadge(provider: provider, size: 38)
-                VStack(spacing: 1) {
-                    Text(provider.name)
-                        .fontWeight(.medium)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                    Text(method)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .padding(.horizontal, 6)
-            .frame(maxWidth: .infinity, minHeight: 100)
-            .background(.primary.opacity(hovered ? 0.09 : 0.045), in: .rect(cornerRadius: 12, style: .continuous))
-            .contentShape(.rect(cornerRadius: 12, style: .continuous))
-        }
-        .buttonStyle(PressableStyle())
-        .onHover { hovered = $0 }
-        .animation(Motion.press, value: hovered)
+        .padding(20)
+        .frame(width: Self.width)
     }
 
-    private var method: LocalizedStringKey {
+    private func method(_ provider: ProviderUi) -> LocalizedStringKey {
         switch provider.signIn {
         case "apiKey": "With an API key"
         case "deviceCode": "With a code"
         default: "In your browser"
         }
+    }
+}
+
+/// Whether Cursor can be connected now. It goes with a Grok account.
+enum CursorOffer {
+    case open, needsGrok, needsGrokSignIn, connected
+
+    var detail: LocalizedStringKey {
+        switch self {
+        case .open: "In your browser"
+        case .needsGrok: "Add Grok first"
+        case .needsGrokSignIn: "Sign in to Grok first"
+        case .connected: "Connected"
+        }
+    }
+}
+
+extension AppModel {
+    var cursorOffer: CursorOffer {
+        if !accountsWithoutCursor.isEmpty { return .open }
+        let grok = isDemo ? [] : accounts.filter { $0.providerId == "grok" }
+        if grok.isEmpty { return .needsGrok }
+        return grok.contains { $0.cursorPrompt == "notLinked" } ? .needsGrokSignIn : .connected
+    }
+}
+
+private struct ProviderTile: View {
+    let provider: ProviderUi
+    let detail: LocalizedStringKey
+    let onPick: () -> Void
+    @State private var hovered = false
+    @Environment(\.isEnabled) private var isEnabled
+
+    private static let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+
+    var body: some View {
+        Button(action: onPick) {
+            VStack(spacing: 7) {
+                ProviderBadge(provider: provider, size: 38)
+                    .opacity(isEnabled ? 1 : 0.5)
+                VStack(spacing: 1) {
+                    Text(provider.name)
+                        .fontWeight(.medium)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                    Text(detail)
+                        .font(.caption)
+                        .foregroundStyle(.quietInk)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
+            }
+            .padding(.horizontal, 6)
+            .frame(maxWidth: .infinity, minHeight: 100)
+            .background(.primary.opacity(hovered && isEnabled ? 0.09 : 0.045), in: Self.shape)
+            .contentShape(Self.shape)
+            // The system's ring, around the tile rather than its square corners.
+            .contentShape(.focusEffect, Self.shape)
+        }
+        .buttonStyle(PressableStyle())
+        .onHover { hovered = $0 }
+        .animation(Motion.press, value: hovered)
     }
 }

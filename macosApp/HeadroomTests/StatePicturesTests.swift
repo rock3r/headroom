@@ -16,7 +16,7 @@ struct StatePicturesTests {
 
     @Test(arguments: [false, true])
     func windows(dark: Bool) async throws {
-        for scene in WindowScenes.all {
+        for scene in await WindowScenes.all() {
             let data = await StateRenderer.png(size: scene.size, dark: dark) { scene.view }
             attach(try #require(data, "\(scene.name)"), scene.name, dark)
         }

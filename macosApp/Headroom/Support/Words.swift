@@ -3,6 +3,12 @@ import HeadroomKit
 
 /// The panel's sentences.
 enum Words {
+    /// "1 spare reset" or "2 spare resets": one that the user can use at any time, unlike the reset
+    /// that every limit has on its day. Not left to macOS, whose grammar makes that "2 spare reset".
+    static func spareResets(_ count: Int32) -> String {
+        count == 1 ? String(localized: "1 spare reset") : String(localized: "\(count) spare resets")
+    }
+
     /// The top of the panel: a short sentence about the accounts, and a line that adds to it. The
     /// name is apart, since only the name may be cut when it is long.
     struct Headline: Equatable {
@@ -15,7 +21,7 @@ enum Words {
         var sentence: String { name.map { "\($0) \(phrase)" } ?? phrase }
     }
 
-    static func headline(_ horizon: HorizonUi?, isDemo: Bool = false, now: Date) -> Headline {
+    static func headline(_ horizon: HorizonUi?, isDemo: Bool = false, spareResets: Int32 = 0, now: Date) -> Headline {
         guard let horizon else { return Headline(phrase: String(localized: "Getting your limits"), detail: " ") }
         let outlook = horizon.outlook
         if isDemo {
@@ -31,31 +37,48 @@ enum Words {
         // It is past, and the provider has not said so yet.
         case "limitReached": date.map { $0 > now ? String(localized: "Back \(until($0, now: now))") : String(localized: "Reset \(moment($0, now: now))") }
         case "runningOut": date.map { String(localized: "At its limit \(around($0, now: now))") }
-        case "tight": date.map { $0 > now ? String(localized: "Resets \(until($0, now: now))") : String(localized: "Reset \(moment($0, now: now))") }
         default: next
         }
-        let other = name(outlook) == nil ? nil : alternative(outlook)
+        let help = isTroubled(outlook) && spareResets > 0 ? Self.spareResets(spareResets) : nil
+        let other = help ?? (name(outlook) == nil ? nil : alternative(outlook))
         return Headline(name: name(outlook), phrase: phrase(outlook),
                         detail: detail ?? other ?? " ", more: detail == nil ? nil : other)
     }
 
-    /// The headline at a moment to come. It is a guess, and says so.
-    static func headline(ahead projection: ProjectionUi, now: Date) -> Headline {
+    /// The headline at a moment to come: whether anything stops the user by then. `outages` are the
+    /// times that an account is out, as the forecast of now has them, soonest first.
+    static func headline(ahead projection: ProjectionUi, outages: [OutageUi], now: Date) -> Headline {
         let date = Date(epochSeconds: projection.atEpochSeconds)
-        return Headline(name: name(projection.outlook), phrase: phrase(projection.outlook),
-                        detail: String(localized: "\(moment(date, now: now).sentenceStart), at this pace"))
+        if let out = outages.first(where: { $0.from <= date && $0.until.map { $0 > date } ?? true }) {
+            return Headline(name: out.accountTitle, phrase: String(localized: "is at its limit"),
+                            detail: out.until.map { String(localized: "Back \(moment($0, now: now))") } ?? String(localized: "No reset time given"))
+        }
+        if let next = outages.first(where: { $0.from > date }) {
+            return Headline(phrase: String(localized: "Nothing runs out by \(moment(date, now: now))"),
+                            detail: String(localized: "\(next.accountTitle) at its limit \(around(next.from, now: now))"))
+        }
+        if let last = outages.last {
+            return Headline(phrase: phrase(projection.outlook), detail: String(localized: "\(last.accountTitle) was out from \(moment(quarter(last.from), now: now))"))
+        }
+        return projection.outlook.kind == "unknown"
+            ? Headline(phrase: phrase(projection.outlook), detail: " ")
+            : Headline(phrase: String(localized: "Nothing runs out by \(moment(date, now: now))"), detail: String(localized: "If you keep this pace"))
     }
 
+    /// Whether the headline is about an account that is out, or runs out before its reset. One that is
+    /// only nearly used up lasts, and is no news.
+    static func isTroubled(_ outlook: OutlookUi) -> Bool { ["limitReached", "runningOut"].contains(outlook.kind) }
+
     private static func name(_ outlook: OutlookUi) -> String? {
-        ["limitReached", "runningOut", "tight", "signInNeeded"].contains(outlook.kind) ? outlook.accountTitle : nil
+        isTroubled(outlook) || outlook.kind == "signInNeeded" ? outlook.accountTitle : nil
     }
 
     private static func phrase(_ outlook: OutlookUi) -> String {
         switch outlook.kind {
-        case "clear": (outlook.tightestUsedPercent?.doubleValue ?? 0) < 70 ? String(localized: "Plenty of headroom") : String(localized: "Enough headroom")
+        case "clear", "tight":
+            (outlook.tightestUsedPercent?.doubleValue ?? 100) < 70 ? String(localized: "Plenty of headroom") : String(localized: "Enough headroom")
         case "limitReached": String(localized: "is at its limit")
         case "runningOut": String(localized: "is running out")
-        case "tight": String(localized: "is near its limit")
         case "signInNeeded": String(localized: "is signed out")
         default: String(localized: "No numbers yet")
         }
@@ -69,14 +92,21 @@ enum Words {
         return String(localized: "\(title) has \(percent(left)) left")
     }
 
-    /// "18:00" today, "tomorrow 18:00", "Tue 18:00", or "11 Oct" when it is further away.
+    /// "18:00" today, "Tue 18:00", or "11 Oct" when it is further away. Never "tomorrow", which means
+    /// another day once the timeline is at one.
     static func moment(_ date: Date, now: Date = .now, calendar: Calendar = .current) -> String {
         let time = time(date, locale: calendar.locale ?? .current)
         if calendar.isDate(date, inSameDayAs: now) { return time }
-        if let tomorrow = calendar.date(byAdding: .day, value: 1, to: now), calendar.isDate(date, inSameDayAs: tomorrow) {
-            return String(localized: "tomorrow \(time)")
-        }
         return Formats.short(date, now: now)
+    }
+
+    /// "Today 20:00" or "Saturday 08:15", in full for VoiceOver.
+    static func spokenMoment(_ date: Date, now: Date, calendar: Calendar = .current) -> String {
+        let time = time(date, locale: calendar.locale ?? .current)
+        if calendar.isDate(date, inSameDayAs: now) { return String(localized: "Today \(time)") }
+        let isThisWeek = date < calendar.date(byAdding: .day, value: 7, to: calendar.startOfDay(for: now)) ?? now
+        let day = date.formatted(isThisWeek ? .dateTime.weekday(.wide) : .dateTime.weekday(.wide).day().month(.wide))
+        return "\(day) \(time)"
     }
 
     /// "07:00" or "7:00 AM". Some 24-hour regions write "7:00" for a time alone and "07:00" next to
@@ -106,32 +136,37 @@ enum Words {
         return hours < 72 ? String(localized: "\(hours)h") : String(localized: "\(Int((Double(minutes) / 1440).rounded()))d")
     }
 
-    /// Where a limit is heading at its average rate so far, or nil when it is too early to say.
-    static func forecast(used: Double, expected: Double, resetsAt: Date, showsLeft: Bool, now: Date) -> String? {
-        guard expected >= 5, expected < 100, used < 100, resetsAt > now else { return nil }
+    /// Where a limit is heading at its average rate, or nil when it is too early to say. `runsOutAt` is
+    /// HeadroomKit's, which decides whether it runs out at all, and `from` is the moment that `used`
+    /// and `expected` belong to.
+    static func forecast(used: Double, expected: Double, runsOutAt: Date?, resetsAt: Date, showsLeft: Bool, from: Date, now: Date) -> String? {
+        guard used < 100, resetsAt > from else { return nil }
+        if let runsOutAt { return String(localized: "At this pace, at its limit \(around(runsOutAt, now: now))") }
+        guard expected >= 5 else { return nil }
         let atReset = used / expected * 100
-        guard atReset >= 100 else {
-            let shown = percent(showsLeft ? 100 - atReset : atReset)
-            return showsLeft ? String(localized: "At this pace, \(shown) left at the reset") : String(localized: "At this pace, \(shown) used at the reset")
-        }
-        let elapsed = resetsAt.timeIntervalSince(now) * expected / (100 - expected)
-        let limit = now.addingTimeInterval((100 - used) / used * elapsed)
-        return String(localized: "At this pace, at its limit \(around(limit, now: now))")
+        // Over an even pace, but by so little that it is no more than a guess.
+        guard atReset < 99 else { return String(localized: "At this pace, just enough until the reset") }
+        let shown = percent(showsLeft ? 100 - atReset : atReset)
+        return showsLeft ? String(localized: "At this pace, \(shown) left at the reset") : String(localized: "At this pace, \(shown) used at the reset")
     }
 
     /// A forecast is not worth more than a quarter of an hour: "around 18:15". It is rounded down,
     /// so it never names a time after the reset that comes first, and one within minutes is "in 3 min".
     static func around(_ date: Date, now: Date) -> String {
-        let quarter = Date(timeIntervalSince1970: (date.timeIntervalSince1970 / 900).rounded(.down) * 900)
+        let quarter = quarter(date)
         return quarter > now ? String(localized: "around \(moment(quarter, now: now))") : until(max(date, now.addingTimeInterval(1)), now: now)
     }
 
+    private static func quarter(_ date: Date) -> Date {
+        Date(timeIntervalSince1970: (date.timeIntervalSince1970 / 900).rounded(.down) * 900)
+    }
+
     /// A whole percentage that never hides a limit: 99.6 used is 99%, since it is not full yet, and
-    /// 0.3 used is 1%.
+    /// 0.3 used is 1%. Next to nothing is nothing, such as what a second after a reset uses.
     static func whole(_ percent: Double) -> Int {
         switch percent {
-        case ...0: 0
-        case 100...: 100
+        case ...0.005: 0
+        case 99.995...: 100
         default: min(max(Int(percent.rounded()), 1), 99)
         }
     }
@@ -153,6 +188,11 @@ enum Words {
 }
 
 extension String {
-    /// "tomorrow 07:00" as the start of a line.
-    var sentenceStart: String { prefix(1).localizedUppercase + dropFirst() }
+    /// "Resets 07:00" after a comma.
+    var sentenceContinued: String { prefix(1).localizedLowercase + dropFirst() }
+}
+
+extension OutageUi {
+    var from: Date { Date(epochSeconds: fromEpochSeconds) }
+    var until: Date? { untilEpochSeconds.map { Date(epochSeconds: $0.int64Value) } }
 }

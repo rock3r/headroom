@@ -11,10 +11,16 @@ configFiles:
 settings:
   base:
     SWIFT_VERSION: "6.0"
-    MARKETING_VERSION: "0.1.0"
-    CURRENT_PROJECT_VERSION: "1"
+    # The versionName and versionCode of app/build.gradle.kts: the apps ship together.
+    # scripts/version.sh checks that they match.
+    MARKETING_VERSION: "1.5.0"
+    CURRENT_PROJECT_VERSION: "7"
     # HeadroomKit is built for Apple silicon only.
     ARCHS: arm64
+packages:
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    exactVersion: 2.11.1
 targets:
   Headroom:
     type: application
@@ -50,6 +56,8 @@ targets:
         group: iOS
       - path: ../iosApp/Shared/SVGPath.swift
         group: iOS
+    dependencies:
+      - package: Sparkle
     preBuildScripts:
       - name: Build HeadroomKit
         basedOnDependencyAnalysis: false
@@ -71,6 +79,10 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_PREFIX).headroom.mac
         CODE_SIGN_ENTITLEMENTS: Headroom/Headroom.entitlements
         ENABLE_HARDENED_RUNTIME: YES
+        UPDATE_FEED_URL: https://github.com/rock3r/headroom/releases/latest/download/appcast.xml
+        # The public half of the key that signs updates. Without it Headroom does not look for them.
+        # See docs/RELEASING.md.
+        UPDATE_PUBLIC_KEY: ""
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_FILE: Headroom/Info.plist
         INFOPLIST_KEY_CFBundleDisplayName: Headroom

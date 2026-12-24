@@ -17,6 +17,7 @@ struct ApiKeyStep: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     SecureField("API key", text: $key)
+                        .accessibilityLabel("API key")
                         .textFieldStyle(.roundedBorder)
                         .focused($isFocused)
                         .onSubmit(submit)
@@ -26,10 +27,10 @@ struct ApiKeyStep: View {
                 }
                 if step.keyRejected {
                     Text(Texts.apiKeyRejection(providerId: step.providerId, providerName: step.providerName, rejection: step.rejection))
-                        .foregroundStyle(.red)
+                        .foregroundStyle(.alarmInk)
                 } else {
                     Text("Headroom keeps it in the Keychain on this Mac only.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.quietInk)
                 }
             }
             .font(.callout)

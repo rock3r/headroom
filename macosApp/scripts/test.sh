@@ -4,6 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+scripts/version.sh > /dev/null
 xcodegen generate --quiet
 
 xcodebuild \

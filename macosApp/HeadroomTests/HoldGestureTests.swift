@@ -12,7 +12,7 @@ private final class Hold {
     func disarm() { gesture.disarm() }
     func tick(at time: Double) -> Bool { gesture.tick(at: time) }
     func release(at time: Double) -> Bool { gesture.release(at: time) }
-    func activate(at time: Double) -> Bool { gesture.activate(at: time) }
+    func activate(at time: Double, spoken: Bool = false) -> Bool { gesture.activate(at: time, spoken: spoken) }
 }
 
 /// Using a reset spends something real, so the button must act once, and never by accident.
@@ -63,6 +63,20 @@ struct HoldGestureTests {
         let hold = Hold()
         #expect(!hold.activate(at: 0))
         #expect(!hold.activate(at: 4.5))
+    }
+
+    /// VoiceOver first has to say what the button wants now.
+    @Test func voiceOverHasMoreTimeForTheSecondPress() {
+        let hold = Hold()
+        #expect(!hold.activate(at: 0, spoken: true))
+        #expect(!hold.tick(at: 20))
+        #expect(hold.activate(at: 25, spoken: true))
+    }
+
+    @Test func voiceOversFirstPressIsForgottenToo() {
+        let hold = Hold()
+        #expect(!hold.activate(at: 0, spoken: true))
+        #expect(!hold.activate(at: 31, spoken: true))
     }
 
     @Test func aDoubleTapIsOnePress() {
