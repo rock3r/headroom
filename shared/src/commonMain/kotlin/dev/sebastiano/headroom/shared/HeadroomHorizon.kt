@@ -78,7 +78,10 @@ public data class ProjectedWindowUi(
     val lastResetEpochSeconds: Long?,
     /** Over its pace or nearly used up at that moment, by the same rule as [WindowUi]. */
     val needsAttention: Boolean,
-    /** Used up, or on its way to run out before its reset. */
+    /**
+     * Used up, or on its way to run out before its reset. Never one of several allowances while
+     * they have room together.
+     */
     val isInTrouble: Boolean,
     /** When it runs out at that rate, or null when it lasts until its reset, or is out already. */
     val runsOutAtEpochSeconds: Long?,
@@ -178,6 +181,7 @@ internal object HorizonMapping {
     ): List<ProjectedWindowUi> =
         accounts.zip(projected).flatMap { (before, after) ->
             val isLive = !before.isSignInExpired
+            val canBeInTrouble = isLive && !hasOtherAllowances(after, then)
             before.windows().zip(after.windows()) { was, will ->
                 ProjectedWindowUi(
                     accountId = before.account.id,
@@ -186,7 +190,7 @@ internal object HorizonMapping {
                     lastResetEpochSeconds =
                         Forecast.resets(was, now, then).lastOrNull()?.epochSeconds,
                     needsAttention = isLive && Pace.needsAttention(will, then),
-                    isInTrouble = isLive && Outlook.isInTrouble(will, then),
+                    isInTrouble = canBeInTrouble && Outlook.isInTrouble(will, then),
                     runsOutAtEpochSeconds =
                         Outlook.runsOutAt(will, then)
                             .takeIf { isLive && will.usedPercent < FULL }
@@ -196,6 +200,14 @@ internal object HorizonMapping {
                 )
             }
         }
+
+    /**
+     * Whether the account's allowances add up to one that still has room, so that a spent one stops
+     * nothing: the work goes on with the next.
+     */
+    private fun hasOtherAllowances(state: AccountState, now: Instant): Boolean =
+        state.account.provider.windowsAreSeparateAllowances &&
+            state.primaryWindow?.let { !Outlook.isInTrouble(it, now) } == true
 
     fun outlook(outlook: Outlook): OutlookUi {
         val headline = outlook.headline
