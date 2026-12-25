@@ -59,7 +59,13 @@ Tests share one app process. Each test must restore any demo accounts it changes
 
 `./gradlew :app:recordRoborazziDebug` records main-screen screenshots through Roborazzi and Robolectric.
 `./gradlew :widget:recordWidgetGallery` saves each widget from the Android 16 widget player.
-The README uses both image sets. CI does not compare screenshots because machines render fonts differently.
+The README and the [user guide](USER-GUIDE.md) use both image sets. CI does not compare screenshots because machines render fonts differently.
+
+Two more image sets are updated by hand:
+
+- `docs/screenshots/ios/` has simulator screenshots of the iOS app with demo data, 800 pixels wide. `-openURL headroom://resets` opens a tab at launch.
+- `docs/screenshots/mac/` has pictures that `macosApp/scripts/test.sh` attaches to its test report, cropped to the panel.
+  Export them with `xcrun xcresulttool export attachments`.
 
 Robolectric draws frames only on request. Use a node's `drawFrame()` to advance animations without saving images.
 Discarding `captureToImage()` results can exhaust CI memory, as reported in issue #6.
