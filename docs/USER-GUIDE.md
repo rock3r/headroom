@@ -61,8 +61,10 @@ On phones, you can drag accounts into your own order, or sort them by usage or n
 
 ### Alerts when a limit resets
 
-Headroom can notify you when a weekly or monthly limit resets. On phones, monthly alerts are off until you turn them on. Session and daily limits never send alerts.
-On phones, use the bell next to each limit in the **Resets** tab. On a Mac, use the bell inside each account.
+Headroom can notify you when a weekly or monthly limit resets.
+
+- **On phones,** use the bell next to each limit in the **Resets** tab. Monthly alerts are off until you turn them on. Session and daily limits never send alerts.
+- **On a Mac,** use the bell inside each account. It covers all the weekly and monthly limits of that account. It also tells you when a session limit that you used up resets.
 
 | Platform | How the alert works |
 |---|---|
