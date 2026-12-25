@@ -49,6 +49,7 @@ import dev.sebastiano.headroom.designsystem.rememberDecorativePhase
 import dev.sebastiano.headroom.designsystem.rememberLiquidRippleState
 import dev.sebastiano.headroom.model.WindowKind
 import dev.sebastiano.headroom.ui.ResetFormatter
+import dev.sebastiano.headroom.ui.components.ResetReadout
 import dev.sebastiano.headroom.ui.home.NextResetSummary
 import kotlin.time.Instant
 
@@ -155,7 +156,7 @@ fun NextResetCard(
 
 /**
  * What resets and when. When the next reset becomes a different window (after a reset, or a new
- * account), the text fades through to it; the countdown ticking down does not animate.
+ * account), the text fades through to it. Within a window only the countdown morphs.
  */
 @Composable
 private fun NextResetText(next: NextResetSummary, now: Instant, formatter: ResetFormatter) {
@@ -179,7 +180,7 @@ private fun NextResetText(next: NextResetSummary, now: Instant, formatter: Reset
                     ),
                 style = MaterialTheme.typography.labelLarge,
             )
-            Text(
+            ResetReadout(
                 text = formatter.countdown(now, shown.resetsAt),
                 style = MaterialTheme.typography.displayMedium,
             )

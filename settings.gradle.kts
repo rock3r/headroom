@@ -12,6 +12,10 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        exclusiveContent {
+            forRepository { maven("https://c5inco.github.io/torph-compose/maven") }
+            filter { includeGroup("des.c5inco.torph") }
+        }
     }
 }
 

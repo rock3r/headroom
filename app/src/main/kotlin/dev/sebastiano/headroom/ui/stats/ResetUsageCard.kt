@@ -33,6 +33,7 @@ import dev.sebastiano.headroom.model.stats.ProviderResetUsage
 import dev.sebastiano.headroom.model.stats.ResetPeriod
 import dev.sebastiano.headroom.model.stats.ResetUsage
 import dev.sebastiano.headroom.model.stats.ResetUsageStats
+import dev.sebastiano.headroom.ui.components.ResetReadout
 
 /**
  * "Usage limit resets": how many resets were used, in Headroom or elsewhere, how many expired
@@ -121,7 +122,11 @@ private fun ResetUsageSummary(
 @Composable
 private fun Count(value: Int, label: String, modifier: Modifier = Modifier) {
     Column(modifier = modifier) {
-        Text(text = value.toString(), style = MaterialTheme.typography.displaySmall)
+        ResetReadout(
+            text = value.toString(),
+            style = MaterialTheme.typography.displaySmall,
+            roll = true,
+        )
         Text(text = label, style = MaterialTheme.typography.bodyMedium)
     }
 }

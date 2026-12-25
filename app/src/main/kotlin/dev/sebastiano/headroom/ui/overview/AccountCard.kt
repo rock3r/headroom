@@ -2,6 +2,7 @@ package dev.sebastiano.headroom.ui.overview
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -22,7 +24,9 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -35,12 +39,18 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import des.c5inco.torph.compose.MorphAutoSize
+import des.c5inco.torph.compose.MorphClip
+import des.c5inco.torph.compose.MorphEase
+import des.c5inco.torph.compose.TextMorph
+import des.c5inco.torph.plugins.reveal
 import dev.sebastiano.headroom.R
 import dev.sebastiano.headroom.designsystem.HeadroomMotion
 import dev.sebastiano.headroom.designsystem.PaceChip
 import dev.sebastiano.headroom.designsystem.ProviderAvatar
 import dev.sebastiano.headroom.designsystem.QuotaBar
 import dev.sebastiano.headroom.designsystem.WorkingShimmer
+import dev.sebastiano.headroom.designsystem.animationsEnabled
 import dev.sebastiano.headroom.designsystem.stale
 import dev.sebastiano.headroom.model.QuotaDisplay
 import dev.sebastiano.headroom.ui.ResetFormatter
@@ -56,6 +66,7 @@ import dev.sebastiano.headroom.ui.formatBalance
 import dev.sebastiano.headroom.ui.home.AccountSummary
 import dev.sebastiano.headroom.ui.home.WindowSummary
 import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
 
 /**
@@ -366,9 +377,8 @@ private fun CardTop(
 }
 
 /**
- * A percentage that moves to a new value without overshoot. With [draining], a weekly reset (a drop
- * in used mode, a rise in left mode, see [display]) moves on the slower reset spec, like the bar
- * next to it. With [seen], it starts from the value it last showed under [seenKey].
+ * Flip once per quota update, starting at the value last seen on this card. Feeding Reveal the
+ * bar's intermediate frames would restart the flip before the digits could turn over.
  */
 @Composable
 fun AnimatedPercent(
@@ -379,20 +389,39 @@ fun AnimatedPercent(
     display: QuotaDisplay = QuotaDisplay.Used,
     seen: SeenValues? = null,
     seenKey: String = "percent",
-    /** The style while the number shows three digits, as it does at 100%. */
-    threeDigitStyle: androidx.compose.ui.text.TextStyle = style,
+    autoSize: MorphAutoSize? = null,
 ) {
-    val animated = animatedValue(percent.toFloat(), draining, display, seen, seenKey)
-    val shown = animated.roundToInt()
-    Text(
-        text = stringResource(R.string.percent, shown),
-        style = if (shown >= THREE_DIGITS) threeDigitStyle else style,
+    val target = percent.roundToInt()
+    val animate = animationsEnabled()
+    var shown by remember(seenKey) { mutableIntStateOf(seen?.get(seenKey)?.roundToInt() ?: target) }
+    var from by remember(seenKey) { mutableIntStateOf(shown) }
+    SideEffect {
+        if (shown != target) {
+            from = shown
+            shown = target
+        }
+        seen?.put(seenKey, percent.toFloat())
+    }
+    val reset = draining && if (display == QuotaDisplay.Used) shown < from else shown > from
+    val value = if (animate) shown else target
+    TextMorph(
+        text = stringResource(R.string.percent, value),
+        style = style,
+        autoSize = autoSize,
+        maxLines = 1,
         modifier = modifier,
+        color = LocalContentColor.current,
+        plugins = PercentPlugins,
+        ease = PercentEase,
+        clip = MorphClip.lineBox(),
+        duration = if (reset) 900.milliseconds else 400.milliseconds,
+        disabled = !animate,
     )
 }
 
-/** A percentage has three digits from here. */
-private const val THREE_DIGITS = 100
+private val PercentPlugins = listOf(reveal())
+// Leave room for the outgoing percent sign before the right-aligned readout shrinks.
+private val PercentEase = MorphEase.Curve(FastOutSlowInEasing)
 
 @Composable
 private fun MeterRow(
