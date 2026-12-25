@@ -15,6 +15,10 @@ Headroom is free software under the [Apache License 2.0](LICENSE).
   The Google Play version has <a href="#google-play-differences">two policy differences</a>.
 </p>
 
+<p align="center">
+  <b>On a Mac?</b> Download the <a href="https://github.com/rock3r/headroom/releases/latest">menu bar app</a> from the latest GitHub release, and see <a href="#on-a-mac">how to install it</a>.
+</p>
+
 <p align="center"><img src="docs/media/demo.gif" alt="Headroom demo" width="300"></p>
 
 The recording is also available as a [video](docs/media/demo.mp4). It shows demo data.
@@ -189,7 +193,8 @@ The APK signing certificate has this SHA-256 fingerprint:
 
 ### On a Mac
 
-The Mac app needs macOS 26 or later and a Mac with Apple silicon. Releases after 1.5.0 include it.
+The Mac app needs macOS 26 or later and a Mac with Apple silicon.
+It is attached to every [GitHub release](https://github.com/rock3r/headroom/releases/latest) from 1.6.0 on. It is not in the Mac App Store.
 
 1. Download `headroom-mac-<version>.zip` from the [latest release](https://github.com/rock3r/headroom/releases/latest) and open the zip.
 2. Move Headroom to the `/Applications` folder, then open it from there.

@@ -77,7 +77,7 @@ jobs:
       - name: Set up CI
         uses: ./.github/actions/setup-ci
         with:
-          android-packages: "platforms;android-37.0 build-tools;${{ env.BUILD_TOOLS }}"
+          android-packages: "platforms;android-37.2 build-tools;${{ env.BUILD_TOOLS }}"
 
       - name: Write the release key
         env:
