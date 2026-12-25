@@ -18,10 +18,13 @@ phones = [
 print(sorted(phones)[-1][1])
 ')
 
+# On GitHub, a failed test runs once more in a new process: the simulator itself sometimes hangs, for
+# example when it takes a screenshot, and no wait in a test can help with that. The log shows both runs.
 xcodebuild \
     -project Headroom.xcodeproj \
     -scheme Headroom \
     -destination "platform=iOS Simulator,id=$device" \
     -derivedDataPath build \
     -collect-test-diagnostics never \
+    ${CI:+-retry-tests-on-failure -test-iterations 2 -test-repetition-relaunch-enabled YES} \
     test
