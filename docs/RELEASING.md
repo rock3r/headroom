@@ -38,6 +38,8 @@ See [iOS and TestFlight](#ios-and-testflight).
 
 7. Wait for completion, then check the GitHub release and Play Console.
    For failures, follow [The smoke test](#the-smoke-test).
+8. Update the Homebrew cask, `Casks/headroom-quotas.rb` in [rock3r/homebrew-tap](https://github.com/rock3r/homebrew-tap).
+   Set `version`, and set `sha256` to the value in `headroom-mac-<version>.zip.sha256` from the GitHub release.
 
 ## Google Play
 
