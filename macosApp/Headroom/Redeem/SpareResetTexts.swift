@@ -5,6 +5,20 @@ import SwiftUI
 /// every limit also resets by itself on its day. Where that makes no difference, the words are the
 /// ones of the iOS app.
 enum SpareResetTexts {
+    /// What one reset of `pool` does, as a title: "Refills weekly Fable limit". Nil when it is not known.
+    static func title(_ pool: ResetPoolUi) -> String? {
+        switch pool.scope {
+        case "codex": return String(localized: "Refills 5-hour and weekly limits")
+        case "codexMonthly": return String(localized: "Refills monthly limit")
+        case "grok", "zaiWeek": return String(localized: "Refills weekly limit")
+        case "zaiFiveHour": return String(localized: "Refills 5-hour limit")
+        case "windows" where !pool.scopeWindowIds.isEmpty:
+            // The sentence without its "your".
+            return String(localized: "Refills \(RedeemTexts.refills(pool.scopeWindowIds).replacing("your ", with: ""))")
+        default: return nil
+        }
+    }
+
     static func outcomeTitle(_ id: String) -> LocalizedStringKey {
         switch id {
         case "noCredit": "No spare resets left"

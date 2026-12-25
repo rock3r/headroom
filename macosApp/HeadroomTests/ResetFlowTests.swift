@@ -19,6 +19,9 @@ struct ResetFlowTests {
         #expect(RedeemTexts.refills(["five_hour", "weekly_limits"]) == "your 5-hour session and your weekly limits")
         #expect(RedeemTexts.refills(["weekly_scoped_fable"]) == "your weekly Fable limit")
         #expect(RedeemTexts.refills(["weekly_scoped_claude_code"]) == "your weekly Claude code limit")
+        #expect(Fixtures.launchResets().pools.map(SpareResetTexts.title) == [
+            "Refills weekly limits", "Refills weekly Fable limit", "Refills weekly Fable limit", "Refills weekly Fable limit",
+        ])
     }
 
     @Test func noFlowIsOpenAtFirst() {

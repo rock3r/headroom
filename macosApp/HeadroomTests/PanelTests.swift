@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import HeadroomKit
+import SwiftUI
 import Testing
 import UserNotifications
 @testable import HeadroomApp
@@ -416,5 +417,12 @@ struct CursorTests {
         let model = Fixtures.model(Fixtures.typical())
         #expect(SignInWindow.height(of: model) >= SignInWindow.minHeight)
         #expect(SignInWindow.height(of: model) < 700)
+    }
+}
+
+@MainActor
+struct TroubleMarkTests {
+    @Test func `a limit in trouble has no exclamation mark unless macOS asks for signs beside colours`() {
+        ImageRenderer(content: TroubleMark(size: 13)).render { size, _ in #expect(size == .zero) }
     }
 }

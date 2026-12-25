@@ -102,6 +102,24 @@ class ParityMappingTest {
     }
 
     @Test
+    fun `a spent allowance needs attention only when the others do not make up for it`() {
+        fun marked(total: Double, second: Double): List<String> {
+            fun monthly(id: String, used: Double) =
+                QuotaWindow(id, id, WindowKind.Monthly, used, now + 8.days, 30.days)
+                    .copy(isSecondary = id != "combined")
+            val windows =
+                listOf(monthly("combined", total), monthly("pro", 100.0), monthly("alumni", second))
+            return UiMapping.account(state("j", Provider.JetBrains, windows = windows), now)
+                .windows
+                .filter { it.needsAttention }
+                .map { it.id }
+        }
+
+        assertEquals(emptyList(), marked(total = 33.4, second = 0.1))
+        assertEquals(listOf("combined", "pro", "alumni"), marked(total = 100.0, second = 100.0))
+    }
+
+    @Test
     fun `an account carries its own monthly window when primary is weekly`() {
         val monthly =
             QuotaWindow("monthly", "Monthly", WindowKind.Monthly, 50.0, now + 15.days, 30.days)

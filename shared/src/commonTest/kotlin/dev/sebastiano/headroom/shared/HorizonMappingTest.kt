@@ -163,6 +163,18 @@ class HorizonMappingTest {
     }
 
     @Test
+    fun `a spent allowance is in trouble only when the others do not make up for it`() {
+        fun troubled(total: Double, second: Double) =
+            HorizonMapping.horizon(listOf(jetBrains(total, first = 100.0, second)), now)
+                .windows
+                .filter { it.isInTrouble }
+                .map { it.windowId }
+
+        assertEquals(emptyList(), troubled(total = 33.4, second = 0.1))
+        assertEquals(listOf("combined", "pro", "alumni"), troubled(total = 100.0, second = 100.0))
+    }
+
+    @Test
     fun `an outage lasts from the moment a limit runs out until it resets`() {
         val horizon = HorizonMapping.horizon(accounts, now)
 
@@ -206,6 +218,19 @@ class HorizonMappingTest {
         length: Duration,
         used: Double = 40.0,
     ) = QuotaWindow(id, id, kind, used, now + resetsIn, length)
+
+    /** Two allowances, led by one that adds them up. */
+    private fun jetBrains(total: Double, first: Double, second: Double): AccountState {
+        fun monthly(id: String, used: Double) =
+            window(id, WindowKind.Monthly, 8.days, 30.days, used)
+                .copy(isSecondary = id != "combined")
+        val windows =
+            listOf(monthly("combined", total), monthly("pro", first), monthly("alumni", second))
+        return AccountState(
+            Account("a", Provider.JetBrains, "sam@example.com"),
+            QuotaSnapshot(Provider.JetBrains, "a", null, windows, now),
+        )
+    }
 
     private fun account(vararg windows: QuotaWindow) =
         AccountState(

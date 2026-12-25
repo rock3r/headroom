@@ -393,6 +393,7 @@ internal object UiMapping {
         // The pace of a stale account is worked out at the time of its last good sync.
         val paceTime = if (state.isSignInExpired) snapshot?.fetchedAt ?: now else now
         val windows = snapshot?.windows.orEmpty().sortedByDescending { it.id == primary?.id }
+        val isCalm = state.allowancesMakeUpForEachOther { Pace.needsAttention(it, paceTime) }
         val windowUis =
             windows
                 .map {
@@ -403,6 +404,7 @@ internal object UiMapping {
                         isStale = state.isSignInExpired,
                     )
                 }
+                .map { if (isCalm) it.copy(needsAttention = false) else it }
                 .map {
                     if (justReset && it.id == primary?.id) it.copy(paceChip = PaceChip.JUST_RESET)
                     else it

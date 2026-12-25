@@ -78,7 +78,10 @@ public data class ProjectedWindowUi(
     val lastResetEpochSeconds: Long?,
     /** Over its pace or nearly used up at that moment, by the same rule as [WindowUi]. */
     val needsAttention: Boolean,
-    /** Used up, or on its way to run out before its reset. */
+    /**
+     * Used up, or on its way to run out before its reset. Never one of several allowances while
+     * they have room together.
+     */
     val isInTrouble: Boolean,
     /** When it runs out at that rate, or null when it lasts until its reset, or is out already. */
     val runsOutAtEpochSeconds: Long?,
@@ -136,6 +139,13 @@ internal constructor(
     }
 }
 
+/**
+ * Whether the account has separate allowances, and the one that leads them is not [isShort]. A
+ * spent one then stops nothing, as the work goes on with the next.
+ */
+internal fun AccountState.allowancesMakeUpForEachOther(isShort: (QuotaWindow) -> Boolean): Boolean =
+    account.provider.windowsAreSeparateAllowances && primaryWindow?.let { !isShort(it) } == true
+
 internal object HorizonMapping {
     /** Limits of one account this close together reset as one event. */
     private val TOGETHER = 10.minutes
@@ -178,6 +188,10 @@ internal object HorizonMapping {
     ): List<ProjectedWindowUi> =
         accounts.zip(projected).flatMap { (before, after) ->
             val isLive = !before.isSignInExpired
+            val canBeInTrouble =
+                isLive && !after.allowancesMakeUpForEachOther { Outlook.isInTrouble(it, then) }
+            val canNeedAttention =
+                isLive && !after.allowancesMakeUpForEachOther { Pace.needsAttention(it, then) }
             before.windows().zip(after.windows()) { was, will ->
                 ProjectedWindowUi(
                     accountId = before.account.id,
@@ -185,8 +199,8 @@ internal object HorizonMapping {
                     usedPercent = will.usedPercent,
                     lastResetEpochSeconds =
                         Forecast.resets(was, now, then).lastOrNull()?.epochSeconds,
-                    needsAttention = isLive && Pace.needsAttention(will, then),
-                    isInTrouble = isLive && Outlook.isInTrouble(will, then),
+                    needsAttention = canNeedAttention && Pace.needsAttention(will, then),
+                    isInTrouble = canBeInTrouble && Outlook.isInTrouble(will, then),
                     runsOutAtEpochSeconds =
                         Outlook.runsOutAt(will, then)
                             .takeIf { isLive && will.usedPercent < FULL }
