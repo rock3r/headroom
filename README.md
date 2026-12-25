@@ -6,11 +6,11 @@ It runs on Android phones and tablets, on iOS, and in the menu bar of your Mac.
 It works with **Claude, ChatGPT Codex, GitHub Copilot, Grok, Z.AI, Kimi Code, OpenCode Go, JetBrains AI and Muse**.
 
 <p align="center">
-  <img src="docs/screenshots/overview.png" alt="Headroom on Android: the next reset, and the usage of each account" width="240">
+  <img src="docs/screenshots/overview.png" alt="Headroom on Android: the next reset, and the usage of each account" width="200">
   &nbsp;&nbsp;
-  <img src="docs/screenshots/ios/overview.png" alt="Headroom on an iPhone: the next reset, and the usage of each account" width="240">
+  <img src="docs/screenshots/ios/overview.png" alt="Headroom on an iPhone: the next reset, and the usage of each account" width="200">
   &nbsp;&nbsp;
-  <img src="docs/screenshots/mac/panel.png" alt="Headroom on a Mac: a panel under the menu bar that says Grok is running out" width="330">
+  <img src="docs/screenshots/mac/panel.png" alt="Headroom on a Mac: a panel under the menu bar that says Grok is running out" width="300">
 </p>
 
 <p align="center"><b><a href="#install">Install</a> · <a href="#screenshots">Screenshots</a> · <a href="docs/USER-GUIDE.md">User guide</a> · <a href="docs/media/demo.mp4">Android demo video</a></b></p>
