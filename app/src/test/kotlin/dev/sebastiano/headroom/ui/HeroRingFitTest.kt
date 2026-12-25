@@ -108,23 +108,29 @@ class HeroRingFitTest {
                         usedPercent = if (index.intValue == 0) 23.0 else 8.0,
                     )
                 DetailScreen(
-                    DetailUiState(FIXED_NOW, account.copy(windows = listOf(window)), null),
+                    DetailUiState(
+                        FIXED_NOW,
+                        account.copy(primary = window, windows = listOf(window)),
+                        null,
+                    ),
                     rememberResetFormatter(ZoneOffset.UTC),
                     onAlertChange = { _, _, _ -> },
                 )
             }
         }
-        rule.onAllNodesWithText("23%").assertCountEquals(1)
+        rule.onAllNodesWithText("23%").assertCountEquals(2)
         rule.mainClock.autoAdvance = false
         Snapshot.withMutableSnapshot { index.intValue = 1 }
         rule.mainClock.advanceTimeBy(80)
-        val replacement = rule.onAllNodesWithText("8%")[0]
-        val first = replacement.captureToImage().asAndroidBitmap()
+        val replacements = rule.onAllNodesWithText("8%").assertCountEquals(2)
+        val first = List(2) { replacements[it].captureToImage().asAndroidBitmap() }
         rule.mainClock.advanceTimeBy(1_000)
-        assertTrue(
-            "The new row animated from a different window",
-            first.sameAs(replacement.captureToImage().asAndroidBitmap()),
-        )
+        first.forEachIndexed { index, frame ->
+            val settled = replacements[index].captureToImage().asAndroidBitmap()
+            assertTrue("Readout $index animated from a different window", frame.sameAs(settled))
+            frame.recycle()
+            settled.recycle()
+        }
     }
 
     @Test

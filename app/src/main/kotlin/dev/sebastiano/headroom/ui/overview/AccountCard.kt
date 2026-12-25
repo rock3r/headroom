@@ -23,8 +23,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -356,7 +357,7 @@ private fun CardTop(
                     draining = account.justReset,
                     display = display,
                     seen = seen,
-                    seenKey = "${account.id}/percent",
+                    seenKey = "${account.id}/${primary.id}/percent",
                     modifier =
                         sharedElements?.run {
                             Modifier.sharedValue(
@@ -393,30 +394,29 @@ fun AnimatedPercent(
 ) {
     val target = percent.roundToInt()
     val animate = animationsEnabled()
-    var shown by remember(seenKey) { mutableIntStateOf(seen?.get(seenKey)?.roundToInt() ?: target) }
-    var from by remember(seenKey) { mutableIntStateOf(shown) }
+    val from = remember(seenKey, target) { seen?.get(seenKey)?.roundToInt() ?: target }
+    // Seed a returning card once. Live updates go straight to Torph on the first frame.
+    var initial by remember(seenKey) { mutableStateOf(from.takeIf { animate && it != target }) }
     SideEffect {
-        if (shown != target) {
-            from = shown
-            shown = target
-        }
+        initial = null
         seen?.put(seenKey, percent.toFloat())
     }
-    val reset = draining && if (display == QuotaDisplay.Used) shown < from else shown > from
-    val value = if (animate) shown else target
-    TextMorph(
-        text = stringResource(R.string.percent, value),
-        style = style,
-        autoSize = autoSize,
-        maxLines = 1,
-        modifier = modifier,
-        color = LocalContentColor.current,
-        plugins = PercentPlugins,
-        ease = PercentEase,
-        clip = MorphClip.lineBox(),
-        duration = if (reset) 900.milliseconds else 400.milliseconds,
-        disabled = !animate,
-    )
+    val reset = draining && if (display == QuotaDisplay.Used) target < from else target > from
+    key(seenKey) {
+        TextMorph(
+            text = stringResource(R.string.percent, initial ?: target),
+            style = style,
+            autoSize = autoSize,
+            maxLines = 1,
+            modifier = modifier,
+            color = LocalContentColor.current,
+            plugins = PercentPlugins,
+            ease = PercentEase,
+            clip = MorphClip.lineBox(),
+            duration = if (reset) 900.milliseconds else 400.milliseconds,
+            disabled = !animate,
+        )
+    }
 }
 
 private val PercentPlugins = listOf(reveal())

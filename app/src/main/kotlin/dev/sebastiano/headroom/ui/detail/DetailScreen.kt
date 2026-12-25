@@ -27,7 +27,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -292,6 +291,7 @@ private fun HeroRing(
                         percent = display.percent(primary.usedPercent),
                         style = large.copy(lineHeight = 1.em),
                         autoSize = MorphAutoSize.StepBased(maxFontSize = large.fontSize),
+                        seenKey = "${account.id}/${primary.id}/percent",
                         display = display,
                         // The 128 dp opening narrows to 113 dp at 30 dp from its centre.
                         modifier =
@@ -394,13 +394,12 @@ private fun WindowList(
                 }
                 val percent = display.percent(window.usedPercent)
                 val description = percentDescription(percent.roundToInt(), display)
-                key(account.id, window.id) {
-                    AnimatedPercent(
-                        percent = percent,
-                        style = MaterialTheme.typography.headlineSmall,
-                        modifier = Modifier.semantics { contentDescription = description },
-                    )
-                }
+                AnimatedPercent(
+                    percent = percent,
+                    seenKey = "${account.id}/${window.id}/percent",
+                    style = MaterialTheme.typography.headlineSmall,
+                    modifier = Modifier.semantics { contentDescription = description },
+                )
             }
         }
         if (balance != null) {
