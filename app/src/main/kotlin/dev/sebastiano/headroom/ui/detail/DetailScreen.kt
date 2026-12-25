@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -39,6 +40,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import des.c5inco.torph.compose.MorphAutoSize
 import dev.sebastiano.headroom.R
 import dev.sebastiano.headroom.designsystem.HeadroomIcons
 import dev.sebastiano.headroom.designsystem.ProviderAvatar
@@ -286,17 +289,21 @@ private fun HeroRing(
                     val large = MaterialTheme.typography.displayMedium
                     AnimatedPercent(
                         percent = display.percent(primary.usedPercent),
-                        style = large,
-                        // "100%" in the large style is wider than the inner ring: while it shows
-                        // three digits, also as it counts, the number is as wide as two digits.
-                        threeDigitStyle = large.copy(fontSize = large.fontSize * THREE_DIGIT_SCALE),
+                        style = large.copy(lineHeight = 1.em),
+                        autoSize = MorphAutoSize.StepBased(maxFontSize = large.fontSize),
+                        seenKey = "${account.id}/${primary.id}/percent",
                         display = display,
+                        // The 128 dp opening narrows to 113 dp at 30 dp from its centre.
                         modifier =
-                            sharedElements?.run {
-                                Modifier.sharedValue(
-                                    transitionScope.rememberSharedContentState(value(account.id)),
-                                )
-                            } ?: Modifier,
+                            (sharedElements?.run {
+                                    Modifier.sharedValue(
+                                        transitionScope.rememberSharedContentState(
+                                            value(account.id),
+                                        ),
+                                    )
+                                } ?: Modifier)
+                                .widthIn(max = 112.dp)
+                                .heightIn(max = 52.dp),
                     )
                     Text(
                         text = quotaLabel(primary.kind, display),
@@ -314,9 +321,6 @@ private fun HeroRing(
         }
     }
 }
-
-/** How much smaller the hero ring's number is with three digits. */
-private const val THREE_DIGIT_SCALE = 0.72f
 
 @Composable
 private fun LegendItem(label: String, color: Color) {
@@ -388,10 +392,11 @@ private fun WindowList(
                         )
                     }
                 }
-                val shown = display.percent(window.usedPercent).roundToInt()
-                val description = percentDescription(shown, display)
-                Text(
-                    text = stringResource(R.string.percent, shown),
+                val percent = display.percent(window.usedPercent)
+                val description = percentDescription(percent.roundToInt(), display)
+                AnimatedPercent(
+                    percent = percent,
+                    seenKey = "${account.id}/${window.id}/percent",
                     style = MaterialTheme.typography.headlineSmall,
                     modifier = Modifier.semantics { contentDescription = description },
                 )

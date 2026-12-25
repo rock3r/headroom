@@ -18,17 +18,22 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
@@ -41,6 +46,8 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import des.c5inco.torph.compose.TextMorph
+import des.c5inco.torph.plugins.wave
 import dev.sebastiano.headroom.R
 import dev.sebastiano.headroom.designsystem.HeadroomIcons
 import dev.sebastiano.headroom.designsystem.animationsEnabled
@@ -65,6 +72,7 @@ private class OutcomeLook(
 private fun OutcomeBlock(
     look: OutcomeLook,
     working: Boolean? = null,
+    celebrate: Boolean = false,
     buttons: @Composable RowScope.() -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -82,7 +90,11 @@ private fun OutcomeBlock(
                     )
                 }
             }
-            StepTitle(look.title, Modifier.weight(1f))
+            if (celebrate && animationsEnabled()) {
+                SuccessTitle(look.title, Modifier.weight(1f))
+            } else {
+                StepTitle(look.title, Modifier.weight(1f))
+            }
         }
         look.body?.let { Body(it) }
         // While the new usage comes in after a success. The line keeps its place once the usage
@@ -107,6 +119,25 @@ private fun OutcomeBlock(
             )
         }
         ButtonRow(buttons)
+    }
+}
+
+private val SuccessPlugins = listOf(wave(stagger = 0.05f))
+
+/** Keep the final heading's layout and live region from the first frame, even when it wraps. */
+@Composable
+private fun SuccessTitle(title: String, modifier: Modifier = Modifier) {
+    var entered by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { withFrameNanos { entered = true } }
+    Box(modifier) {
+        StepTitle(title, Modifier.drawWithContent {})
+        TextMorph(
+            text = if (entered) title else "",
+            modifier = Modifier.matchParentSize().clearAndSetSemantics {},
+            style = MaterialTheme.typography.headlineSmall,
+            color = LocalContentColor.current,
+            plugins = SuccessPlugins,
+        )
     }
 }
 
@@ -149,6 +180,7 @@ internal fun Finished(
     OutcomeBlock(
         outcomeLook(outcome, provider, formatter),
         working = refreshing.takeIf { outcome is RedeemOutcome.Success },
+        celebrate = outcome is RedeemOutcome.Success && !outcome.replayed,
     ) {
         when {
             outcome is RedeemOutcome.Failed || outcome is RedeemOutcome.RateLimited ->
@@ -289,7 +321,10 @@ internal fun Answered(
     formatter: ResetFormatter,
     actions: RedeemActions,
 ) {
-    OutcomeBlock(answerLook(answer, provider, formatter)) {
+    OutcomeBlock(
+        answerLook(answer, provider, formatter),
+        celebrate = answer is AskOutcome.Granted,
+    ) {
         when {
             answer is AskOutcome.Granted ->
                 CloseAnd(

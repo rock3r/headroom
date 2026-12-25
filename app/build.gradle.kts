@@ -139,6 +139,8 @@ dependencies {
     "benchmarkImplementation"(libs.androidx.tracing.wire)
     "benchmarkImplementation"(libs.compose.runtime.tracing)
     implementation(libs.reorderable)
+    implementation(libs.torph.compose)
+    implementation(libs.torph.plugins)
     testImplementation(libs.roborazzi)
     testImplementation(libs.roborazzi.compose)
     testImplementation(libs.roborazzi.junit.rule)
