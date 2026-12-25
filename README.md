@@ -196,6 +196,16 @@ The APK signing certificate has this SHA-256 fingerprint:
 The Mac app needs macOS 26 or later and a Mac with Apple silicon.
 It is attached to every [GitHub release](https://github.com/rock3r/headroom/releases/latest) from 1.6.0 on. It is not in the Mac App Store.
 
+Install it with [Homebrew](https://brew.sh):
+
+```bash
+brew install --cask rock3r/tap/headroom-quotas
+```
+
+Homebrew's own `headroom` cask is a different app.
+
+You can also install Headroom without Homebrew:
+
 1. Download `headroom-mac-<version>.zip` from the [latest release](https://github.com/rock3r/headroom/releases/latest) and open the zip.
 2. Move Headroom to the `/Applications` folder, then open it from there.
    Some menu bar managers hide the icon of an app that runs from another folder.
