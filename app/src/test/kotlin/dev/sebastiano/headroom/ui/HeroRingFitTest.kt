@@ -4,8 +4,11 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -69,14 +72,59 @@ class HeroRingFitTest {
         rule.waitForIdle()
         rule.onNodeWithTag(accountCardTag("demo-claude")).performClick()
         rule.waitForIdle()
-        // Let the ring and its number finish counting up.
+        // Let the shared bounds settle before measuring the number.
         rule.mainClock.advanceTimeBy(5_000)
         rule.waitForIdle()
 
-        val number = rule.onAllNodesWithText("100%")[0].getUnclippedBoundsInRoot()
+        checkRingFit(100)
+    }
+
+    private fun checkRingFit(value: Int): Float {
+        val number = rule.onAllNodesWithText("$value%")[0]
+        val results = mutableListOf<TextLayoutResult>()
+        number.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
+        val layout = results.single()
+        assertTrue("$value% overflowed", layout.lineCount == 1 && !layout.hasVisualOverflow)
         // The 176 dp ring with its session ring inside leaves a circle 128 dp across. At the edges
         // of the number, 30 dp above and below the middle, the circle is 113 dp wide.
-        assertTrue("The number is ${number.width} wide", number.width <= 112.dp)
+        assertTrue(
+            "$value% exceeds the inner ring",
+            number.getUnclippedBoundsInRoot().width <= 112.dp,
+        )
+        return layout.layoutInput.style.fontSize.value
+    }
+
+    @Test
+    fun `a replacement window never shows the previous window's quota`() {
+        val account =
+            DemoData.accounts(FIXED_NOW)
+                .first { it.account.id == "demo-claude" }
+                .toSummary(FIXED_NOW, emptyMap(), emptyMap())
+        val index = mutableIntStateOf(0)
+        rule.setContent {
+            HeadroomTheme(dynamicColor = false) {
+                val window =
+                    account.windows[index.intValue].copy(
+                        usedPercent = if (index.intValue == 0) 23.0 else 8.0,
+                    )
+                DetailScreen(
+                    DetailUiState(FIXED_NOW, account.copy(windows = listOf(window)), null),
+                    rememberResetFormatter(ZoneOffset.UTC),
+                    onAlertChange = { _, _, _ -> },
+                )
+            }
+        }
+        rule.onAllNodesWithText("23%").assertCountEquals(1)
+        rule.mainClock.autoAdvance = false
+        Snapshot.withMutableSnapshot { index.intValue = 1 }
+        rule.mainClock.advanceTimeBy(80)
+        val replacement = rule.onAllNodesWithText("8%")[0]
+        val first = replacement.captureToImage().asAndroidBitmap()
+        rule.mainClock.advanceTimeBy(1_000)
+        assertTrue(
+            "The new row animated from a different window",
+            first.sameAs(replacement.captureToImage().asAndroidBitmap()),
+        )
     }
 
     @Test
@@ -108,16 +156,7 @@ class HeroRingFitTest {
             listOf(99, 100, 0).map { value ->
                 Snapshot.withMutableSnapshot { percent.intValue = value }
                 rule.mainClock.advanceTimeBy(1_000)
-                val number = rule.onAllNodesWithText("$value%")[0]
-                val results = mutableListOf<TextLayoutResult>()
-                number.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
-                val layout = results.single()
-                assertTrue("$value% overflowed", layout.lineCount == 1 && !layout.hasVisualOverflow)
-                assertTrue(
-                    "$value% exceeds the inner ring",
-                    number.getUnclippedBoundsInRoot().width <= 112.dp,
-                )
-                layout.layoutInput.style.fontSize.value
+                checkRingFit(value)
             }
         assertTrue(
             "Expected 100% to use the smallest type: $sizes",

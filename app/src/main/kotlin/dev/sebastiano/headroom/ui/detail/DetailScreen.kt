@@ -27,6 +27,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -393,11 +394,13 @@ private fun WindowList(
                 }
                 val percent = display.percent(window.usedPercent)
                 val description = percentDescription(percent.roundToInt(), display)
-                AnimatedPercent(
-                    percent = percent,
-                    style = MaterialTheme.typography.headlineSmall,
-                    modifier = Modifier.semantics { contentDescription = description },
-                )
+                key(account.id, window.id) {
+                    AnimatedPercent(
+                        percent = percent,
+                        style = MaterialTheme.typography.headlineSmall,
+                        modifier = Modifier.semantics { contentDescription = description },
+                    )
+                }
             }
         }
         if (balance != null) {

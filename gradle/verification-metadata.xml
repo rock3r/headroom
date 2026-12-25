@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<verification-metadata xmlns="https://schema.gradle.org/dependency-verification">
+   <configuration>
+      <verify-metadata>true</verify-metadata>
+      <verify-signatures>false</verify-signatures>
+      <trusted-artifacts>
+         <!-- Only the Torph group comes from the project's GitHub Pages Maven repository. -->
+         <trust group="^(?!des\.c5inco\.torph$).*" regex="true"/>
+      </trusted-artifacts>
+   </configuration>
+   <components>
+      <component group="des.c5inco.torph" name="torph-compose-android" version="0.5.1">
+         <artifact name="torph-compose-android-0.5.1-sources.jar">
+            <sha256 value="ecf9ad62182bd75d2bccddbfe687641998dd4134c6808da1efc65a7f3b9c5364"/>
+         </artifact>
+         <artifact name="torph-compose-android-0.5.1.module">
+            <sha256 value="14561825e1a1270e25ad638ee6455548a9be696cd640e16f109c6e8f6c42dbab"/>
+         </artifact>
+         <artifact name="torph-compose-android-0.5.1.pom">
+            <sha256 value="3347fd5a638879dc8cc37fd709797bc204e96912f39cd41fce1f2acf08c7bc4c"/>
+         </artifact>
+         <artifact name="torph-compose.aar">
+            <sha256 value="986b81ad21019c57109bb179306e37c9015a9122ea3432241b7fa4a21285da88"/>
+         </artifact>
+      </component>
+      <component group="des.c5inco.torph" name="torph-compose" version="0.5.1">
+         <artifact name="torph-compose-0.5.1.module">
+            <sha256 value="72d93de47ef218d38d3726faccc6154ba609374f5ad022325858782239674f02"/>
+         </artifact>
+         <artifact name="torph-compose-0.5.1.pom">
+            <sha256 value="6ffe9cf1ad101ebdef8f771df983dedc295fe1b128944706f4ccab137918afea"/>
+         </artifact>
+         <artifact name="torph-compose-kotlin-0.5.1-sources.jar">
+            <sha256 value="de8e6090a319a8d7516b185c221f82f08fd7df7836af2798820b7b1203ae2e9a"/>
+         </artifact>
+         <artifact name="torph-compose-metadata-0.5.1.jar">
+            <sha256 value="6af793f9da0bfb5a1d1bd5d16ce5a5160f1edc2db5df42d7d1aecd735ae0caef"/>
+         </artifact>
+      </component>
+      <component group="des.c5inco.torph" name="torph-core" version="0.5.1">
+         <artifact name="torph-core-0.5.1-sources.jar">
+            <sha256 value="0bfc7c5314bac142dbe489de3bf8a063fa5798cf9dd876b5cb62aa45fd0940c9"/>
+         </artifact>
+         <artifact name="torph-core-0.5.1.jar">
+            <sha256 value="f177ae6c78c03f841785f224a614ac3d98ec1d5f662ff771c67c43355280871c"/>
+         </artifact>
+         <artifact name="torph-core-0.5.1.module">
+            <sha256 value="821532b608f111013967365ebc7b265215057d61f1eb40b9adf9b761e4f02c8b"/>
+         </artifact>
+         <artifact name="torph-core-0.5.1.pom">
+            <sha256 value="23a7fbc06c1059083a0b7a408c288ee7e1417ebeb6ddfa22815c667b4792a32d"/>
+         </artifact>
+      </component>
+      <component group="des.c5inco.torph" name="torph-plugins-android" version="0.5.1">
+         <artifact name="torph-plugins-android-0.5.1-sources.jar">
+            <sha256 value="b126a96403fa436a5a05e76e662a4c2e0f38b7f2e4d51c71aefee58e54e02900"/>
+         </artifact>
+         <artifact name="torph-plugins-android-0.5.1.module">
+            <sha256 value="cb9da745ae95ed9af98e95ab8fa0d00a990e2d0822c280928e7e63175f1a2f67"/>
+         </artifact>
+         <artifact name="torph-plugins-android-0.5.1.pom">
+            <sha256 value="de30cb1a57ac765053f249d8e6671fbb422cde58b99adaa98af1110626333948"/>
+         </artifact>
+         <artifact name="torph-plugins.aar">
+            <sha256 value="69fe9378fea2a0f0fc9274b4ddd5941412331e66ada10852866b428882f3158c"/>
+         </artifact>
+      </component>
+      <component group="des.c5inco.torph" name="torph-plugins" version="0.5.1">
+         <artifact name="torph-plugins-0.5.1.module">
+            <sha256 value="33c7ac033bd30ce2db4fc9c288604d92c2e21361297bfdb7f86e2b6db387a5f9"/>
+         </artifact>
+         <artifact name="torph-plugins-0.5.1.pom">
+            <sha256 value="9ce39dd3c05c9a5d71e8dbd583977c889b15c1a08921ffa46f262856fca3fddc"/>
+         </artifact>
+         <artifact name="torph-plugins-kotlin-0.5.1-sources.jar">
+            <sha256 value="1069d90797aeb3a10b4a346ec368629b7a31ace08de6fce34682cabc137d36c7"/>
+         </artifact>
+         <artifact name="torph-plugins-metadata-0.5.1.jar">
+            <sha256 value="0687d84a8bce0a31a90f8fd32fdacfa13a8b21c7a607c612cf226f4c6e8432b5"/>
+         </artifact>
+      </component>
+   </components>
+</verification-metadata>
