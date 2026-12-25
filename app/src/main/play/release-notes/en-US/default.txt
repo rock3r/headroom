@@ -1,6 +1,6 @@
-Headroom 1.5 moves to a new phone with you.
+Headroom 1.6 shows more of your limits at a glance.
 
-• Restore from a backup and your accounts and settings come back, without signing in again. Tokens stay encrypted, with their key kept end-to-end encrypted.
-• JetBrains accounts with several licenses lead with the combined credits of all of them.
-• Connecting Cursor or ZCode checks that the sign-in belongs to that account.
-• Smoother on high refresh rate screens, lighter refreshes, and faster starts after an update.
+• Accounts with a weekly and a monthly limit show both on the overview.
+• A weekly limit that Grok and Cursor share shows as one bar, with the part each product used.
+• Usage now shows for Cursor plans that Headroom could not read before.
+• Claude resets are no longer experimental, and a reset for the Fable limit says so.
