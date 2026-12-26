@@ -139,9 +139,11 @@ We tested this on macOS with a small signed app bundle, `URLSession` and no exce
 | Tailscale IP address (`100.x`) | Connects | Refused |
 | Public DNS name that points to `127.0.0.1` | **Refused by macOS** | Refused |
 
-The same rules work through Ktor's Darwin engine, which the app will use. On `127.0.0.1` and a `.local` name, the right fingerprint connects and a wrong one is refused.
+The same rules work through Ktor's Darwin engine, which the app will use. The right fingerprint connects and a wrong one is refused. We tested this on `127.0.0.1`, a `.local` name, the Mac's local network and Tailscale addresses, and a Linux virtual machine on the same Mac.
 We tested SSE on `127.0.0.1`: events arrived within 10 ms, a wrong fingerprint was refused, and a stream that carried only comments stayed open for 80 seconds.
-**Not confirmed yet:** the Ktor test app timed out on the local network and Tailscale addresses, while the `URLSession` app and `curl` connected to them. We do not know the cause. It may be the macOS permission for the local network.
+We have not tested SSE on the other addresses.
+
+A firewall app can block the connection without an error. On the test Mac, Little Snitch held the first connections until the user allowed them, and the app saw only a timeout. So when the hub does not answer, the app's message must also name a firewall as a possible cause.
 
 So milestone 1 supports IP addresses and `.local` names only. Full DNS names, such as Tailscale's `ts.net`, need a certificate that macOS already trusts. That is a second way to prove who the hub is, and belongs with Cloudflare Access in milestone 2.
 If the hub's certificate changes, every device must pair again.
@@ -210,6 +212,8 @@ One transaction can then cover a used reset and its history event, or a whole mo
 
 Some providers replace the refresh token each time it is used. If the new token is lost, the sign-in is lost.
 
+- In our tests, Claude, Codex and Grok returned a new refresh token at each refresh. JetBrains AI returned none.
+- JetBrains AI also sends a new refresh token when the audience changes, and the code does not store it. In our test the old one still worked right after three such changes. JetBrains does not promise this. If a refresh fails there, the hub asks for a new sign-in.
 - One component on the hub refreshes sign-ins, with one lock per credential. ZCode and Cursor sign-ins use it too.
 - A refresh that has started always runs to its end and saves the result, also when the caller has gone or stopped waiting.
 - Before the request, the hub saves that a refresh has started. After a restart it can then tell a refresh that was interrupted from a sign-in that the provider ended.
@@ -331,7 +335,7 @@ Claude, Codex, Grok and JetBrains AI can send the browser to the user's own comp
 5. The app receives the code, and sends the code and `state` to the hub.
 6. The hub exchanges the code and saves the credential. The app then shows the result in the browser.
 
-**Grok uses a device code on the hub.** The user opens xAI's page on any device and types a short code, and the hub asks xAI for the result. xAI's own command-line app offers this for servers. xAI gave us such a code for the client ID that Headroom already uses, but we have not finished a sign-in with it yet.
+**Grok uses a device code on the hub.** The user opens xAI's page on any device and types a short code, and the hub asks xAI for the result. xAI's own command-line app offers this for servers. We tested the whole way with the client ID that Headroom already uses: sign-in, reading the quota and a refresh.
 
 Pages for device codes, ZCode and Cursor have no redirect address or `state`. For these the app checks only HTTPS and the host.
 
@@ -504,7 +508,7 @@ The certificate check also runs from the Mac app's real network code. CI runs th
 
 ## Order of work
 
-1. **Answer the [open points](#open-points)** with small tests. Mostly done. The remaining answers can change steps 4 and 5.
+1. **Answer the [open points](#open-points)** with small tests. Done.
 2. **Safer resets in the apps:** prepare, save, send, the three clear results, and complete saved attempts. This is shared code, so today's apps get it too.
 3. `:hub:protocol`, the server with its database, secrets, certificate, first setup and a basic dashboard.
 4. Pairing, leaving, `:hub:client`, and the Hub page in the Mac app.
@@ -521,13 +525,11 @@ Nobody else gets the hub before step 8 is done, because an early hub cannot upda
 
 ## Open points
 
-We tested the open points on 2026-12-26. Five are answered, and the sections above have the results: the Room database, the systemd credential, the port of the container, the retries, and Grok's sign-in without the app.
-Three need another test before the step that depends on them:
+Tests on 2026-12-26 answered all eight open points. The sections above have the results.
 
-| Open point | What we know | Needed before |
-|---|---|---|
-| Does the pinned connection work through Ktor on local network and Tailscale addresses? | It works on `127.0.0.1` and a `.local` name. On the other addresses our test app timed out. See [The hub's certificate](#the-hubs-certificate) | Step 4 |
-| Do providers accept sign-ins and refreshes from a server? | From Linux, Codex, Grok and JetBrains AI answered our requests with a wrong code as expected. We have not finished a real sign-in. We found no official rule that blocks the address of a rented server. One user reported that Claude showed a bot check to such a server | Step 5 |
-| Does JetBrains AI's old refresh token stay valid after a change of audience? | JetBrains' own command-line app `jcp-cli` uses one refresh token twice, and ignores a new one in the second answer. So the old one probably stays valid, but JetBrains does not promise it | Step 5 |
+For the sign-ins, we used real accounts from a Linux virtual machine. Claude, Codex, Grok and JetBrains AI all accepted the sign-in and a refresh, and the quota could be read before and after the refresh.
 
-The sign-in test for Linux must also finish one Grok sign-in with a device code.
+Two things are not tested yet:
+
+- **A rented server.** The virtual machine used a home internet connection. A provider could still refuse the address of a data centre. We found no official rule about this, but one user reported that Claude showed a bot check to such a server. The setup guide must say that a hub at home is the tested way.
+- **JetBrains AI's old refresh token after a longer time.** We used it again after seconds, not days.
