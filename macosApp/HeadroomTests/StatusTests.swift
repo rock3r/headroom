@@ -114,6 +114,25 @@ struct StatusContentTests {
         #expect([expired, unlimited, new].map { said(content(.account, model, of: $0.id)) } == [["claude", "–"], ["grok", "–"], ["muse", "–"]])
     }
 
+    /// The mark would become a sample in Settings, about an account that is not the user's.
+    @Test func anOnlyAccountWithoutLimitsStillShowsWhoseItIs() {
+        let new = Fixtures.account("muse", title: "New", limits: [])
+        #expect(said(content(.account, Fixtures.model([new]), of: new.id)) == ["muse", "–"])
+    }
+
+    /// The headline is about Grok, and the logo has no name.
+    @Test func theItemSaysThePickedAccountBeforeTheHeadline() {
+        let old = Fixtures.account("claude", title: "Claude · old", limits: [Limit(used: 38)], signInExpired: true)
+        let model = Fixtures.model(accounts + [old], outlook: Fixtures.outlook("runningOut", accounts[3], in: 9))
+        let state = PanelState(model: model)
+        let headline = state.headline(now: Fixtures.now).sentence
+        let picked = state.itemSentence(.account, accountId: accounts[1].id, now: Fixtures.now)
+        #expect(picked.hasPrefix("ChatGPT Codex: \(Words.percent(79)) left"))
+        #expect(picked.hasSuffix(headline))
+        #expect(state.itemSentence(.account, accountId: old.id, now: Fixtures.now).hasPrefix("Claude · old: Sign in again to update"))
+        #expect(state.itemSentence(.tightest, accountId: accounts[1].id, now: Fixtures.now) == headline)
+    }
+
     @Test func imagesFollowTheMenuBarsColour() {
         for content in [StatusContent.mark, .skyline([Column(level: 0.4)]), .account(Fixtures.provider("claude"), text: "40%"), .account(nil, text: "2h")] {
             #expect(StatusImage.image(for: content).isTemplate)

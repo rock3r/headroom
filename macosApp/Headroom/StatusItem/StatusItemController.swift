@@ -62,13 +62,11 @@ final class StatusItemController: NSObject {
 
     private func draw() {
         let style = surroundings.defaults.string(forKey: StatusStyle.key).flatMap(StatusStyle.init) ?? .skyline
-        let content = model.statusContent(
-            style, accountId: surroundings.defaults.string(forKey: StatusStyle.accountKey), showsLeft: state.showsLeft,
-            projection: state.projection, now: .now
-        )
-        let headline = state.headline(now: .now).sentence
-        item.button?.setAccessibilityLabel(model.isDemo ? "Headroom" : String(localized: "Headroom. \(headline)"))
-        item.button?.toolTip = model.isDemo ? "Headroom" : headline
+        let accountId = surroundings.defaults.string(forKey: StatusStyle.accountKey)
+        let content = model.statusContent(style, accountId: accountId, showsLeft: state.showsLeft, projection: state.projection, now: .now)
+        let sentence = state.itemSentence(style, accountId: accountId, now: .now)
+        item.button?.setAccessibilityLabel(model.isDemo ? "Headroom" : String(localized: "Headroom. \(sentence)"))
+        item.button?.toolTip = model.isDemo ? "Headroom" : sentence
         guard content != shown else { return }
         shown = content
         item.button?.image = StatusImage.image(for: content)

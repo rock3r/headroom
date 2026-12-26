@@ -83,7 +83,8 @@ enum StatusContent: Equatable {
     ) {
         func shown(_ used: Double) -> Double { min(max(showsLeft ? 100 - used : used, 0), 100) }
         let measured = accounts.filter { $0.primary != nil }
-        guard !isDemo, !measured.isEmpty else {
+        // A picked account says whose it is, also before it has numbers.
+        guard !isDemo, style == .account || !measured.isEmpty else {
             self = .mark
             return
         }

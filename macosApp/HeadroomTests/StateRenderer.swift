@@ -65,6 +65,7 @@ struct StatusSheet: View {
         .skyline([Column(level: 0.6)]),
         .account(Fixtures.provider("claude"), text: "38%"),
         .account(Fixtures.provider("grok"), text: "20h"),
+        .account(Fixtures.provider("claude"), text: "–"),
     ]
 
     var body: some View {
