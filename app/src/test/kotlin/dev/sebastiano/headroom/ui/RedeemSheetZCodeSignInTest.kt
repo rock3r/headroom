@@ -191,6 +191,13 @@ class RedeemSheetZCodeSignInTest {
         // The tap opens the readied page at once: no second flow, and the tab is up.
         assertEquals(1, sessions)
         assertEquals(PAGE_URL, shadowOf(rule.activity).nextStartedActivity?.dataString)
+        // Nothing brings the app back by itself, so the sheet says what does.
+        rule
+            .onNode(
+                hasText("Sign in to ZCode in your browser, then close the tab to come back.") and
+                    hasAnyAncestor(isDialog()),
+            )
+            .assertExists()
     }
 
     @Test

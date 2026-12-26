@@ -203,8 +203,10 @@ Successful sign-in keeps the sheet open and shows the account's resets.
 
 ZCode finishes on its own server and pins the `redirect_uri` to its CLI callback, so there is no
 redirect back to the app and the app polls for the result. Android freezes a background app, which
-pauses that poll, so the app waits for the user to come back before it can carry on; the waiting
-line says so. The page opens in this app's task, so the browser tab goes away when the user returns.
+pauses that poll, so the app waits for the user to come back before it can carry on. The page opens
+in this app's task, on top of the app, and nothing closes it for the user. Switching apps with Recents
+shows the page again. The user has to close the tab, or press Back until it closes, so the waiting line
+tells them to close the tab.
 
 ## Using a reset
 
