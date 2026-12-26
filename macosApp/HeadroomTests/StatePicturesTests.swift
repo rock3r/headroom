@@ -23,7 +23,7 @@ struct StatePicturesTests {
     }
 
     @Test func menuBarItem() async throws {
-        let data = await StateRenderer.png(size: CGSize(width: 820, height: 260), dark: false) { StatusSheet() }
+        let data = await StateRenderer.png(size: CGSize(width: 1180, height: 260), dark: false) { StatusSheet() }
         attach(try #require(data), "menu-bar-item", false)
     }
 
