@@ -29,7 +29,8 @@ struct FormatsTests {
 
     @Test func `amounts keep up to two decimals and never round down to zero`() {
         #expect(Formats.amount(200) == "200")
-        #expect(Formats.amount(0.001) == "0.01")
+        // Some regions write a comma.
+        #expect(Formats.amount(0.001) == 0.01.formatted(.number.precision(.fractionLength(2))))
     }
 
     @Test func `API key expiry and rejection copy names the console and reason`() {
