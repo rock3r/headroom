@@ -113,6 +113,12 @@ class CursorPromptActionTest {
         assertEquals(1, sessions.size)
         assertIs<ServiceSignInState.Waiting>(signIn.state.value)
         assertEquals(0, retries)
+        // Nothing brings the app back by itself, so the row says what does.
+        rule
+            .onNodeWithText(
+                "Finish signing in to Cursor in your browser, then close the tab to come back.",
+            )
+            .assertExists()
     }
 
     @Test

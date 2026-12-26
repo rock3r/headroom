@@ -130,7 +130,7 @@
     <string name="cursor_prompt_failed_banner_title">Couldn\'t read the Cursor usage of %1$s</string>
     <string name="cursor_prompt_failed_body">Your Cursor sign-in is connected, but its usage could not be read this time.</string>
     <string name="cursor_prompt_retry">Retry</string>
-    <string name="cursor_prompt_waiting">Finish signing in to Cursor in your browser, then come back to Headroom.</string>
+    <string name="cursor_prompt_waiting">Finish signing in to Cursor in your browser, then close the tab to come back.</string>
     <string name="cursor_prompt_dismiss">Not now</string>
     <string name="detail_plan_label">%1$s · %2$s</string>
     <string name="detail_balance">Balance</string>
