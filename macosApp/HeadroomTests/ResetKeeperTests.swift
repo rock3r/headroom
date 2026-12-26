@@ -45,7 +45,7 @@ struct ResetKeeperTests {
     @Test func aUsedResetSaysWhatCameBack() throws {
         let content = try #require(ResetNotices.outcome(result("success"))).content
         #expect(content.title.contains("ChatGPT Codex"))
-        #expect(content.body.contains("42% of Weekly"))
+        #expect(content.body.contains("\(Words.percent(42)) of Weekly"))
         #expect(content.userInfo["accountId"] as? String == "codex")
     }
 
