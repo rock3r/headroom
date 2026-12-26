@@ -15,10 +15,11 @@ import dev.sebastiano.headroom.model.QuotaDisplay
 import dev.sebastiano.headroom.model.QuotaErrorKind
 import dev.sebastiano.headroom.model.RedeemIntent
 import dev.sebastiano.headroom.model.RedeemOutcome
+import dev.sebastiano.headroom.model.ResetAttempt
 import dev.sebastiano.headroom.model.ResetAttemptKey
-import dev.sebastiano.headroom.model.ResetAttemptMemory
 import dev.sebastiano.headroom.model.ResetAvailability
 import dev.sebastiano.headroom.model.ResetProvider
+import dev.sebastiano.headroom.model.ResetTarget
 import dev.sebastiano.headroom.prototype.ResetScenarios
 import dev.sebastiano.headroom.prototype.ScenarioAccounts
 import dev.sebastiano.headroom.ui.components.rememberResetFormatter
@@ -59,11 +60,23 @@ class RedeemSheetResizeTest {
                 override suspend fun availability(account: Account): ResetAvailability =
                     availability
 
+                // The attempt stays open until its answer is clear, as with the real provider.
+                private var open: ResetAttempt? = null
+
+                override fun openAttempt(account: Account): ResetAttempt? = open
+
                 override suspend fun redeem(
                     account: Account,
                     poolId: String,
                     attemptKey: ResetAttemptKey,
-                ): RedeemOutcome = answer.await()
+                ): RedeemOutcome {
+                    val target = ResetTarget("reset", expiresAt = null)
+                    val attempt =
+                        ResetAttempt(account.id, poolId, attemptKey.value, FIXED_NOW, target)
+                    return answer.await().also {
+                        open = attempt.takeIf { _ -> it == RedeemOutcome.Unconfirmed }
+                    }
+                }
 
                 override suspend fun check(
                     account: Account,
@@ -84,7 +97,6 @@ class RedeemSheetResizeTest {
                     intent = RedeemIntent.Use,
                     display = QuotaDisplay.Used,
                     formatter = rememberResetFormatter(ZoneOffset.UTC),
-                    memory = ResetAttemptMemory(),
                     onDismiss = {},
                 )
             }

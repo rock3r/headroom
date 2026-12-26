@@ -40,7 +40,7 @@ enum SpareResetTexts {
         case "signInAgain": "\(provider) no longer accepts your sign-in. Sign in again, then try the spare reset."
         case "unsupported": "This account cannot use spare resets."
         case "cooldown", "unconfirmed", "rateLimited": RedeemTexts.outcomeBody(finished, provider: provider)
-        default: "Headroom could not reach \(provider). Trying again is safe: it can never use two spare resets for one try."
+        default: "Something went wrong with \(provider). No spare reset was used, so you can try again."
         }
     }
 

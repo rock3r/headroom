@@ -439,7 +439,22 @@ internal fun sheetShots(): List<SheetShot> {
         SheetShot(
             "claude-unconfirmed",
             claude,
-            RedeemStep.Finished(grant, RedeemOutcome.Unconfirmed),
+            RedeemStep.Finished(grant, RedeemOutcome.Unconfirmed, canCheckAgain = true),
+        ),
+        SheetShot(
+            "codex-unconfirmed",
+            codex,
+            RedeemStep.Finished(codexPool, RedeemOutcome.Unconfirmed, canTryAgain = true),
+        ),
+        SheetShot(
+            "zai-unconfirmed",
+            zai,
+            RedeemStep.Finished(zaiPools.first(), RedeemOutcome.Unconfirmed),
+        ),
+        SheetShot(
+            "claude-confirm-another",
+            claude,
+            RedeemStep.Confirm(grant, canGoBack = false, mayHaveUsedOne = true),
         ),
         SheetShot("claude-checking", claude, RedeemStep.Checking(grant)),
         SheetShot(

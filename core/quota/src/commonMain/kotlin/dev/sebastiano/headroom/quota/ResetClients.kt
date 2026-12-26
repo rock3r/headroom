@@ -5,12 +5,11 @@ import dev.sebastiano.headroom.model.Provider
 import dev.sebastiano.headroom.model.QuotaErrorKind
 import dev.sebastiano.headroom.model.RedeemOutcome
 import dev.sebastiano.headroom.model.ResetAvailability
+import dev.sebastiano.headroom.model.ResetTarget
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlin.time.TimeSource
-import kotlinx.atomicfu.locks.SynchronizedObject
-import kotlinx.atomicfu.locks.synchronized
 import kotlinx.io.IOException
 
 /** What reading an account's resets gave. */
@@ -29,27 +28,48 @@ public interface ResetReader {
     public suspend fun read(credentials: ProviderCredentials): ResetRead
 }
 
-/** Uses one of a provider's resets. It never throws for HTTP problems. */
+/** What [ResetRedeemer.prepare] found. Nothing is used yet. */
+public sealed interface ResetPreparation {
+    /** The reset to use. It must be saved before it is sent. */
+    public data class Ready(val target: ResetTarget) : ResetPreparation
+
+    /** There is nothing to send: [outcome] says why. */
+    public data class Stopped(val outcome: RedeemOutcome) : ResetPreparation
+}
+
+/**
+ * Uses one of a provider's resets, in two steps, so the choice can be saved in between: [prepare]
+ * chooses the reset, and [send] uses exactly that one. It never throws for HTTP problems.
+ */
 public interface ResetRedeemer {
     public val provider: Provider
 
-    /**
-     * Uses one reset of the pool [poolId]. A retry of the same attempt passes the same
-     * [attemptKey], so a request whose answer was lost never uses a second reset.
-     */
-    public suspend fun redeem(
+    /** Reads the resets of the pool [poolId] and chooses the next one. It uses nothing. */
+    public suspend fun prepare(
         credentials: ProviderCredentials,
         poolId: String,
+        attemptKey: String,
+    ): ResetPreparation
+
+    /**
+     * Uses [target]. Only an answer that clearly says "no" gives an outcome that used nothing. A
+     * lost connection, a server error and an answer the app does not know are all
+     * [RedeemOutcome.Unconfirmed]. A "no" speaks for this request only, and not for an earlier one
+     * with the same [attemptKey].
+     */
+    public suspend fun send(
+        credentials: ProviderCredentials,
+        target: ResetTarget,
         attemptKey: String,
     ): RedeemOutcome
 
     /**
-     * Reads the status again after an [RedeemOutcome.Unconfirmed] redeem with [attemptKey], and
-     * says what it did. It never sends the reset again.
+     * Reads the resets again to find out whether [target] was used. It uses nothing. The answer is
+     * a success, or still [RedeemOutcome.Unconfirmed].
      */
     public suspend fun check(
         credentials: ProviderCredentials,
-        poolId: String,
+        target: ResetTarget,
         attemptKey: String,
     ): RedeemOutcome = RedeemOutcome.Unconfirmed
 }
@@ -94,14 +114,10 @@ public class ResetClients(
             httpClient: QuotaHttpClient = KtorQuotaHttpClient(),
             clock: Clock = Clock.System,
             log: ResetLog = ResetLog.None,
-            /** Where Z.AI keeps the attempt keys that reached `use`, across restarts. */
-            zAiReachedUse: AttemptTargetStore = AttemptTargetStore.None,
-            /** Where Grok keeps the token each attempt key addresses, across restarts. */
-            grokPinnedTokens: AttemptTargetStore = AttemptTargetStore.None,
         ): ResetClients {
             val codex = CodexResets(httpClient, clock, log)
-            val grok = GrokResets(httpClient, clock, log, pinnedStore = grokPinnedTokens)
-            val zAi = ZAiResets(httpClient, clock, log, reachedUseStore = zAiReachedUse)
+            val grok = GrokResets(httpClient, clock, log)
+            val zAi = ZAiResets(httpClient, clock, log)
             val claude = ClaudeResets(httpClient, clock, log)
             return ResetClients(
                 readers = listOf(codex, grok, claude, zAi),
@@ -146,74 +162,16 @@ internal class ResetCall(
     }
 }
 
-/**
- * Keeps what [AttemptTargets] remembers across process restarts. Reads and writes must be quick.
- */
-public interface AttemptTargetStore {
-    /** The targets by attempt key, oldest first. */
-    public fun load(): Map<String, String>
-
-    /** @throws IOException when the targets could not be saved. */
-    public fun save(targets: Map<String, String>)
-
-    public companion object {
-        /** Keeps nothing: the targets live only as long as the process. */
-        public val None: AttemptTargetStore =
-            object : AttemptTargetStore {
-                override fun load(): Map<String, String> = emptyMap()
-
-                override fun save(targets: Map<String, String>) = Unit
-            }
-    }
-}
-
-/**
- * Remembers what each attempt key addressed (the credit or token it redeems), so a retry of that
- * attempt addresses the same one. It holds the latest [MAX_ENTRIES] keys: an entry only matters
- * while its attempt can still be retried. It lives in memory, and in [store] when one is given: the
- * store is read once, and written before [remember] returns.
- */
-internal class AttemptTargets(private val store: AttemptTargetStore = AttemptTargetStore.None) {
-    private val lock = SynchronizedObject()
-    private val targets: LinkedHashMap<String, String> by lazy { LinkedHashMap(store.load()) }
-
-    operator fun get(attemptKey: String): String? = synchronized(lock) { targets[attemptKey] }
-
-    /** @throws IOException when [store] could not save it. Nothing is remembered then. */
-    fun remember(attemptKey: String, target: String) {
-        synchronized(lock) {
-            val updated = LinkedHashMap(targets)
-            updated.remove(attemptKey)
-            updated[attemptKey] = target
-            while (updated.size > MAX_ENTRIES) updated.remove(updated.keys.first())
-            store.save(updated)
-            targets.clear()
-            targets.putAll(updated)
-        }
+/** What a request that uses a reset did, when its HTTP status is not a success. */
+internal fun sendOutcomeFor(statusCode: Int, retryAfter: Instant?): RedeemOutcome =
+    when (val outcome = readFailureFor(statusCode, retryAfter)) {
+        // A server error says nothing about the reset.
+        is RedeemOutcome.Failed -> RedeemOutcome.Unconfirmed
+        else -> outcome
     }
 
-    /**
-     * Forgets [attemptKey]. Saving that is best effort: a key left in [store] only makes a later
-     * retry of it ask the server again.
-     */
-    fun forget(attemptKey: String) {
-        synchronized(lock) {
-            if (targets.remove(attemptKey) == null) return
-            try {
-                store.save(targets.toMap())
-            } catch (_: IOException) {
-                // See above: the stale key is harmless.
-            }
-        }
-    }
-
-    private companion object {
-        const val MAX_ENTRIES = 16
-    }
-}
-
-/** The outcome for an HTTP status that is not a success, shared by the redeemers. */
-internal fun redeemFailureFor(statusCode: Int, retryAfter: Instant?): RedeemOutcome =
+/** The outcome when the resets could not be read, by HTTP status. Nothing was used. */
+internal fun readFailureFor(statusCode: Int, retryAfter: Instant?): RedeemOutcome =
     when (statusCode) {
         HTTP_UNAUTHORIZED,
         HTTP_FORBIDDEN -> RedeemOutcome.SignInAgain

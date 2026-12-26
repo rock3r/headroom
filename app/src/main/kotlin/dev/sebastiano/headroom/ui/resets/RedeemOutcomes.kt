@@ -164,8 +164,9 @@ private fun DoneButton(onClick: () -> Unit, @StringRes label: Int = R.string.red
 }
 
 /**
- * What a redeem did, and what the user can do next. A failure offers Try again with the same key;
- * an unconfirmed attempt offers Check again, which reads the status instead of sending it again.
+ * What a redeem did, and what the user can do next. A failure offers Try again. An unconfirmed
+ * attempt offers Check again or Try again, where the provider makes that possible, and always a way
+ * to go on to another reset.
  */
 @Composable
 internal fun Finished(
@@ -178,24 +179,18 @@ internal fun Finished(
 ) {
     val outcome = step.outcome
     OutcomeBlock(
-        outcomeLook(outcome, provider, formatter),
+        outcomeLook(step, provider, formatter),
         working = refreshing.takeIf { outcome is RedeemOutcome.Success },
         celebrate = outcome is RedeemOutcome.Success && !outcome.replayed,
     ) {
         when {
-            outcome is RedeemOutcome.Failed || outcome is RedeemOutcome.RateLimited ->
+            step.canUseAnother -> UnconfirmedButtons(step, actions)
+            step.canTryAgain ->
                 CloseAnd(
                     R.string.redeem_try_again,
                     actions.onTryAgain,
                     actions.onClose,
                     Modifier.testTag(REDEEM_TRY_AGAIN_TAG),
-                )
-            outcome == RedeemOutcome.Unconfirmed ->
-                CloseAnd(
-                    R.string.redeem_check_again,
-                    actions.onCheckAgain,
-                    actions.onClose,
-                    Modifier.testTag(REDEEM_CHECK_AGAIN_TAG),
                 )
             outcome == RedeemOutcome.SignInAgain ->
                 CloseAnd(
@@ -210,12 +205,51 @@ internal fun Finished(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun RowScope.UnconfirmedButtons(step: RedeemStep.Finished, actions: RedeemActions) {
+    TextButton(onClick = actions.onClose) { Text(stringResource(R.string.redeem_close)) }
+    TextButton(
+        onClick = actions.onUseAnother,
+        modifier = Modifier.weight(1f, fill = false).testTag(REDEEM_USE_ANOTHER_TAG),
+    ) {
+        Text(stringResource(R.string.redeem_use_another))
+    }
+    if (step.canCheckAgain) {
+        Button(
+            onClick = actions.onCheckAgain,
+            shapes = ButtonDefaults.shapes(),
+            modifier = Modifier.testTag(REDEEM_CHECK_AGAIN_TAG),
+        ) {
+            Text(stringResource(R.string.redeem_check_again))
+        }
+    } else if (step.canTryAgain) {
+        Button(
+            onClick = actions.onTryAgain,
+            shapes = ButtonDefaults.shapes(),
+            modifier = Modifier.testTag(REDEEM_TRY_AGAIN_TAG),
+        ) {
+            Text(stringResource(R.string.redeem_try_again))
+        }
+    }
+}
+
+/** What the user can do to find out whether an unconfirmed attempt used its reset. */
+@StringRes
+private fun unconfirmedBody(step: RedeemStep.Finished): Int =
+    when {
+        step.canCheckAgain -> R.string.redeem_unconfirmed_check
+        step.canTryAgain -> R.string.redeem_unconfirmed_try_again
+        else -> R.string.redeem_unconfirmed_look
+    }
+
 @Composable
 private fun outcomeLook(
-    outcome: RedeemOutcome,
+    step: RedeemStep.Finished,
     provider: String,
     formatter: ResetFormatter,
 ): OutcomeLook {
+    val outcome = step.outcome
     val colors = MaterialTheme.colorScheme
     return when (outcome) {
         is RedeemOutcome.Success ->
@@ -267,7 +301,7 @@ private fun outcomeLook(
                 colors.tertiaryContainer,
                 colors.onTertiaryContainer,
                 stringResource(R.string.redeem_unconfirmed_title),
-                stringResource(R.string.redeem_unconfirmed_body, provider),
+                stringResource(unconfirmedBody(step), provider),
             )
         is RedeemOutcome.RateLimited ->
             OutcomeLook(

@@ -78,7 +78,6 @@ internal fun ResetSheetHost(
         intent = request.intent,
         display = home.display,
         formatter = formatter,
-        memory = graph.resetMemory,
         onDismiss = sheet::dismiss,
         onSignInAgain = {
             sheet.dismiss()

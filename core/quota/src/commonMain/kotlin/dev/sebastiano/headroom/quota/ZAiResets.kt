@@ -8,6 +8,7 @@ import dev.sebastiano.headroom.model.ResetAvailability
 import dev.sebastiano.headroom.model.ResetDeadline
 import dev.sebastiano.headroom.model.ResetPool
 import dev.sebastiano.headroom.model.ResetScope
+import dev.sebastiano.headroom.model.ResetTarget
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
@@ -15,7 +16,6 @@ import kotlin.time.Instant
 import kotlin.uuid.Uuid
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
-import kotlinx.io.IOException
 
 /**
  * Z.AI Coding Plan reset cards: the calls ZCode makes from its usage screen ([ZCodeResetApi]). They
@@ -32,27 +32,20 @@ import kotlinx.io.IOException
  *   least 5 minutes (10 when no time is named), or 10 minutes after a 429; an ask before then never
  *   reaches Z.AI. A failure holds nothing, and one that may pass sends the same key next time.
  *
- * A redeem reads the status first, so a pool with no card answers [RedeemOutcome.NoCredit] without
- * using anything. That check is skipped for an attempt key that already reached `use`: when the
- * answer to the last card's `use` was lost, the pool is empty, and only the server can say whether
- * the key worked. Such a key is forgotten only on a definite "no" to its first `use`: `used:
- * false`, or HTTP 401 or 403. A later "no" cannot speak for an earlier try that lost its answer.
- * The keys are saved in [reachedUseStore] before `use` goes out, so a retry after the app was
- * stopped still reaches `use`. When the save fails, nothing is sent and the redeem fails.
+ * [prepare] reads the status first, so a pool with no card answers [RedeemOutcome.NoCredit] without
+ * using anything. The use names only the kind of card, so Z.AI picks the card itself: the one that
+ * expires first, as far as the app knows. Only `used: false`, HTTP 401 or 403 and HTTP 429 say that
+ * nothing was used.
  */
 internal class ZAiResets(
     httpClient: QuotaHttpClient,
     private val clock: Clock,
     log: ResetLog,
     zCodeHost: String = ZCODE_HOST,
-    reachedUseStore: AttemptTargetStore = AttemptTargetStore.None,
 ) : ResetReader, ResetRedeemer, ResetAsker {
     override val provider: Provider = Provider.ZAi
 
     private val api = ZCodeResetApi(httpClient, clock, log, zCodeHost)
-
-    /** The attempt keys, per pool, that reached `use` and may have used a card. */
-    private val reachedUse = AttemptTargets(reachedUseStore)
 
     private val holds = AskHolds()
 
@@ -70,39 +63,55 @@ internal class ZAiResets(
         }
     }
 
-    override suspend fun redeem(
+    override suspend fun prepare(
         credentials: ProviderCredentials,
         poolId: String,
         attemptKey: String,
-    ): RedeemOutcome {
-        val type = ZCodeResetType.ofPool(poolId) ?: return RedeemOutcome.Unsupported
+    ): ResetPreparation {
+        val type =
+            ZCodeResetType.ofPool(poolId)
+                ?: return ResetPreparation.Stopped(RedeemOutcome.Unsupported)
         val signIn =
-            when (val zCode = credentials.zCode ?: ZCodeSignIn.Missing) {
-                ZCodeSignIn.Missing -> return RedeemOutcome.SignInAgain
-                ZCodeSignIn.Unavailable -> return RedeemOutcome.Failed(QuotaErrorKind.Network)
-                is ZCodeSignIn.Ready -> zCode
+            when (val found = signInOf(credentials)) {
+                is SignIn.Ready -> found.zCode
+                is SignIn.Missing -> return ResetPreparation.Stopped(found.outcome)
             }
         val status = api.status(signIn, attemptKey)
-        if (status !is ZCodeStatus.Read) return status.failure()
-        val available = status.expiries(type).size
-        val attempt = "$attemptKey|$poolId"
-        val isReplay = reachedUse[attempt] != null
-        if (available == 0 && !isReplay) return RedeemOutcome.NoCredit
+        if (status !is ZCodeStatus.Read) return ResetPreparation.Stopped(status.failure())
+        val expiries = status.expiries(type)
+        return if (expiries.isEmpty()) ResetPreparation.Stopped(RedeemOutcome.NoCredit)
+        else ResetPreparation.Ready(ResetTarget(poolId, expiries.first(), expiries.size))
+    }
+
+    override suspend fun send(
+        credentials: ProviderCredentials,
+        target: ResetTarget,
+        attemptKey: String,
+    ): RedeemOutcome {
+        val type = ZCodeResetType.ofPool(target.id) ?: return RedeemOutcome.Unsupported
+        val signIn =
+            when (val found = signInOf(credentials)) {
+                is SignIn.Ready -> found.zCode
+                is SignIn.Missing -> return found.outcome
+            }
         if (ResetDeadline.isOver()) return RedeemOutcome.Failed(QuotaErrorKind.Unknown)
-        try {
-            reachedUse.remember(attempt, poolId)
-        } catch (_: IOException) {
-            // Without the mark, a retry after a restart could not tell that this key reached use.
-            return RedeemOutcome.Failed(QuotaErrorKind.Unknown)
+        val outcome = api.use(signIn, type, attemptKey, target.leftAfterUse)
+        if (outcome is RedeemOutcome.Success) api.markHistoryRead(signIn)
+        return outcome
+    }
+
+    /** The ZCode sign-in, or why there is none. Nothing was used then. */
+    private fun signInOf(credentials: ProviderCredentials): SignIn =
+        when (val zCode = credentials.zCode ?: ZCodeSignIn.Missing) {
+            ZCodeSignIn.Missing -> SignIn.Missing(RedeemOutcome.SignInAgain)
+            ZCodeSignIn.Unavailable -> SignIn.Missing(RedeemOutcome.Failed(QuotaErrorKind.Network))
+            is ZCodeSignIn.Ready -> SignIn.Ready(zCode)
         }
-        val outcome = api.use(signIn, type, attemptKey, isReplay)
-        when {
-            outcome == ZCodeUse.Used -> api.markHistoryRead(signIn)
-            // A definite "no" to a first try: that try used nothing. On a retry it says nothing
-            // about the earlier try, which may have worked.
-            outcome.isDefiniteNo && !isReplay -> reachedUse.forget(attempt)
-        }
-        return outcome.toOutcome(resetsLeft = left(isReplay, available))
+
+    private sealed interface SignIn {
+        class Ready(val zCode: ZCodeSignIn.Ready) : SignIn
+
+        class Missing(val outcome: RedeemOutcome) : SignIn
     }
 
     override suspend fun ask(credentials: ProviderCredentials): AskOutcome {
@@ -152,15 +161,6 @@ internal class ZAiResets(
                 },
             canAskForMore = true,
         )
-
-    private fun left(isReplay: Boolean, availableBefore: Int): Int? =
-        when {
-            // A first try used exactly one of the cards the status counted.
-            !isReplay -> availableBefore - 1
-            availableBefore == 0 -> 0
-            // A retry used a card or confirmed one already used: the count is not known.
-            else -> null
-        }
 
     companion object {
         const val ZCODE_HOST: String = "https://zcode.z.ai"

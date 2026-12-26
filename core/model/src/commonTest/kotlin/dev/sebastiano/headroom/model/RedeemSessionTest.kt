@@ -5,7 +5,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
-import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
@@ -54,7 +53,7 @@ class RedeemSessionTest {
     }
 
     @Test
-    fun `try again sends the same key as the failed attempt`() = runTest {
+    fun `trying again after a failure that used nothing is a new attempt`() = runTest {
         val provider =
             ScriptedProvider(
                 RedeemOutcome.Failed(QuotaErrorKind.Network),
@@ -69,7 +68,7 @@ class RedeemSessionTest {
         )
         session.tryAgain()
 
-        assertEquals(listOf("five_hour" to "a", "five_hour" to "a"), provider.redeems)
+        assertEquals(listOf("five_hour" to "a", "five_hour" to "b"), provider.redeems)
         assertEquals(RedeemStep.Finished(fiveHour, RedeemOutcome.Success(1)), session.step.value)
     }
 
@@ -124,49 +123,130 @@ class RedeemSessionTest {
         assertEquals(RedeemStep.Confirm(week, canGoBack = false), session.step.value)
     }
 
-    @Test
-    fun `an unconfirmed attempt is checked again with its key never sent again`() = runTest {
-        val provider = ScriptedProvider(RedeemOutcome.Unconfirmed, check = RedeemOutcome.Success(0))
-        val session = session(ResetAvailability(listOf(fiveHour)), provider, keys("a"))
+    private fun openAttempt(target: ResetTarget? = ResetTarget("t", SOON, 2)) =
+        ResetAttempt("acc", "five_hour", "open", NOW, target)
 
-        session.confirm()
-        assertEquals(RedeemStep.Finished(fiveHour, RedeemOutcome.Unconfirmed), session.step.value)
+    private fun finished(session: RedeemSession) = assertIs<RedeemStep.Finished>(session.step.value)
+
+    @Test
+    fun `what the user can do with an unconfirmed attempt depends on the provider`() {
+        val expected =
+            mapOf(
+                Provider.Codex to (true to false),
+                Provider.Claude to (false to true),
+                Provider.Grok to (false to true),
+                Provider.ZAi to (false to false),
+            )
+        expected.forEach { (provider, can) ->
+            val step =
+                finished(
+                    session(
+                        ResetAvailability(listOf(fiveHour)),
+                        ScriptedProvider(open = openAttempt()),
+                        account = Account("acc", provider, "sam"),
+                    ),
+                )
+
+            assertEquals(RedeemOutcome.Unconfirmed, step.outcome, "$provider")
+            assertEquals(can, step.canTryAgain to step.canCheckAgain, "$provider")
+            assertTrue(step.canUseAnother, "$provider")
+        }
+    }
+
+    @Test
+    fun `an attempt of an older version can be neither sent nor checked`() {
+        val provider = ScriptedProvider(open = openAttempt(target = null))
+        val step = finished(session(ResetAvailability(listOf(fiveHour)), provider, account = CODEX))
+
+        assertFalse(step.canTryAgain || step.canCheckAgain)
+    }
+
+    @Test
+    fun `an unconfirmed attempt is checked with its own key and never sent again`() = runTest {
+        val provider =
+            ScriptedProvider(open = openAttempt(), check = RedeemOutcome.Success(resetsLeft = 0))
+        val session = session(ResetAvailability(listOf(fiveHour)), provider, account = CLAUDE)
+
         session.checkAgain()
 
-        assertEquals(listOf("five_hour" to "a"), provider.redeems)
-        assertEquals(listOf("five_hour" to "a"), provider.checks)
+        assertEquals(emptyList(), provider.redeems)
+        assertEquals(listOf("five_hour" to "open"), provider.checks)
         assertEquals(RedeemStep.Finished(fiveHour, RedeemOutcome.Success(0)), session.step.value)
     }
 
     @Test
-    fun `a new sheet after a failure sends the remembered key until it settles`() = runTest {
-        val memory = ResetAttemptMemory(clock = { NOW })
-        val provider =
-            ScriptedProvider(
-                RedeemOutcome.Failed(QuotaErrorKind.Network),
-                RedeemOutcome.Success(1),
-                RedeemOutcome.Success(0),
-            )
-        val availability = ResetAvailability(listOf(fiveHour))
-        val mint = keys("a", "b")
+    fun `an unconfirmed attempt is sent again with its own key`() = runTest {
+        val provider = ScriptedProvider(open = openAttempt())
+        val session = session(ResetAvailability(listOf(fiveHour)), provider, account = CODEX)
 
-        session(availability, provider, mint, memory = memory).confirm()
-        session(availability, provider, mint, memory = memory).confirm()
-        session(availability, provider, mint, memory = memory).confirm()
+        session.tryAgain()
 
-        assertEquals(listOf("a", "a", "b"), provider.redeems.map { it.second })
+        assertEquals(listOf("five_hour" to "open"), provider.redeems)
+        assertEquals(RedeemOutcome.Success(null), finished(session).outcome)
+    }
+
+    /** Its key would otherwise start a new attempt, for the next reset. */
+    @Test
+    fun `an attempt that ended while the sheet was open is not sent again`() = runTest {
+        val provider = ScriptedProvider(open = openAttempt())
+        val session = session(ResetAvailability(listOf(fiveHour)), provider, account = CODEX)
+        provider.open = null
+
+        session.tryAgain()
+
+        assertEquals(emptyList(), provider.redeems)
+        val step = finished(session)
+        assertEquals(RedeemOutcome.Unconfirmed, step.outcome)
+        assertFalse(step.canTryAgain || step.canCheckAgain)
+        assertTrue(step.canUseAnother)
     }
 
     @Test
-    fun `a remembered key expires after its lifetime`() {
-        var now = NOW
-        val memory = ResetAttemptMemory(clock = { now })
-        memory.remember(account, "five_hour", ResetAttemptKey("a"))
+    fun `an unconfirmed attempt that cannot be sent or checked does neither`() = runTest {
+        val provider = ScriptedProvider(open = openAttempt())
+        val session = session(ResetAvailability(listOf(fiveHour)), provider)
 
-        now = NOW + (9 * 60).seconds
-        assertEquals(ResetAttemptKey("a"), memory.recall(account, "five_hour"))
-        now = NOW + (10 * 60).seconds
-        assertEquals(null, memory.recall(account, "five_hour"))
+        session.tryAgain()
+        session.checkAgain()
+
+        assertEquals(emptyList(), provider.redeems + provider.checks)
+    }
+
+    @Test
+    fun `an attempt whose pool is gone is still shown`() {
+        val provider = ScriptedProvider(open = openAttempt())
+        val step = finished(session(ResetAvailability(listOf(week)), provider))
+
+        assertEquals("five_hour", step.pool?.id)
+        assertEquals(RedeemOutcome.Unconfirmed, step.outcome)
+    }
+
+    @Test
+    fun `using another reset gives up on the open attempt only when confirmed`() = runTest {
+        val provider = ScriptedProvider(open = openAttempt())
+        val session = session(ResetAvailability(listOf(fiveHour)), provider, keys("new"))
+
+        session.useAnother()
+        assertEquals(
+            RedeemStep.Confirm(fiveHour, canGoBack = false, mayHaveUsedOne = true),
+            session.step.value,
+        )
+        assertEquals(emptyList(), provider.closed)
+
+        session.confirm()
+        assertEquals(listOf("open"), provider.closed)
+        assertEquals(listOf("five_hour" to "new"), provider.redeems)
+    }
+
+    @Test
+    fun `the warning stays after the user picks a pool`() = runTest {
+        val provider = ScriptedProvider(open = openAttempt())
+        val session = session(ResetAvailability(listOf(fiveHour, week)), provider)
+
+        session.useAnother()
+        session.choose("week")
+
+        assertTrue(assertIs<RedeemStep.Confirm>(session.step.value).mayHaveUsedOne)
     }
 
     @Test
@@ -212,8 +292,8 @@ class RedeemSessionTest {
         provider: ResetProvider = ScriptedProvider(),
         mintKey: () -> ResetAttemptKey = ResetAttemptKey::mint,
         intent: RedeemIntent = RedeemIntent.Use,
-        memory: ResetAttemptMemory = ResetAttemptMemory(clock = { NOW }),
-    ) = RedeemSession(account, availability, provider, intent, memory, mintKey)
+        account: Account = this.account,
+    ) = RedeemSession(account, availability, provider, intent, mintKey)
 
     private fun keys(vararg values: String): () -> ResetAttemptKey {
         val queue = ArrayDeque(values.toList())
@@ -225,7 +305,16 @@ class RedeemSessionTest {
         val ask: AskOutcome = AskOutcome.Unsupported,
         val gate: CompletableDeferred<RedeemOutcome>? = null,
         val check: RedeemOutcome = RedeemOutcome.Unconfirmed,
+        var open: ResetAttempt? = null,
     ) : ResetProvider {
+        val closed = mutableListOf<String>()
+
+        override fun openAttempt(account: Account): ResetAttempt? = open
+
+        override fun closeAttempt(account: Account, attemptKey: ResetAttemptKey) {
+            closed += attemptKey.value
+        }
+
         private val outcomes = ArrayDeque(outcomes.toList())
         val redeems = mutableListOf<Pair<String, String>>()
         val checks = mutableListOf<Pair<String, String>>()
@@ -255,6 +344,8 @@ class RedeemSessionTest {
     }
 
     private companion object {
+        val CODEX = Account("acc", Provider.Codex, "sam")
+        val CLAUDE = Account("acc", Provider.Claude, "sam")
         val SOON: Instant = Instant.parse("2026-10-02T09:00:00Z")
         val NOW: Instant = Instant.parse("2026-09-30T12:00:00Z")
     }

@@ -1,5 +1,6 @@
 package dev.sebastiano.headroom.quota
 
+import dev.sebastiano.headroom.model.RedeemOutcome
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -23,14 +24,13 @@ internal class FakeQuotaHttpClient(private val respond: (QuotaHttpRequest) -> Qu
     }
 }
 
-/** An [AttemptTargetStore] that outlives the reset clients that write to it, as a file does. */
-internal class MemoryAttemptTargetStore : AttemptTargetStore {
-    var saved: Map<String, String> = emptyMap()
-        private set
-
-    override fun load(): Map<String, String> = saved
-
-    override fun save(targets: Map<String, String>) {
-        saved = targets.toMap()
+/** Prepares a reset of [poolId] and sends it, as the app does in one go when nothing is open. */
+internal suspend fun ResetRedeemer.redeem(
+    credentials: ProviderCredentials,
+    poolId: String,
+    attemptKey: String,
+): RedeemOutcome =
+    when (val prepared = prepare(credentials, poolId, attemptKey)) {
+        is ResetPreparation.Ready -> send(credentials, prepared.target, attemptKey)
+        is ResetPreparation.Stopped -> prepared.outcome
     }
-}

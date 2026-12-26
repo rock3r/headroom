@@ -50,8 +50,14 @@ enum ResetNotices {
         case "unconfirmed":
             return request(
                 result, title: String(localized: "Your \(result.accountName) spare reset may have been used"),
-                body: String(localized: "The answer got lost on the way, so Headroom does not try again. The next sync shows if it worked.")
+                body: result.isTriedAgain
+                    ? String(localized: "The answer got lost on the way. Headroom keeps asking until shortly before \(expiry).")
+                    : String(localized: "The answer got lost on the way, so Headroom does not try again. The next sync shows if it worked.")
             )
+        case "blocked":
+            return request(result, title: failure, body: String(
+                localized: "An earlier spare reset was never confirmed. Open Headroom to settle it before this one expires at \(expiry)."
+            ))
         case "signInAgain":
             return request(
                 result, title: String(localized: "Sign in again to keep your \(result.accountName) spare reset"),
@@ -73,7 +79,13 @@ enum ResetNotices {
 
     /// It expired while Headroom was still trying.
     static func lost(_ result: AutoResetUi) -> UNNotificationRequest {
-        request(result, title: String(localized: "Your \(result.accountName) spare reset expired"),
+        if result.outcome == "unconfirmed" {
+            return request(
+                result, title: String(localized: "Your \(result.accountName) spare reset may have been used"),
+                body: String(localized: "The answer never came before it expired at \(expiry(result)). Your usage shows if it worked.")
+            )
+        }
+        return request(result, title: String(localized: "Your \(result.accountName) spare reset expired"),
                 body: String(localized: "Headroom tried to use it, but it did not work before \(expiry(result))."))
     }
 

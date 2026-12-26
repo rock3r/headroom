@@ -4,6 +4,7 @@ import dev.sebastiano.headroom.model.Account
 import dev.sebastiano.headroom.model.AccountState
 import dev.sebastiano.headroom.model.AskOutcome
 import dev.sebastiano.headroom.model.RedeemOutcome
+import dev.sebastiano.headroom.model.ResetAttempt
 import dev.sebastiano.headroom.model.ResetAttemptKey
 import dev.sebastiano.headroom.model.ResetAvailability
 import dev.sebastiano.headroom.model.ResetEventLog
@@ -25,7 +26,6 @@ internal class SettlingResets(
     private val clock: () -> Instant,
 ) {
     private val lock = SynchronizedObject()
-    private val attemptTimes = LinkedHashMap<ResetAttemptKey, Instant>()
     private val usedTimes = mutableMapOf<String, Instant>()
 
     fun of(account: Account): ResetProvider = Settling(account)
@@ -47,18 +47,28 @@ internal class SettlingResets(
             poolId: String,
             attemptKey: ResetAttemptKey,
         ): RedeemOutcome {
-            val sentAt = clock()
+            val sentAt = firstSentAt(attemptKey)
             return provider.redeem(account, poolId, attemptKey).also {
                 settle(poolId, attemptKey, sentAt, it)
             }
         }
+
+        override fun openAttempt(account: Account): ResetAttempt? = provider.openAttempt(account)
+
+        override fun closeAttempt(account: Account, attemptKey: ResetAttemptKey) {
+            provider.closeAttempt(account, attemptKey)
+        }
+
+        /** An attempt that is sent again, or checked, used its reset the first time. */
+        private fun firstSentAt(attemptKey: ResetAttemptKey): Instant =
+            provider.openAttempt(account)?.takeIf { it.key == attemptKey.value }?.at ?: clock()
 
         override suspend fun check(
             account: Account,
             poolId: String,
             attemptKey: ResetAttemptKey,
         ): RedeemOutcome {
-            val sentAt = clock()
+            val sentAt = firstSentAt(attemptKey)
             return provider.check(account, poolId, attemptKey).also {
                 settle(poolId, attemptKey, sentAt, it)
             }
@@ -75,36 +85,14 @@ internal class SettlingResets(
             sentAt: Instant,
             outcome: RedeemOutcome,
         ) {
-            if (outcome is RedeemOutcome.RateLimited) return
-            val attemptedAt = rememberAttempt(attemptKey, sentAt)
-            if (!outcome.isSettled) return
-            forgetAttempt(attemptKey)
             if (outcome !is RedeemOutcome.Success) return
             synchronized(lock) { usedTimes[account.id] = clock() }
-            events.redeemed(account, poolId, attemptKey, attemptedAt)
+            events.redeemed(account, poolId, attemptKey, sentAt)
             scope.launch {
                 delay(ResetRefresh.DELAY)
                 sources.refresh(account.id)
             }
         }
-    }
-
-    private fun rememberAttempt(attemptKey: ResetAttemptKey, sentAt: Instant): Instant =
-        synchronized(lock) {
-            attemptTimes.getOrPut(attemptKey) {
-                while (attemptTimes.size >= MAX_ATTEMPTS) {
-                    attemptTimes.remove(attemptTimes.keys.first())
-                }
-                sentAt
-            }
-        }
-
-    private fun forgetAttempt(attemptKey: ResetAttemptKey) {
-        synchronized(lock) { attemptTimes.remove(attemptKey) }
-    }
-
-    private companion object {
-        const val MAX_ATTEMPTS = 16
     }
 }
 

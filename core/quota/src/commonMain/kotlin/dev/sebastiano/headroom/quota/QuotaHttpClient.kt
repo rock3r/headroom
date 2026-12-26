@@ -13,6 +13,11 @@ public data class QuotaHttpRequest(
     val timeout: Duration? = null,
     /** A binary body, such as a gRPC-web frame. Sent instead of [body] when set. */
     val binaryBody: BinaryBody? = null,
+    /**
+     * True for a request that must reach the server at most once, such as one that uses a reset: no
+     * redirect is followed, and a lost connection never sends it again.
+     */
+    val sendOnce: Boolean = false,
 )
 
 /** The response to a [QuotaHttpRequest]. Header names are lower case. */

@@ -33,7 +33,6 @@ import dev.sebastiano.headroom.appdata.ResetCenter
 import dev.sebastiano.headroom.designsystem.HeadroomIcons
 import dev.sebastiano.headroom.designsystem.ProviderAvatar
 import dev.sebastiano.headroom.model.FakeQuotaRepository
-import dev.sebastiano.headroom.model.ResetAttemptMemory
 import dev.sebastiano.headroom.model.ResetProvider
 import dev.sebastiano.headroom.model.ResetScope
 import dev.sebastiano.headroom.ui.components.SectionLabel
@@ -133,7 +132,7 @@ internal object DebugPrototypeTools : PrototypeTools {
     }
 }
 
-/** Opens the redeem sheet for [scenario], with its own fake provider and key memory. */
+/** Opens the redeem sheet for [scenario], with its own fake provider. */
 @Composable
 private fun PlayScenario(scenario: ResetScenario, env: PrototypeEnv, onDone: () -> Unit) {
     val account = scenario.account.account
@@ -159,7 +158,6 @@ private fun PlayScenario(scenario: ResetScenario, env: PrototypeEnv, onDone: () 
                 },
             )
         }
-    val memory = remember(scenario) { ResetAttemptMemory() }
     val states by repository.accounts.collectAsStateWithLifecycle()
     val refreshing by center.refreshing.collectAsStateWithLifecycle()
     val summary =
@@ -172,7 +170,6 @@ private fun PlayScenario(scenario: ResetScenario, env: PrototypeEnv, onDone: () 
         intent = scenario.intent,
         display = env.display,
         formatter = env.formatter,
-        memory = memory,
         onDismiss = onDone,
         refreshing = account.id in refreshing,
     )

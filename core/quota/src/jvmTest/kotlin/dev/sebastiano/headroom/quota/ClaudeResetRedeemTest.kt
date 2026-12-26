@@ -3,6 +3,7 @@ package dev.sebastiano.headroom.quota
 import dev.sebastiano.headroom.model.QuotaErrorKind
 import dev.sebastiano.headroom.model.RedeemOutcome
 import dev.sebastiano.headroom.model.ResetDeadline
+import dev.sebastiano.headroom.model.ResetTarget
 import java.io.IOException
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -78,6 +79,14 @@ class ClaudeResetRedeemTest {
     }
 
     @Test
+    fun `preparing notes the grant, its expiry and its count, and uses nothing`() = runTest {
+        val prepared = resets.prepare(credentials(), "launch_week", KEY)
+
+        assertEquals(ResetPreparation.Ready(SENT), prepared)
+        assertTrue(redeemRequests().isEmpty())
+    }
+
+    @Test
     fun `a redeem posts the next grant to the organization from the profile`() = runTest {
         redeem()
 
@@ -138,17 +147,17 @@ class ClaudeResetRedeemTest {
     }
 
     @Test
-    fun `a result the app does not know may have worked, so the key can be sent again`() = runTest {
+    fun `a result the app does not know may have worked`() = runTest {
         redeem = jsonResponse("""{"result":"something_new"}""")
 
-        assertEquals(RedeemOutcome.Failed(QuotaErrorKind.Unknown), redeem())
+        assertEquals(RedeemOutcome.Unconfirmed, redeem())
     }
 
     @Test
-    fun `an unreadable answer fails, and says why in the log`() = runTest {
+    fun `an unreadable answer may have worked, and the log says why`() = runTest {
         redeem = jsonResponse("""{"outcome":"reset"}""")
 
-        assertEquals(RedeemOutcome.Failed(QuotaErrorKind.Parse), redeem())
+        assertEquals(RedeemOutcome.Unconfirmed, redeem())
         assertTrue(log.warns.any { "result" in it })
     }
 
@@ -169,14 +178,14 @@ class ClaudeResetRedeemTest {
     }
 
     @Test
-    fun `another HTTP error fails, and can be tried again with the same key`() = runTest {
+    fun `another HTTP error may have used the reset`() = runTest {
         redeem = MockResponse(code = 500)
 
-        assertEquals(RedeemOutcome.Failed(QuotaErrorKind.Unknown), redeem())
+        assertEquals(RedeemOutcome.Unconfirmed, redeem())
     }
 
     @Test
-    fun `a lost connection fails as a network error`() = runTest {
+    fun `a connection lost while sending may have used the reset`() = runTest {
         val client = FakeQuotaHttpClient { request ->
             when {
                 request.method == "POST" -> throw IOException("connection reset")
@@ -188,10 +197,10 @@ class ClaudeResetRedeemTest {
         val offline = ClaudeResets(client, FIXED_CLOCK, log, "https://claude.test")
 
         assertEquals(
-            RedeemOutcome.Failed(QuotaErrorKind.Network),
+            RedeemOutcome.Unconfirmed,
             offline.redeem(credentials(), "launch_week", KEY),
         )
-        assertEquals(1, client.requests.count { it.method == "POST" })
+        assertTrue(client.requests.single { it.method == "POST" }.sendOnce)
     }
 
     @Test
@@ -243,22 +252,6 @@ class ClaudeResetRedeemTest {
     }
 
     @Test
-    fun `a retry keeps the count from before the first send`() = runTest {
-        answer("unavailable")
-        redeem()
-        // The first send worked after all: the retry reads one reset fewer, and is answered as a
-        // replay. The check still compares with the count from before the first send.
-        status = jsonResponse(fixture("claude/usage_cedar_ember.json").replaceLaunchWeekLeft(0))
-        answer("unavailable")
-        redeem()
-
-        assertEquals(
-            RedeemOutcome.Success(resetsLeft = 0, replayed = true),
-            resets.check(credentials(), "launch_week", KEY),
-        )
-    }
-
-    @Test
     fun `a profile that asks for a sign-in asks the user to sign in again`() = runTest {
         profile = MockResponse(code = 401)
 
@@ -306,33 +299,18 @@ class ClaudeResetRedeemTest {
         redeem()
         status = jsonResponse(fixture("claude/usage_cedar_ember.json").replaceLaunchWeekLeft(0))
 
-        val outcome = resets.check(credentials(), "launch_week", KEY)
+        val outcome = resets.check(credentials(), SENT, KEY)
 
         assertEquals(RedeemOutcome.Success(resetsLeft = 0, replayed = true), outcome)
         assertEquals(1, redeemRequests().size)
     }
 
     @Test
-    fun `a try that sent nothing keeps no count, so a reset used elsewhere is not this one`() =
-        runTest {
-            // The first try reads the count, then fails before the send.
-            profile = MockResponse(code = 500)
-            redeem()
-            // The grant is used elsewhere. The retry sends, and the answer is lost.
-            status = jsonResponse(fixture("claude/usage_cedar_ember.json").replaceLaunchWeekLeft(0))
-            profile = jsonResponse(fixture("claude/profile_max_20x.json"))
-            answer("unavailable")
-            redeem()
-
-            assertEquals(RedeemOutcome.Unconfirmed, resets.check(credentials(), "launch_week", KEY))
-        }
-
-    @Test
     fun `a check that finds the grant unchanged is still unconfirmed`() = runTest {
         answer("unavailable")
         redeem()
 
-        assertEquals(RedeemOutcome.Unconfirmed, resets.check(credentials(), "launch_week", KEY))
+        assertEquals(RedeemOutcome.Unconfirmed, resets.check(credentials(), SENT, KEY))
         assertEquals(1, redeemRequests().size)
     }
 
@@ -342,13 +320,7 @@ class ClaudeResetRedeemTest {
         redeem()
         status = MockResponse(code = 500)
 
-        assertEquals(RedeemOutcome.Unconfirmed, resets.check(credentials(), "launch_week", KEY))
-    }
-
-    @Test
-    fun `a check of a key that was never sent is unconfirmed`() = runTest {
-        assertEquals(RedeemOutcome.Unconfirmed, resets.check(credentials(), "launch_week", KEY))
-        assertTrue(redeemRequests().isEmpty())
+        assertEquals(RedeemOutcome.Unconfirmed, resets.check(credentials(), SENT, KEY))
     }
 
     @Test
@@ -378,6 +350,8 @@ class ClaudeResetRedeemTest {
         replaceFirst("\"resets_left\": 1", "\"resets_left\": $left")
 
     private companion object {
+        val SENT =
+            ResetTarget("launch_week", Instant.parse("2026-04-15T00:00:00Z"), availableBefore = 1)
         const val KEY = "8d0f6a52-4f0e-4a63-9b7c-2c1a3e9d5b10"
         const val ORGANIZATION = "00000000-0000-0000-0000-000000000002"
         const val STATUS_TARGET = "/api/oauth/usage?cedar_ember=1&skip_spend=1"

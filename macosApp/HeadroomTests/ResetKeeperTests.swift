@@ -100,9 +100,15 @@ struct ResetKeeperTests {
         #expect(tries.lost(now: expiry).count == 1)
     }
 
-    @Test(arguments: ["unconfirmed", "signInAgain", "ineligible", "cooldown"])
+    @Test(arguments: ["unconfirmed", "signInAgain", "ineligible", "cooldown", "blocked"])
     func aResetThatHeadroomGivesUpOnIsNeverSilent(outcome: String) {
         #expect(ResetNotices.outcome(result(outcome)) != nil)
+    }
+
+    /// It may have worked, so "it did not work" would be wrong.
+    @Test func aLostResetThatWasNeverConfirmedMayHaveBeenUsed() {
+        #expect(ResetNotices.lost(result("unconfirmed", again: true)).content.title.contains("may have been used"))
+        #expect(ResetNotices.lost(result("failed", again: true)).content.title.contains("expired"))
     }
 
     // MARK: Offering one

@@ -68,10 +68,10 @@ The owner checked the following operations with real accounts using the phone's 
 
 - Pools contain unexpired credits with `status = available`, ordered by earliest expiry.
   A reset refills the 5-hour and weekly limits.
-- The consume request names the earliest-expiring credit. Headroom associates that credit with the attempt key, so "Try again" targets it again.
-  If listing fails, the request omits the credit ID and lets the server choose.
+- The consume request names the earliest-expiring credit. The saved attempt holds that credit, so "Try again" targets it again.
+  If listing fails, Headroom sends nothing.
 - `reset` reports success. `already_redeemed` confirms an earlier request with the same key.
-  `nothing_to_reset` and `no_credit` end the attempt. Unknown responses retain the key for "Try again".
+  `nothing_to_reset` and `no_credit` end the attempt. Any other response leaves the attempt unconfirmed.
 
 ### Grok
 
@@ -79,11 +79,8 @@ The owner checked the following operations with real accounts using the phone's 
   Trailer frames use flag `0x80` and carry `grpc-status`. Trailers-only responses carry that status in HTTP headers.
 - `GrokResetProto` manually reads and writes protobuf messages.
   Field 10 contains tokens. Each token has `token_id` in field 10 and `validity_end`, a Timestamp, in field 30.
-- Grok redemption accepts no idempotency key. Headroom associates a token with each attempt key.
-  If a retry finds that token missing, Headroom treats the earlier request as successful.
-- `SharedPreferencesAttemptTargetStore` saves the association before sending redemption. Restarts therefore preserve the retry target.
-  It saves the latest 16 attempt keys and token IDs, without access tokens.
-  A failed disk write blocks redemption and allows retry with the same key.
+- Grok redemption accepts no idempotency key, so Headroom never sends an attempt twice. The saved attempt holds the chosen token's ID.
+  "Check again" lists the tokens. If the chosen token is gone before its expiry, the attempt used it.
 - gRPC status 16 or 7, or HTTP 401 or 403, requires sign-in again.
   gRPC status 8 or HTTP 429 reports rate limiting.
 
@@ -111,18 +108,17 @@ Claude grant redemption passed a real-account check. Claude has not published th
   At a limit, `clears` must include the exhausted limit. Headroom relies on server `usable_now` to check that condition.
   Other unusable grants or future `starts_at` values display "Not yet" (`NotUsableYet`). Confirmation stays disabled with an explanation.
 - `use_requires_limit: false` allows redemption at any time. Confirmation warns that redemption cannot be undone.
-- Before the first send for an attempt key, Headroom reads status and remembers `resets_left`.
-  It then reads the profile's organization. Failure to read either blocks redemption and allows retry with the same key.
+- Before it sends an attempt, Headroom reads status and saves `resets_left` with the attempt.
+  It also reads the profile's organization. If either read fails, Headroom sends nothing.
   A grant missing from status becomes ineligible without sending redemption.
 - `request_id` uses the attempt key. Claude accepts `^[A-Za-z0-9_-]{1,64}$`, which includes Headroom's UUID keys.
   Headroom converts other keys to hexadecimal SHA-256, preserving the same ID across retries.
 - `reset` reports success and `resets_left`. `already_used` confirms earlier success with the same `request_id`.
   `not_limited`, `cooldown` and `ineligible` consume no reset.
-  `unavailable` retains the key and offers "Check again". Unknown results retain the key for "Try again".
+  `unavailable` and unknown results leave the attempt unconfirmed.
   HTTP 429 reports rate limiting. HTTP 401 or 403 requires sign-in again.
 - "Check again" reads status without resending redemption. A lower `resets_left` than before the first send confirms success.
-  Other results remain unconfirmed. The original count lives only in memory, so a check after restart cannot confirm success.
-  A new confirmation within 10 minutes reuses `request_id`. Claude returns `already_used` if the earlier request succeeded.
+  Other results remain unconfirmed. The original count is saved with the attempt, so a check also works after a restart.
 - Logs replace the organization identifier with `{organization}` in `/api/organizations/{organization}/reset_rate_limits`.
   Logs include `result` and `reason` only as short codes. Other text becomes `other`.
 
@@ -138,11 +134,8 @@ Claude grant redemption passed a real-account check. Claude has not published th
   `expire_at` uses epoch milliseconds; Headroom also accepts seconds. Headroom omits expired cards.
   HTTP 401 or 403 requires another ZCode sign-in.
 - Before redemption, Headroom checks status. An empty pool returns "no credit" without using a card.
-  Retries skip that check if their attempt key already reached `use`.
-  A lost response for the last card leaves an empty pool; only the server can confirm whether the attempt succeeded.
-  Headroom forgets such keys only after a definite rejection of the first `use`: JSON `used: false`, HTTP 401 or HTTP 403.
-  `SharedPreferencesAttemptTargetStore` saves keys before `use`, preserving retries after restart.
-  It stores the latest 16 keys and pools, without tokens. Disk-write failure blocks `use` and permits retry with the same key.
+  Headroom never sends an attempt twice, and Z.AI offers no way to check one. An unconfirmed attempt stays open until
+  its card expires, or until the user goes on to another reset.
 - After redemption, `history/read` clears ZCode's shared "unread" flag across the user's plans.
   The request sends no body or target scope. Headroom logs failures without changing the successful redemption result.
 - Only tapping "Ask for a reset card" requests new cards. Headroom never polls this operation because Z.AI rate-limits accounts and ZCode already polls.
@@ -210,12 +203,38 @@ tells them to close the tab.
 
 ## Using a reset
 
-- The sheet creates one attempt key per confirmation. "Try again" reuses that key.
-- `ResetAttemptMemory` retains unsettled keys for 10 minutes per account and pool.
-  `SharedPreferencesResetAttemptStore` saves the account ID, pool, key and time before sending requests, preserving them after restart.
-  It stores no tokens.
-- Codex keeps credit associations only in memory. Its server's `already_redeemed` response protects retries after restart.
-  Grok saves token associations to disk because its server accepts no idempotency key.
+Headroom saves every attempt before it sends it, so a crash or a lost answer never leads to a second reset by mistake.
+
+1. `ResetRedeemer.prepare` chooses the exact reset. It uses nothing.
+2. `ResetAttempts` in `:core:model` saves the attempt: account, pool, key, time, and the chosen reset.
+   If the save fails, Headroom sends nothing.
+3. `ResetRedeemer.send` sends the attempt once. The HTTP client does not repeat this request by itself.
+
+There are three results:
+
+| Result | Meaning | What happens to the attempt |
+|---|---|---|
+| Used | The provider confirmed the reset. | It is kept as used until the reset expires. |
+| Nothing used | The provider gave one of its known refusals. | It is removed. "Try again" is a new attempt with a new key. |
+| Unconfirmed | No answer, or an answer that Headroom does not know. | It stays open. |
+
+An open attempt blocks other resets of the same account, also after a restart. The sheet then offers what is safe for the provider:
+
+| Provider | "Try again" | "Check again" | Why |
+|---|---|---|---|
+| Codex | Yes | No | The same key and credit can use only one reset. |
+| Claude, Grok | No | Yes | The list shows whether the reset is gone. |
+| Z.AI | No | No | Z.AI has no safe repeat and no way to check. |
+
+- "Use another reset" gives up on the open attempt. The next step warns that the last one may have been used.
+  Headroom gives up on it only after the user confirms.
+- An open attempt ends by itself when its reset expires. An attempt without an expiry date waits for the user.
+- A "no" to a repeated Codex request does not settle the attempt, as it says nothing about the first request.
+- `SharedPreferencesResetAttemptStore` on Android and `FileResetAttemptStore` on Apple devices store the attempts.
+  They store no sign-in tokens. Attempts from version 1.6 or earlier name no reset, so they stay open for 10 minutes and then end.
+- When the Mac uses a reset by itself, it uses only the one that is about to expire, and only one of those that expire together.
+  A reset that the user used by hand does not stop the others, once the provider's list shows that it is gone.
+  The Mac repeats a lost Codex request for that same reset, also when the list no longer shows it. It only checks Claude and Grok.
 - After success, `ResetCenter` waits 2 seconds (`ResetRefresh.DELAY`) and refreshes usage.
   The refill animation uses the new values.
 - Accounts with expired sign-ins show faded resets without actions.

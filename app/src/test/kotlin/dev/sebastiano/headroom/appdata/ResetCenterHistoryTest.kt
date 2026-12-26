@@ -3,8 +3,8 @@ package dev.sebastiano.headroom.appdata
 import dev.sebastiano.headroom.model.Account
 import dev.sebastiano.headroom.model.AccountState
 import dev.sebastiano.headroom.model.Provider
-import dev.sebastiano.headroom.model.QuotaErrorKind
 import dev.sebastiano.headroom.model.RedeemOutcome
+import dev.sebastiano.headroom.model.ResetAttempt
 import dev.sebastiano.headroom.model.ResetAttemptKey
 import dev.sebastiano.headroom.model.ResetAvailability
 import dev.sebastiano.headroom.model.ResetProvider
@@ -29,10 +29,15 @@ class ResetCenterHistoryTest {
     private val account = Account("c1", Provider.Codex, "me")
     private val key = ResetAttemptKey("key-1")
 
-    private class FakeProvider(
+    /** Keeps an unconfirmed attempt open, as the real provider does. */
+    private inner class FakeProvider(
         var redeemAnswer: RedeemOutcome,
         val checkAnswer: RedeemOutcome = RedeemOutcome.Unconfirmed,
     ) : ResetProvider {
+        private var open: ResetAttempt? = null
+
+        override fun openAttempt(account: Account): ResetAttempt? = open
+
         override suspend fun availability(account: Account): ResetAvailability =
             ResetAvailability.None
 
@@ -40,7 +45,11 @@ class ResetCenterHistoryTest {
             account: Account,
             poolId: String,
             attemptKey: ResetAttemptKey,
-        ): RedeemOutcome = redeemAnswer
+        ): RedeemOutcome {
+            val attempt = open ?: ResetAttempt(account.id, poolId, attemptKey.value, now, null)
+            open = attempt.takeIf { redeemAnswer == RedeemOutcome.Unconfirmed }
+            return redeemAnswer
+        }
 
         override suspend fun check(
             account: Account,
@@ -86,7 +95,7 @@ class ResetCenterHistoryTest {
     fun `a retry that confirms an earlier try records the time of the first try`() =
         runTest(UnconfinedTestDispatcher()) {
             val firstTry = now
-            val provider = FakeProvider(RedeemOutcome.Failed(QuotaErrorKind.Network))
+            val provider = FakeProvider(RedeemOutcome.Unconfirmed)
             val center = center(provider, backgroundScope)
 
             center.redeem(account, "credits", key)

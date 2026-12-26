@@ -4,6 +4,7 @@ import dev.sebastiano.headroom.model.QuotaErrorKind
 import dev.sebastiano.headroom.model.RedeemOutcome
 import dev.sebastiano.headroom.model.ResetDeadline
 import dev.sebastiano.headroom.model.ResetScope
+import dev.sebastiano.headroom.model.ResetTarget
 import dev.sebastiano.headroom.model.WindowKind
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -144,110 +145,57 @@ class GrokResetsTest {
     }
 
     @Test
-    fun `a retry whose token is gone reads as a reset that worked`() = runTest {
+    fun `preparing chooses the soonest token and uses nothing`() = runTest {
         server.enqueue(grpcAnswer(listOf(later, soon)))
-        server.enqueue(MockResponse(code = 502))
+
+        assertEquals(
+            ResetPreparation.Ready(
+                ResetTarget("tok-soon", expiresAt = soon.validUntil, availableBefore = 2),
+            ),
+            resets.prepare(credentials(), "grok", "key-1"),
+        )
+        assertEquals(1, server.requestCount)
+    }
+
+    private val sent = ResetTarget("tok-soon", expiresAt = soon.validUntil, availableBefore = 2)
+
+    @Test
+    fun `a check finds the token gone before its end, so it was used`() = runTest {
         server.enqueue(grpcAnswer(listOf(later)))
 
-        assertEquals(RedeemOutcome.Failed(QuotaErrorKind.Unknown), redeem())
-        assertEquals(RedeemOutcome.Success(resetsLeft = 1, replayed = true), redeem())
+        assertEquals(
+            RedeemOutcome.Success(resetsLeft = 1, replayed = true),
+            resets.check(credentials(), sent, "key-1"),
+        )
+        assertTrue(requests().none { it.target.endsWith("RedeemReset") })
     }
 
     @Test
-    fun `a retry addresses the token it pinned`() = runTest {
+    fun `a check that still finds the token, or no answer, stays unconfirmed`() = runTest {
         server.enqueue(grpcAnswer(listOf(later, soon)))
-        server.enqueue(MockResponse(code = 502))
-        server.enqueue(grpcAnswer(listOf(later, soon)))
-        server.enqueue(grpcAnswer(listOf(later)))
+        server.enqueue(MockResponse(code = 500))
 
-        redeem()
-        redeem()
-
-        val redeems = requests().filter { it.target.endsWith("RedeemReset") }
-        assertEquals(2, redeems.size)
-        redeems.forEach {
-            assertEquals(
-                GrpcWeb.dataFrame(GrokResetProto.redeemRequest("tok-soon")).toList(),
-                it.body?.toByteArray()?.toList(),
-            )
+        repeat(2) {
+            val outcome = resets.check(credentials(), sent, "key-1")
+            assertEquals(RedeemOutcome.Unconfirmed, outcome, "call $it")
         }
     }
 
-    private fun grokResets(pinned: AttemptTargetStore) =
-        GrokResets(KtorQuotaHttpClient(), FIXED_CLOCK, log, server.baseUrl(), pinned)
-
-    private fun redeemBodies(): List<List<Byte>> =
-        requests()
-            .filter { it.target.endsWith("RedeemReset") }
-            .map { it.body?.toByteArray()?.toList().orEmpty() }
-
     @Test
-    fun `a retry after a restart whose token is gone spends no second token`() = runTest {
-        val disk = MemoryAttemptTargetStore()
-        resets = grokResets(disk)
-        server.enqueue(grpcAnswer(listOf(later, soon)))
-        server.enqueue(MockResponse(code = 502))
-        assertEquals(RedeemOutcome.Failed(QuotaErrorKind.Unknown), redeem())
-
-        // The process was stopped: only what was saved is left. The first try had worked.
-        resets = grokResets(disk)
+    fun `a token that is gone after its end proves nothing`() = runTest {
         server.enqueue(grpcAnswer(listOf(later)))
+        val over = ResetTarget("tok-expired", expiresAt = expired.validUntil, availableBefore = 1)
 
-        assertEquals(RedeemOutcome.Success(resetsLeft = 1, replayed = true), redeem())
-        assertEquals(
-            listOf(GrpcWeb.dataFrame(GrokResetProto.redeemRequest("tok-soon")).toList()),
-            redeemBodies(),
-        )
+        assertEquals(RedeemOutcome.Unconfirmed, resets.check(credentials(), over, "key-1"))
     }
 
     @Test
-    fun `a retry after a restart addresses the token it pinned`() = runTest {
-        val disk = MemoryAttemptTargetStore()
-        resets = grokResets(disk)
-        server.enqueue(grpcAnswer(listOf(later, soon)))
-        server.enqueue(MockResponse(code = 502))
-        redeem()
+    fun `the request that uses a reset is never repeated by the HTTP client`() = runTest {
+        val http = FakeQuotaHttpClient { QuotaHttpResponse(500) }
 
-        // The first try did not work, and a token that expires sooner was added meanwhile.
-        val sooner = GrokResetToken("tok-sooner", Instant.parse("2026-04-04T00:00:00Z"))
-        resets = grokResets(disk)
-        server.enqueue(grpcAnswer(listOf(later, soon, sooner)))
-        server.enqueue(grpcAnswer(listOf(later, sooner)))
+        GrokResets(http, FIXED_CLOCK, log).send(credentials(), sent, "key-1")
 
-        assertEquals(RedeemOutcome.Success(resetsLeft = 2), redeem())
-        val soonRequest = GrpcWeb.dataFrame(GrokResetProto.redeemRequest("tok-soon")).toList()
-        assertEquals(listOf(soonRequest, soonRequest), redeemBodies())
-    }
-
-    @Test
-    fun `the saved pin holds only the attempt key and the token id`() = runTest {
-        val disk = MemoryAttemptTargetStore()
-        resets = grokResets(disk)
-        server.enqueue(grpcAnswer(listOf(later, soon)))
-        server.enqueue(MockResponse(code = 502))
-
-        redeem()
-
-        assertEquals(mapOf("key-1" to "tok-soon"), disk.saved)
-    }
-
-    @Test
-    fun `a pin that cannot be saved never sends the redeem`() = runTest {
-        val failing =
-            object : AttemptTargetStore {
-                override fun load(): Map<String, String> = emptyMap()
-
-                override fun save(targets: Map<String, String>) =
-                    throw java.io.IOException("disk full")
-            }
-        resets = grokResets(failing)
-        server.enqueue(grpcAnswer(listOf(later, soon)))
-
-        assertEquals(RedeemOutcome.Failed(QuotaErrorKind.Unknown), redeem())
-        assertEquals(
-            listOf("/prod_mc_billing.ConsumerUiSvc/GetRemainingResets"),
-            requests().map { it.target },
-        )
+        assertTrue(http.requests.single().sendOnce)
     }
 
     @Test
@@ -257,13 +205,14 @@ class GrokResetsTest {
                 grpcError(16) to RedeemOutcome.SignInAgain,
                 grpcError(7) to RedeemOutcome.SignInAgain,
                 grpcError(8) to RedeemOutcome.RateLimited(null),
-                grpcError(13) to RedeemOutcome.Failed(QuotaErrorKind.Unknown),
+                grpcError(13) to RedeemOutcome.Unconfirmed,
+                MockResponse(code = 502) to RedeemOutcome.Unconfirmed,
                 MockResponse(code = 401) to RedeemOutcome.SignInAgain,
                 MockResponse(code = 429) to RedeemOutcome.RateLimited(null),
                 MockResponse.Builder()
                     .code(200)
                     .body(Buffer().write(byteArrayOf(0, 0, 0, 0, 7, 1)))
-                    .build() to RedeemOutcome.Failed(QuotaErrorKind.Parse),
+                    .build() to RedeemOutcome.Unconfirmed,
             )
         expected.forEachIndexed { index, (answer, outcome) ->
             server.enqueue(grpcAnswer(listOf(soon)))

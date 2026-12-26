@@ -4,11 +4,14 @@ import dev.sebastiano.headroom.model.Account
 import dev.sebastiano.headroom.model.AskOutcome
 import dev.sebastiano.headroom.model.QuotaErrorKind
 import dev.sebastiano.headroom.model.RedeemOutcome
+import dev.sebastiano.headroom.model.ResetAttempt
 import dev.sebastiano.headroom.model.ResetAttemptKey
 import dev.sebastiano.headroom.model.ResetAvailability
 import dev.sebastiano.headroom.model.ResetPoolStatus
 import dev.sebastiano.headroom.model.ResetProvider
 import dev.sebastiano.headroom.model.ResetScope
+import dev.sebastiano.headroom.model.ResetTarget
+import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
@@ -54,7 +57,9 @@ class FakeResetProvider(
     private val askCalls = mutableMapOf<String, Int>()
     private val usedKeys = mutableSetOf<String>()
 
-    /** Every key sent to [redeem], in order: a retry must repeat the key it retries. */
+    private val open = mutableMapOf<String, ResetAttempt>()
+
+    /** Every key sent to [redeem], in order. An unconfirmed attempt is sent with its own key. */
     val sentKeys: MutableList<String> = mutableListOf()
 
     override suspend fun availability(account: Account): ResetAvailability? =
@@ -68,8 +73,10 @@ class FakeResetProvider(
         delay(latency.inWholeMilliseconds)
         sentKeys += attemptKey.value
         val script = scripts[account.id] ?: return RedeemOutcome.Unsupported
-        if (attemptKey.value in usedKeys)
+        if (attemptKey.value in usedKeys) {
+            open -= account.id
             return RedeemOutcome.Success(left(account), replayed = true)
+        }
         val call = redeemCalls.next(account.id)
         return when (script.redeems[call.coerceAtMost(script.redeems.lastIndex)]) {
             FakeRedeem.Succeed -> {
@@ -78,6 +85,9 @@ class FakeResetProvider(
             }
             FakeRedeem.Unconfirmed -> {
                 use(account, poolId, attemptKey)
+                val target = ResetTarget(poolId, expiresAt = null)
+                open[account.id] =
+                    ResetAttempt(account.id, poolId, attemptKey.value, Clock.System.now(), target)
                 RedeemOutcome.Unconfirmed
             }
             FakeRedeem.NothingToReset -> RedeemOutcome.NothingToReset
@@ -97,10 +107,17 @@ class FakeResetProvider(
     ): RedeemOutcome {
         delay(latency.inWholeMilliseconds / 2)
         return if (attemptKey.value in usedKeys) {
+            open -= account.id
             RedeemOutcome.Success(left(account), replayed = true)
         } else {
             RedeemOutcome.Unconfirmed
         }
+    }
+
+    override fun openAttempt(account: Account): ResetAttempt? = open[account.id]
+
+    override fun closeAttempt(account: Account, attemptKey: ResetAttemptKey) {
+        open -= account.id
     }
 
     override suspend fun askForMore(account: Account): AskOutcome {

@@ -7,6 +7,7 @@ import dev.sebastiano.headroom.model.ResetAvailability
 import dev.sebastiano.headroom.model.ResetDeadline
 import dev.sebastiano.headroom.model.ResetPool
 import dev.sebastiano.headroom.model.ResetScope
+import dev.sebastiano.headroom.model.ResetTarget
 import dev.sebastiano.headroom.model.WindowKind
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -20,22 +21,16 @@ import kotlinx.io.IOException
  * - `POST /prod_mc_billing.ConsumerUiSvc/RedeemReset` with a `token_id` uses one, and answers with
  *   the tokens still redeemable.
  *
- * The redeem call has no idempotency key of its own, so the token is pinned per attempt key: a
- * retry addresses the same token, and when that token is gone the earlier attempt worked. The pins
- * are saved in [pinnedStore] before the redeem goes out, so this holds after the app was stopped
- * too. A pin is the attempt key and the token id only. When the save fails, nothing is sent and the
- * redeem fails.
+ * The redeem call has no idempotency key of its own, so an attempt names one token, and is never
+ * sent again by itself: [check] finds out whether that token is gone.
  */
 internal class GrokResets(
     private val httpClient: QuotaHttpClient,
     private val clock: Clock,
     private val log: ResetLog,
     private val baseUrl: String = DEFAULT_BASE_URL,
-    pinnedStore: AttemptTargetStore = AttemptTargetStore.None,
 ) : ResetReader, ResetRedeemer {
     override val provider: Provider = Provider.Grok
-
-    private val pinnedTokens = AttemptTargets(pinnedStore)
 
     override suspend fun read(credentials: ProviderCredentials): ResetRead =
         when (val listed = list(credentials, attemptKey = null)) {
@@ -43,47 +38,61 @@ internal class GrokResets(
             is Answer.Failure -> ResetRead.Failed
         }
 
-    override suspend fun redeem(
+    override suspend fun prepare(
         credentials: ProviderCredentials,
         poolId: String,
         attemptKey: String,
+    ): ResetPreparation =
+        when (val listed = list(credentials, attemptKey)) {
+            is Answer.Failure -> ResetPreparation.Stopped(listed.outcome)
+            is Answer.Tokens ->
+                when (val next = listed.tokens.firstOrNull()) {
+                    null -> ResetPreparation.Stopped(RedeemOutcome.NoCredit)
+                    else ->
+                        ResetPreparation.Ready(
+                            ResetTarget(next.id, next.validUntil, listed.tokens.size),
+                        )
+                }
+        }
+
+    override suspend fun send(
+        credentials: ProviderCredentials,
+        target: ResetTarget,
+        attemptKey: String,
     ): RedeemOutcome {
-        val listed =
-            when (val answer = list(credentials, attemptKey)) {
-                is Answer.Tokens -> answer.tokens
-                is Answer.Failure -> return answer.outcome
-            }
-        val pinned = pinnedTokens[attemptKey]
-        val token =
-            if (pinned != null) listed.firstOrNull { it.id == pinned } else listed.firstOrNull()
-        if (token == null) {
-            // A pinned token that is gone was used by the earlier try of this attempt.
-            return if (pinned != null) {
-                RedeemOutcome.Success(resetsLeft = listed.size, replayed = true)
-            } else {
-                RedeemOutcome.NoCredit
-            }
-        }
         if (ResetDeadline.isOver()) return RedeemOutcome.Failed(QuotaErrorKind.Unknown)
-        try {
-            pinnedTokens.remember(attemptKey, token.id)
-        } catch (_: IOException) {
-            // Without the pin, a retry after a restart could address a second token.
-            return RedeemOutcome.Failed(QuotaErrorKind.Unknown)
-        }
-        return when (
-            val answer =
-                call(
-                    credentials,
-                    operation = "redeem",
-                    path = REDEEM_PATH,
-                    message = GrokResetProto.redeemRequest(token.id),
-                    attemptKey = attemptKey,
-                )
-        ) {
+        val answer =
+            call(
+                credentials,
+                operation = "redeem",
+                path = REDEEM_PATH,
+                message = GrokResetProto.redeemRequest(target.id),
+                attemptKey = attemptKey,
+                sendOnce = true,
+            )
+        return when (answer) {
             is Answer.Tokens -> RedeemOutcome.Success(resetsLeft = answer.tokens.size)
-            is Answer.Failure -> answer.outcome
+            // Only a refused sign-in and rate limiting clearly used nothing.
+            is Answer.Failure ->
+                if (answer.outcome is RedeemOutcome.Failed) RedeemOutcome.Unconfirmed
+                else answer.outcome
         }
+    }
+
+    /**
+     * The token was used when it is gone before its end. While it is still there, or after its end,
+     * nobody can tell: the list can be late, and a token that ended leaves it too.
+     */
+    override suspend fun check(
+        credentials: ProviderCredentials,
+        target: ResetTarget,
+        attemptKey: String,
+    ): RedeemOutcome {
+        val listed = list(credentials, attemptKey) as? Answer.Tokens
+        val isGone = listed != null && listed.tokens.none { it.id == target.id }
+        val hasEnded = target.expiresAt?.let { it <= now() } ?: true
+        return if (isGone && !hasEnded) RedeemOutcome.Success(listed.tokens.size, replayed = true)
+        else RedeemOutcome.Unconfirmed
     }
 
     private suspend fun list(credentials: ProviderCredentials, attemptKey: String?): Answer =
@@ -96,6 +105,7 @@ internal class GrokResets(
         path: String,
         message: ByteArray,
         attemptKey: String?,
+        sendOnce: Boolean = false,
     ): Answer {
         val url = "$baseUrl$path"
         val resetCall = ResetCall(log, provider, operation, url)
@@ -109,6 +119,7 @@ internal class GrokResets(
                         method = "POST",
                         headers = headers(credentials.accessToken),
                         binaryBody = BinaryBody(GrpcWeb.dataFrame(message)),
+                        sendOnce = sendOnce,
                     ),
                 )
             } catch (_: IOException) {
@@ -117,7 +128,7 @@ internal class GrokResets(
         if (response.statusCode != HTTP_OK) {
             resetCall.done("HTTP ${response.statusCode}$suffix")
             return Answer.Failure(
-                redeemFailureFor(response.statusCode, retryAfter(response.headers, now())),
+                readFailureFor(response.statusCode, retryAfter(response.headers, now())),
             )
         }
         val bytes = response.binaryBody?.bytes ?: response.body.encodeToByteArray()

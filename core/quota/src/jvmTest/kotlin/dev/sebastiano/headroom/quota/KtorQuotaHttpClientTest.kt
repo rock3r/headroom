@@ -13,6 +13,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.test.runTest
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
+import mockwebserver3.SocketEffect
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -342,5 +343,46 @@ class KtorQuotaHttpClientTest {
         } finally {
             httpClient.close()
         }
+    }
+
+    private fun sendOnce() =
+        QuotaHttpRequest(
+            url = server.url("/redeem").toString(),
+            method = "POST",
+            body = "{}",
+            sendOnce = true,
+        )
+
+    @Test
+    fun `a request to send once does not follow a redirect`() = runTest {
+        server.enqueue(MockResponse.Builder().code(307).addHeader("Location", "/moved").build())
+        server.enqueue(MockResponse(code = 200, body = "done"))
+
+        assertEquals(307, client.execute(sendOnce()).statusCode)
+        assertEquals(1, server.requestCount)
+    }
+
+    @Test
+    fun `a request to send once is not repeated when the server says to retry now`() = runTest {
+        server.enqueue(MockResponse.Builder().code(503).addHeader("Retry-After", "0").build())
+        server.enqueue(MockResponse(code = 200, body = "done"))
+
+        assertEquals(503, client.execute(sendOnce()).statusCode)
+        assertEquals(1, server.requestCount)
+        assertEquals("{}", server.takeRequest().body?.utf8())
+    }
+
+    @Test
+    fun `a request to send once is not sent again when the connection is lost`() = runTest {
+        server.enqueue(MockResponse(code = 200, body = "done"))
+        server.enqueue(
+            MockResponse.Builder().onResponseStart(SocketEffect.CloseSocket()).build(),
+        )
+        server.enqueue(MockResponse(code = 200, body = "done twice"))
+        // OkHttp repeats a request only when an open connection from before turns out to be dead.
+        client.execute(sendOnce())
+
+        assertFailsWith<IOException> { client.execute(sendOnce()) }
+        assertEquals(2, server.requestCount)
     }
 }

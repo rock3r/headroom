@@ -21,6 +21,9 @@ struct RedeemFinished: View {
             if step.outcome == "success" && account.isRefreshing {
                 ProgressView("Updating your usage…")
             }
+            if step.canUseAnother {
+                Button("Use another reset", action: model.headroom.resets.redeem.useAnother)
+            }
             HStack {
                 Spacer()
                 Button(step.outcome == "success" ? "Done" : "Close", action: onClose)

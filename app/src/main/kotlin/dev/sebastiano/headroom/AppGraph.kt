@@ -31,8 +31,6 @@ import dev.sebastiano.headroom.model.InMemorySettingsRepository
 import dev.sebastiano.headroom.model.NoResets
 import dev.sebastiano.headroom.model.PromptDismissals
 import dev.sebastiano.headroom.model.QuotaRepository
-import dev.sebastiano.headroom.model.ResetAttemptMemory
-import dev.sebastiano.headroom.model.ResetAttemptStore
 import dev.sebastiano.headroom.model.ResetEventLog
 import dev.sebastiano.headroom.model.ResetProvider
 import dev.sebastiano.headroom.model.SettingsRepository
@@ -118,8 +116,6 @@ class AppGraph(
     /** The reset island: its accessibility service's state, and the Try button. */
     val resetIsland: ResetIslandAccess = ResetIslandAccess.Unavailable,
     resetProvider: ResetProvider = NoResets,
-    /** Keeps the keys of unsettled redeem attempts across restarts. */
-    resetAttempts: ResetAttemptStore = ResetAttemptStore.None,
     /** Where the resets are read in the background. */
     resetScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
     val tileAdder: TileAdder = TileAdder.Unavailable,
@@ -148,9 +144,6 @@ class AppGraph(
             clock = clock,
             recordRedeem = resetEvents::redeemed,
         )
-
-    /** The keys of unsettled redeem attempts, so a retry never uses a second reset. */
-    val resetMemory: ResetAttemptMemory = ResetAttemptMemory(clock, store = resetAttempts)
 
     val homeViewModelFactory: ViewModelProvider.Factory = viewModelFactory {
         initializer {
@@ -316,7 +309,6 @@ class AppGraph(
                             prototypeTools?.resetProvider(clock(), demoAccounts::resetOnServer)
                                 ?: NoResets,
                     ),
-                resetAttempts = data?.resetAttempts ?: ResetAttemptStore.None,
                 resetScope = scope,
                 tileAdder = StatusBarTileAdder(context.applicationContext),
                 tileSettings = tileSettings,
