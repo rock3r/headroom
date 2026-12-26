@@ -4,23 +4,35 @@
 The product decisions are in the epic, [rock3r/headroom#122](https://github.com/rock3r/headroom/issues/122). This document says how to build its first milestone.
 
 Milestone 1 is a hub on Linux that owns the accounts, reads the quotas and uses the resets, and a Mac app that connects to it over the local network or Tailscale.
-Android, iOS, Cloudflare Access and push come later. The protocol must leave room for them.
+Android, iOS, Cloudflare Access and push come later.
 
 ## Summary
 
-- The hub is a JVM server built with Ktor and Netty. It reuses `:core:model`, `:core:quota`, `:core:auth` and `:core:storage`.
-- Apps talk to it with JSON over HTTPS. They get live changes through server-sent events (SSE).
-- The hub makes its own certificate. The pairing link carries the certificate's fingerprint, and the app accepts only that certificate. A test on macOS confirmed that this works for IP addresses and `.local` names, but not for other names.
-- A reset attempt is written to the database before anything is sent. After a crash, the hub checks an attempt but never sends it again by itself.
-- Updates are signed with a new Ed25519 key. A new version contacts no provider until it has proved that it starts, because after that point going back is not safe.
+- The hub is a JVM server built with Ktor and Netty. It reuses `:core:model`, `:core:quota`, `:core:auth` and `:core:storage`, and keeps everything in one SQLite database.
+- Apps talk to it with JSON over HTTPS. The hub sends its whole state each time something changes, through server-sent events (SSE).
+- The hub makes its own certificate, and the app accepts only that one. A test on macOS confirmed that this works for IP addresses and `.local` names.
+- **Resets:** the hub chooses the exact reset, saves that choice, and only then sends the request. If it cannot know what happened, it stops and asks the user.
+- **Accounts:** at each moment, either the app or the hub owns an account. Only the owner contacts the provider.
+- **Updates:** a new version contacts no provider until it has proved that it works. After that, the hub never goes back to old data.
+
+## Rules that must always hold
+
+Each later section must follow these rules. The [tests](#tests) check them.
+
+1. One decision uses at most one reset. This holds across retries, restarts, updates, moves, and two devices that act at the same time.
+2. A request that may have used a reset is never treated as failed. It is `Unconfirmed` until there is proof.
+3. The hub never sends an unconfirmed attempt again by itself.
+4. Only one party uses a sign-in. If the owner is not certain, nobody uses it.
+5. Provider tokens go into the hub, and never come out.
+6. After a new version has contacted a provider, older data is never restored by the hub.
 
 ## Modules
 
 | Module | Kind | Contents |
 |---|---|---|
 | `:hub:protocol` | Kotlin Multiplatform | Message types, version rules, pairing link format. No dependency on `:core` modules |
-| `:hub:client` | Kotlin Multiplatform | The app's side: pinned connection, live state, and hub versions of the app's repository, reset provider and sign-in controller |
-| `:hub:server` | JVM | The server, dashboard, scheduler and hub database |
+| `:hub:client` | Kotlin Multiplatform | The app's side: pinned connection, live state, and hub versions of the app's controllers |
+| `:hub:server` | JVM | The server, dashboard, scheduler and database |
 | `:hub:launcher` | JVM, no dependencies | Checks, starts and rolls back versions of the server |
 
 The messages are separate types, not the classes of `:core:model` or the database entities. Those can then change without breaking the protocol.
@@ -29,45 +41,44 @@ The messages are separate types, not the classes of `:core:model` or the databas
 
 | Where | Change | Why |
 |---|---|---|
-| `:core:storage` | Add `openHeadroomStorage` for the JVM, with the bundled SQLite | Today the JVM target opens a database only in tests |
-| `:core:storage` | Add export and import of an account with its history | Accounts move from an app to the hub |
-| `:core:auth` | Split `BrowserSignIn` in two: the part with the PKCE verifier and the code exchange, and the part that listens on `localhost` | The first part runs on the hub, the second in the app |
+| `:core:quota` | Split `redeem()` into **prepare** and **send**. See [Resets](#resets) | Today Codex and Grok choose the reset inside `redeem()`, so the hub could not save the choice first |
+| `:core:quota` | Return "used", "not used" or "unknown" from **send** | Today `Failed` can mean that nothing was used, or that the answer could not be read |
+| `:core:storage` | Add a JVM opener with the bundled SQLite. Let the repositories work with a database class that the hub defines | Today the JVM target opens a database only in tests, and the hub needs its own tables in the same database |
+| `:core:storage` | Add a strict export of an account | The current reads treat an unreadable sign-in or file as missing |
+| `:core:auth` | Split `BrowserSignIn`: the PKCE verifier and code exchange in one part, the `localhost` listener in the other. Let the listener reserve its port before it knows `state` | The first part runs on the hub, the second in the app |
+| `:shared` | Put sign-in, account changes and reset actions behind interfaces that do not return tokens | `Headroom` builds `SignInManager` and `RealSignInController` itself, and their sessions return a `TokenSet` to the app |
 | `:shared` | Move the rules of `HeadroomAutoResets` that do not concern the screen to common code outside `:shared` | The hub needs them without the app's screen state |
-| `:shared` | Let `Headroom` run on either local parts or hub parts | `HeadroomParts` already takes most of these as interfaces. `SignInManager` is still built inside `Headroom`, and must become a part too |
 
 The bundled SQLite library has Linux builds for x64 and arm64. Both need glibc, so the container image cannot use Alpine.
 
 ## Protocol
 
+### The part that never changes
+
+An app must be able to recognise and update a hub of any age. So these parts can never change:
+
+| Part | Content |
+|---|---|
+| `GET /hello`, no sign-in | `product`, `hubId`, `hubVersion`, `protocol.major`, `protocol.minor`, `canUpdate` |
+| `POST /update`, device token | Empty body. Starts an update to the newest release. Answers `202`, or `409` when one is already running |
+| `GET /update`, device token | `state`, `targetVersion`, `message`. `state` is `idle`, `downloading`, `waiting`, `restarting` or `failed`. An unknown value counts as "in progress" |
+| Errors | `401` for a token that is not valid, `403` when this device may not do it |
+| Sign-in | The header `Authorization: Bearer <device token>` |
+| Certificate check | The SHA-256 fingerprint from the pairing link |
+
+A new Mac app may meet an old hub that it has never paired with. It then has no token, and cannot call `/update`. The app shows the hub's version and asks the user to update the hub in its dashboard. The dashboard belongs to the hub, so it always works with the hub's own version.
+
 ### Version check
 
-`GET /hello` is the first call on every connection. It needs no sign-in.
-
-```json
-{
-  "product": "headroom-hub",
-  "hubId": "7c0e…",
-  "hubVersion": "1.7.0",
-  "protocol": { "major": 1, "minor": 3 }
-}
-```
+`GET /hello` is the first call on every connection. The app then checks that `hubId` is the hub it paired with, before it sends its token.
 
 | Hub compared with the app | What the app does |
 |---|---|
 | Same major version, minor version high enough | Connects |
-| Same major version, minor version below what the app needs | Refuses, and offers to update the hub |
-| Lower major version | Refuses, and offers to update the hub |
+| Lower major version, or minor version below what the app needs | Refuses, and offers to update the hub |
 | Higher major version | Refuses, and asks the user to update the app |
 
-A minor version can only add things: new endpoints, new optional fields, new capability names. Both sides ignore what they do not know.
-Removing something, or changing what it means, needs a new major version.
-
-**These parts can never change**, because an app must be able to update a hub of any age:
-
-- `GET /hello` and its fields
-- `POST /update` and `GET /update`
-- The header `Authorization: Bearer <device token>`
-- How the app checks the hub's certificate
+A minor version can only add things. Both sides ignore what they do not know. Removing something, or changing what it means, needs a new major version.
 
 ### Endpoints
 
@@ -75,51 +86,47 @@ All of these need a device token, except `POST /v1/pair`.
 
 | Endpoint | Use |
 |---|---|
-| `POST /v1/pair` | Exchange a pairing code for a device token |
-| `DELETE /v1/device` | Unpair this device |
-| `GET /v1/state` | All accounts, with quotas, resets and capabilities |
-| `GET /v1/events` | Live changes, as SSE |
-| `POST /v1/refresh` | Sync one account or all |
-| `GET /v1/accounts/{id}/history` | Usage history of one window |
-| `GET /v1/reset-events` | Resets that were used or expired |
-| `PATCH`, `DELETE /v1/accounts/{id}` | Rename or remove an account |
-| `PUT /v1/accounts/order` | Set the order of the accounts |
+| `POST /v1/pair`, `DELETE /v1/device` | Pair and unpair this device |
+| `GET /v1/events` | The state, and each change to it, as SSE |
+| `GET /v1/notices?after={number}` | Messages that the user must not miss |
+| `POST /v1/refresh` | Sync one account or all. Only for a refresh that the user asked for |
+| `GET /v1/accounts/{id}/history`, `GET /v1/reset-events` | Usage history, and used or expired resets |
+| `PATCH`, `DELETE /v1/accounts/{id}`, `PUT /v1/accounts/order` | Rename, remove and sort accounts |
 | `PUT /v1/accounts/{id}/resets/attempts/{key}` | Use a reset |
-| `GET /v1/accounts/{id}/resets/attempts/{key}` | Read what became of an attempt |
-| `POST /v1/accounts/{id}/resets/attempts/{key}/check` | Ask the provider about an attempt that is not confirmed |
-| `POST /v1/accounts/{id}/resets/ask` | Ask Z.AI for another reset |
+| `POST …/attempts/{key}/check`, `/retry`, `/close` | Deal with an unconfirmed attempt |
+| `PUT /v1/accounts/{id}/resets/asks/{key}` | Ask Z.AI for another reset |
 | `GET`, `PUT /v1/settings` | Automatic resets, sync interval and history length |
-| `POST /v1/sign-ins`, then `/{id}/…` | Sign in to a provider. See [Provider sign-in](#provider-sign-in) |
-| `POST /v1/moves`, then `/{id}/…` | Move accounts to the hub. See [Moving accounts](#moving-accounts) |
+| `POST /v1/sign-ins`, then `/{id}/…` | Sign in to a provider |
+| `PUT /v1/moves/{id}`, then `/commit`, `/abort` | Move accounts to the hub |
 
-### Live changes
+### Live state
 
-When an app connects to `/v1/events`, the hub first sends the whole state. After that it sends the new state of an account each time it changes, and the state of each reset attempt.
-An app that reconnects gets the whole state again. The hub does not replay old messages, so an app can never apply them in the wrong order or miss one.
+Each SSE message holds the whole state for this device: accounts, quotas, resets, open attempts, settings, capabilities and the number of the newest notice. History is not included.
+The app replaces what it had. There are no partial changes, so none can be lost or applied in the wrong order. A household has few accounts, so the messages stay small.
 
-The hub sends a comment every 20 seconds. An app that hears nothing for 60 seconds shows the hub as unreachable and connects again.
+The hub registers the listener before it reads the first state. A change in between then causes one extra message, not a lost one.
+The hub sends a comment every 20 seconds. After 60 seconds of silence the app shows the hub as unreachable and connects again.
 Unpairing a device closes its stream at once.
 
-Messages that must not be missed, such as "Headroom used a reset", are notices with a growing number. The hub keeps them for 30 days. The app sends the number of the last one it showed, so a Mac that was asleep still gets them.
+Notices, such as "Headroom used a reset", have a growing number and are kept for 30 days. Each app remembers the last number it showed. If the app was away for longer, it says that older messages are gone.
 
 ### Capabilities
 
 The hub sends a list of names for each account, and one for the hub itself.
 
 - **Account:** `refresh`, `useReset`, `askForReset`, `signInAgain`, `rename`, `remove`, `linkZCode`, `linkCursor`
-- **Hub:** `addAccount`, `moveAccounts`, `changeSettings`, `updateHub`
+- **Hub:** `addAccount`, `sortAccounts`, `moveAccounts`, `changeSettings`, `updateHub`
 
-A name is in the list when the provider supports it **and** this device may do it. The dashboard sets what each device may do.
-The hub checks this again on every request and answers `403` when it is not allowed.
+A name is in the list when the provider supports it **and** this device may do it. The dashboard sets what each device may do. The hub checks this again on every request.
 
-If the hub sends an account of a provider that the app does not know, the app shows its name and asks the user to update Headroom.
+The current reset screens decide from the pool alone whether a reset can be used. They must also look at the capability.
+If the app does not know an account's provider, it shows the account's name and asks the user to update Headroom. The current `Account` type cannot hold such an account, so the app keeps it in a separate list.
 
 ## Connection security
 
 ### The hub's certificate
 
-At first start the hub makes a P-256 key and a self-signed certificate. The key is stored encrypted, like the other secrets.
-The pairing link has the SHA-256 fingerprint of the certificate. The app accepts exactly that certificate and does not check its name or dates.
+At first start the hub makes a P-256 key and a self-signed certificate. The app accepts exactly the certificate whose SHA-256 fingerprint was in the pairing link. It does not check the name or the dates, and it follows no redirects.
 
 We tested this on macOS with a small signed app bundle, `URLSession` and no exceptions in `Info.plist`:
 
@@ -131,240 +138,349 @@ We tested this on macOS with a small signed app bundle, `URLSession` and no exce
 | Tailscale IP address (`100.x`) | Connects | Refused |
 | Public DNS name that points to `127.0.0.1` | **Refused by macOS** | Refused |
 
-So pairing uses IP addresses and `.local` names for the hub's own certificate.
-A full DNS name, such as a Tailscale `ts.net` name, needs a certificate that macOS already trusts. The app then uses the normal check instead of the fingerprint.
-The link marks each address as `pinned` or `trusted`. The app never falls back from one to the other.
-
-The same test is still needed on iOS and Android before milestone 2. It is also not yet tested through Ktor's Darwin engine, which has a hook for this check.
+So milestone 1 supports IP addresses and `.local` names only. Full DNS names, such as Tailscale's `ts.net`, need a certificate that macOS already trusts. That is a second way to prove who the hub is, and belongs with Cloudflare Access in milestone 2.
+If the hub's certificate changes, every device must pair again.
 
 ### Pairing
 
-1. The user selects **Add device** in the dashboard. The hub makes a random 128-bit code. It works once, for 10 minutes. Only its hash is stored.
-2. The dashboard shows a link: `headroom://pair#v=1&hub=<id>&name=<name>&code=<code>&pin=<fingerprint>&at=<addresses>`. It also shows the text to paste.
-3. The app shows the hub's name, address and fingerprint, and asks for confirmation. It contacts nothing before that, because any web page can open such a link.
-4. The app sends the code and a device name, and gets a device token: 256 random bits. The Mac keeps the token in the Keychain. The hub stores only its hash.
+Any web page can open a `headroom://` link, and another app can register the same link type. So a link alone must not be enough to connect, on either side.
 
-If the answer is lost, the code is spent. The user makes a new one, and removes the unused device in the dashboard.
+1. The user selects **Add device** in the dashboard. The hub makes a random 128-bit code. It works once, for 10 minutes. Only its hash is stored.
+2. The dashboard shows a link with the hub's ID, addresses, code and certificate fingerprint. It also shows the text to paste.
+3. The app shows the hub's address and asks for confirmation. It contacts nothing before that.
+4. The app sends the code, a device name and a random value. The hub creates the device with **no permissions**, and returns a device token of 256 random bits.
+5. Both sides calculate the same six-digit number from the hub ID, the fingerprint, the code and the app's random value. The dashboard shows it next to the new device. The user types it into the app, and then selects **Approve** in the dashboard.
+6. Only now does the device get permissions, and only now does the app offer to move accounts.
+
+If an attacker sends a link to their own hub, the user's dashboard shows no new device and no number. If another app steals the link, the user's Mac cannot pair, so nothing on it asks for a number, and the user must not approve the device.
+One risk stays: an attacker can show a link **and** a number, and persuade the user to type it. The app therefore says that the number must come from the user's own dashboard. Before a move it shows the hub's address again and says that it will receive all sign-ins.
+
+The Mac keeps the token in the Keychain. The hub stores only its hash.
 
 ### Dashboard
 
 The dashboard is a set of pages made on the server, with little JavaScript. It uses the same port and certificate as the API.
-A browser warns about the hub's own certificate. The hub prints the fingerprint in its log, so the user can compare it. Users can also supply their own certificate.
+A browser warns about the hub's own certificate. The hub prints the fingerprint in its log, so the user can compare it before typing a password.
 
-- **First setup:** the hub prints a setup code in its log. The user enters it and chooses a password. Without the code nobody can claim the hub.
-- The hub refuses first setup from public IP addresses. This is only an extra check. In a container the hub can see the address of the container network instead of the real one, so the code is the real protection.
+- **First setup:** the hub prints a random 128-bit setup code in its log. It is valid for 30 minutes and works once. A restart makes a new one, until setup is done.
+- **Local network only:** during setup, the hub refuses public source addresses, public addresses in the `Host` header, and requests with proxy headers. This stops mistakes. It is not proof: a container can see only the address of its own network, and an attacker can write any `Host`. The code is the real protection.
 - **Password:** stored with PBKDF2-HMAC-SHA256, 600,000 rounds. Wrong passwords cause growing delays.
-- **Session:** a cookie with `HttpOnly`, `Secure` and `SameSite=Strict`. Requests that change something also need a matching `Origin`.
-- The hub accepts only its own addresses in the `Host` header. This stops DNS rebinding attacks.
+- **Session:** a new random ID at each sign-in, in a cookie with `HttpOnly`, `Secure` and `SameSite=Strict`. It ends after 12 hours or at sign-out. Requests that change something also need a matching `Origin`. A device token never opens the dashboard.
+- **Content:** names of accounts and devices come from outside. The pages escape all values, and the content security policy allows no inline scripts.
+- After setup, the hub accepts only its own addresses in the `Host` header. This stops DNS rebinding attacks.
 
 ## Secrets
 
 Each secret is encrypted with AES-256-GCM, a new random nonce each time, and the hub's 256-bit master key. The record's type and ID are part of the check, so an encrypted value cannot be moved to another record.
-This covers provider credentials and the certificate's private key.
 
-| Host | Where the master key comes from |
-|---|---|
-| systemd | `LoadCredentialEncrypted=`. The hub reads the file in `$CREDENTIALS_DIRECTORY` |
-| Docker or Podman | A secret file. Compose mounts it at `/run/secrets/<name>` |
+This covers everything that gives access: provider credentials with their extra fields, ZCode and Cursor sign-ins, sign-ins in progress, moves that are not finished, and the certificate's private key. They are encrypted **before** they are first written. The hub writes no secrets to temporary files.
 
-The install script runs `systemd-creds encrypt` with its default, `auto`. systemd documents that this uses the TPM2 chip together with a key on the host, or only the host key when there is no TPM2 chip.
-`systemd-creds` exists since systemd 250. On older systems the install script stops and explains the choice to the user: upgrade, or use a plain key file that only root can read.
+| Host | Where the master key comes from | Somebody has the database or a backup | Somebody has the whole disk |
+|---|---|---|---|
+| systemd with TPM2 | `LoadCredentialEncrypted=` | Protected | Protected |
+| systemd without TPM2 | `LoadCredentialEncrypted=` | Protected | **Not protected**: the host's key is on the same disk |
+| Docker or Podman | A mounted secret file | Protected, if the backup does not include the file | **Not protected**, if the file is on the same disk |
 
+The last column follows from where the keys are stored. The epic promises protection for stolen disks, and that is true only with TPM2, with a key on another disk, or with disk encryption. The setup guide must say this.
+
+- `systemd-creds` exists since systemd 250. On an older system the install script stops, and offers no weaker way.
 - Without a master key, the hub does not start. It never makes one by itself.
 - The hub stores a check value. With the wrong key it stops, and changes nothing.
 - When the key is lost, the sign-ins are lost too. The history is not encrypted and stays.
-- The hub warns when the key file is in the data folder. It cannot find every bad setup, such as a backup that includes both.
-- The kernel's own keyring is not an option in containers. Docker's default security profile blocks it.
+- The hub warns when the key file is in the data folder.
 
-Logs never contain tokens, codes, pairing links or account labels. The existing `ResetLogRedaction` rules apply.
+The log uses a list of fields that may be written, and leaves out all others. It never contains the bodies or query strings of pairing, move and sign-in requests. The one secret that is printed on purpose is the setup code.
 
 ## Data
 
-The hub uses two SQLite databases in its data folder:
+The hub uses **one** SQLite database. It has the existing tables for accounts, snapshots, history and reset events, and the hub's own tables for devices, credentials, attempts, automatic use, moves, notices and settings.
+One transaction can then cover a used reset and its history event, or a whole move. The hub's tables are defined in `:hub:server`, so the apps' database does not get them.
 
-- `headroom.db`: the existing database, with accounts, snapshots, history and reset events.
-- `hub.db`: devices, encrypted credentials, reset attempts, moves, notices and settings.
+- SQLite runs with `synchronous=FULL`, so a saved attempt also survives a power failure.
+- A lock file stops a second hub process from using the same folder.
+- The credential table implements the `TokenStore` contract. It keeps the last revision number after a delete, because revisions may only grow.
 
-Two files keep hub tables out of the apps' database. The cost is that one transaction cannot cover both, so each operation that touches both must be safe to repeat.
-A lock file stops a second hub process from using the same folder.
+### Refreshing sign-ins
 
-The credential table implements the existing `TokenStore` contract. It keeps the last revision number after a delete, because the contract says that revisions only grow.
+Some providers replace the refresh token each time it is used. If the new token is lost, the sign-in is lost.
+
+- One component on the hub refreshes sign-ins, with one lock per credential. ZCode and Cursor sign-ins use it too.
+- A refresh that has started always runs to its end and saves the result, also when the caller has gone or stopped waiting.
+- If the hub stops between the provider's answer and the save, the new token is gone. No design can fully prevent this. The hub then shows that the account needs a new sign-in.
 
 ## Syncing
 
-One scheduler syncs all accounts, at the interval in the hub's settings. The default is the Mac app's default. It follows the Mac app's current rules: it also syncs right after a limit resets, and retries a failed sync once after a short wait.
-Many devices that ask for a refresh of the same account share one request to the provider.
+One scheduler on the hub syncs all accounts. The interval is in the hub's settings, with the Mac app's default, and can be "only when I ask".
+It also syncs an account 15 seconds after one of its limits resets, and retries an account that failed once, after 90 seconds. Today's Mac app retries only when no account got new numbers, so this rule is new.
+
+In hub mode the Mac app's own scheduler is off. After sleep or a network change, the app only connects again. Three Macs that wake up then cause no requests to providers.
 
 ## Resets
 
-### An attempt
+### What is different from today
 
-The app makes the attempt key, as it does today, and sends `PUT …/attempts/{key}` with the pool. The key makes the request safe to repeat: the same key always means the same attempt.
+The apps' current code is made for one device and a short time. Five parts of it are not safe enough for a hub:
+
+| Today | What could go wrong on a hub |
+|---|---|
+| Codex and Grok choose the reset inside `redeem()` | The choice cannot be saved before it is used |
+| `AttemptTargets` keeps the newest 16 attempts for all accounts of a provider | An older attempt loses its target. A retry could then use a second reset |
+| `ResetAttemptMemory` forgets a key after 10 minutes | A later request could use a second reset |
+| `Failed` includes answers that could not be read | The hub would try again, although the reset may be gone |
+| If Codex's list cannot be read, the request goes out without a credit ID | An automatic attempt could use a reset that expires much later |
+
+### Prepare, save, send
+
+1. **Prepare.** The hub reads the provider's current resets and chooses one. For automatic use, it must be the reset that is about to expire. If the hub cannot be sure of that, it does not go on.
+2. **Save.** It writes the attempt with its key, account, pool, the chosen reset and its expiry.
+3. **Send.** It checks the time once more and sends exactly what it saved. HTTP retries and redirects are off for this request.
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Accepted: saved to hub.db
-    [*] --> Refused: not allowed, or account busy
-    Accepted --> Sending: saved before the request
-    Sending --> Done: provider answered
-    Sending --> Unconfirmed: answer lost, or hub restarted
-    Unconfirmed --> Done: check found the answer
-    Unconfirmed --> Sending: user tries again, same key
+    [*] --> Prepared: target saved
+    Prepared --> Sending: saved before the request
+    Prepared --> NotUsed: too late, or hub restarted
+    Sending --> Used: provider confirmed it
+    Sending --> NotUsed: provider clearly said no
+    Sending --> Unconfirmed: anything else, or hub restarted
+    Unconfirmed --> Used: proof found
+    Unconfirmed --> NotUsed: proof found
+    Unconfirmed --> Sending: user retries, same key and target
+    Unconfirmed --> Closed: user closes it, or the reset has expired
 ```
 
-- One attempt at a time per account. Other requests get `Refused` with the reason `busy`.
-- The hub saves `Sending`, and what the attempt addresses, before it contacts the provider. If it cannot save, it does not send.
-- After a restart, each attempt in `Sending` becomes `Unconfirmed`. The hub checks it, and never sends it again by itself.
-- While an account has an unconfirmed attempt, the hub starts no new attempt for it.
-- Attempts are kept for 90 days.
+Only answers on a fixed list for each provider count as "clearly said no". Everything else is `Unconfirmed`: timeouts, server errors, and answers that the hub does not understand.
 
-Three parts of today's app are not enough for the hub, so the hub does not use them as they are:
+### Two devices, one decision
 
-| Today | Problem on the hub |
-|---|---|
-| `ResetAttemptMemory` forgets a key after 10 minutes | A later request could use a second reset |
-| The files with attempt keys count as empty when they cannot be read | A damaged file would lose the keys without a word |
-| Codex's credit and Claude's earlier reset count live only in memory | After a restart, the hub could not tell what an attempt did |
+A key protects against sending the same request twice. It does not help when two people confirm on two Macs, because each Mac makes its own key.
 
-The hub keeps all of this in `hub.db`. For this, `:core:quota` needs a store for the Codex and Claude values, like the ones for Grok and Z.AI.
+So each pool in the state has a **ticket**, a random value. A request must include the ticket that the user saw. The hub makes a new ticket when an attempt starts sending, and when a sync finds other resets than before.
+A request with an old ticket is refused. The app shows the new numbers and asks again.
+
+- An account handles one attempt at a time. Other requests are refused as `busy`.
+- After a used reset, the account takes no new attempt until a sync that started later has succeeded. Automatic use also waits at least three minutes, as today.
+- While an account has an unconfirmed attempt, it takes no new one.
+- The same key with the same content returns the saved attempt, and sends nothing. The same key with other content is an error.
+
+### Unconfirmed attempts
+
+What the hub can find out depends on the provider:
+
+| Provider | Check without using anything | Retry with the same key |
+|---|---|---|
+| Claude | The grant has fewer resets than before | Safe: the answer is `already_used` |
+| Codex | Not possible today | Safe with the same credit ID: the answer is `already_redeemed` |
+| Grok | The token is still in the list: not used. It is gone before its expiry: used | Safe only for the same token. Grok takes no key |
+| Z.AI | Not possible today | Same key, as the app does today |
+
+The table comes from the current code. `check()` exists only for Claude, so Grok's check must be written.
+A missing reset can also mean that another program used it. Headroom shows it as used in both cases, because it is gone.
+
+The user gets three choices: **Check again**, **Try again** and **Close**. **Close** warns that the reset may be gone, and frees the account.
+When the attempt's reset has expired, the hub closes the attempt itself after the next sync. A closed attempt can never be retried.
+
+Attempts that are not finished are never deleted. For finished ones the hub keeps the key and the result for good, so an old request can never count as new.
 
 ### Automatic use
 
-Automatic use follows `ResetUsePolicy` and the steps of `HeadroomAutoResets`: sync first, use only the reset that is about to expire, and never send with less than one minute left.
-The hub sets a timer for each reset, so it does not depend on an open app. It is off by default.
+The hub runs one scheduler, which calculates the next reset to use from the database. It does so again after each sync, restart and change of settings. Automatic use is off by default.
 
-An automatic attempt has the same states as one from a user. A failure is a notice, so apps can tell the user.
-A wrong clock could make the hub use a reset too early or too late. The hub compares its clock with the `Date` header of the provider's answers. When they differ by more than 30 seconds, it stops automatic use and warns.
+- `ResetUsePolicy` still decides. The hub starts with at least two minutes left, and sends with at least one.
+- Resets of a pool that expire within one minute of each other count as **one** opportunity, as today. The hub saves the opportunity in the same transaction as its attempt. After a restart it cannot use a second one.
+- A new automatic attempt for the same opportunity is allowed only after `NotUsed`.
+- **Clock:** the hub compares its clock with the `Date` header of the answer in the prepare step, and adds the length of that request as uncertainty. It uses the later time of the two, and counts on with a clock that does not jump. Without a `Date` header, it does not use the reset, and sends a notice.
+- Z.AI's request names only the type of reset, not one reset. If ZCode uses one between the check and the send, the hub could use the next one. The time between them is short, but the risk stays. The setting must say so for Z.AI.
+
+### Asking Z.AI for another reset
+
+These requests get keys too. The hub saves the key for Z.AI and the time of the next allowed request, which today are only in memory. The hub never asks by itself.
 
 ### In the app
 
-A hub version of `ResetProvider` sends attempts to the hub. The current redeem screens and `RedeemSession` then work without changes.
-When the app loses the hub during an attempt, it shows `Unconfirmed`. **Check again** reads the attempt from the hub.
-In hub mode the app does not record reset events and does not run automatic use. The hub does both.
+The app reads open attempts from the hub's state, not from its own memory. After a restart, or on another Mac, the user sees the same attempt with the same choices.
+In hub mode the app does not record reset events, does not wait for numbers to settle, and does not run automatic use. The hub does all three.
 
 ## Provider sign-in
 
 Claude, Codex, Grok and JetBrains AI send the browser to `localhost`:
 
-1. The app starts listening on the port that the provider needs. It uses its own built-in list of ports, not values from the hub.
-2. The app calls `POST /v1/sign-ins` with the provider and the port.
-3. The hub makes the PKCE verifier and the `state` value, and returns the page to open and the `state`.
-4. The app opens the page, receives the code, and sends the code and `state` to the hub.
-5. The hub checks `state`, exchanges the code and saves the credential. The app then shows the result in the browser.
+1. The app reserves the port that the provider needs, from its own built-in list.
+2. The app calls `POST /v1/sign-ins` with the provider and port. The hub checks the port against its own list.
+3. The hub makes the PKCE verifier and `state`, and returns the page to open and the `state`.
+4. The app checks the page before it opens it: HTTPS, a host on its built-in list for this provider, and the expected redirect address and `state`. Today the Mac app opens any address it gets.
+5. The app receives the code, and sends the code and `state` to the hub.
+6. The hub exchanges the code and saves the credential. The app then shows the result in the browser.
 
-In the dashboard there is no listener. The browser shows an error page, and the user pastes its address. `BrowserSignIn` already accepts that. Claude can also show a code to paste.
-Device codes and API keys work the same way in the app and the dashboard.
+The check in step 4 also applies to pages for device codes, ZCode and Cursor.
 
-A sign-in lasts 10 minutes and belongs to the device that started it. No answer from the hub ever contains a provider token.
+- A sign-in lasts 10 minutes, works once, and belongs to the device or dashboard session that started it, one provider and one account.
+- At the end the hub checks again that the device is still paired and the account still exists. Signing in again never creates a new account.
+- In the dashboard, the user pastes the address of the failed page. It must contain the right `state`. Claude's code to paste is the only exception.
+- **Grok may need the app.** xAI's page can send the code with `fetch`, so there may be no failed page to copy. Test this first. If it does not work, the dashboard asks the user to add Grok from the app.
+- Device codes and API keys work the same way in the app and the dashboard.
 
-**Risk:** providers will see requests from the hub's address, not from the user's device. We do not know if any provider limits that.
+### When is it the same account?
+
+Two hub accounts for one subscription would each have their own lock, and could use two resets. So the hub has one identity for each subscription, and the database allows it only once:
+
+- The provider and its account ID. For Claude, also the organization.
+- For API keys, a keyed hash of the key.
+- ZCode and Cursor sign-ins have their own identity, and can be linked to one account only.
+- Without any ID, as with Copilot, the hub asks the user.
+
+This applies to sign-ins and moves. The check is part of the transaction that saves the account.
 
 ## Moving accounts
 
-A provider can replace a refresh token each time it is used. If the app and the hub both use the same sign-in, one of them can lose it. So at each moment only one of them may contact the provider.
+### Who owns an account
 
-1. The user pairs, and the app lists what will move and says that local accounts will be removed.
-2. The app saves "moving" with a move ID, stops all syncs, automatic resets and sign-ins, and waits for running ones to end. From here it contacts no provider.
-3. It sends the accounts, credentials, history, reset events and open reset attempts.
-4. The hub saves everything, but does not use it yet. It answers with what it has for each account.
-5. The app compares that with what it sent, and calls `POST /v1/moves/{id}/commit`.
-6. The hub starts to use the accounts. The app deletes its local credentials and accounts, and switches to the hub.
+The app has a saved mode: **local**, **moving** or **hub**. It reads the mode at start, **before** it creates anything that can contact a provider.
+In **moving** and **hub**, a gate below all provider calls is closed. It covers syncs, resets, checks, Z.AI requests, refreshes of sign-ins and background work.
 
-If the app stops before step 5, nothing has changed, and the user can cancel or go on. If it stops after step 5, it asks the hub for the state of the move when it starts again. It does not contact a provider until it knows.
-When the hub cannot be reached at that moment, the app waits and says so. The user can still leave the hub and sign in again.
+```mermaid
+sequenceDiagram
+    participant App
+    participant Hub
+    App->>App: save "moving", close the gate, wait for running calls
+    App->>Hub: PUT move: accounts, sign-ins, history, attempts
+    Hub-->>App: saved, not active, list of what arrived
+    App->>App: compare the list, save "commit pending"
+    App->>Hub: commit
+    Hub->>Hub: one transaction: check identities, activate all
+    Hub-->>App: receipt
+    App->>App: save "hub", then delete local sign-ins and accounts
+```
+
+- On the hub, a move is `prepared`, then `committed` **or** `aborted`. The first of the two wins, for good. All calls can be repeated.
+- The app opens the gate again only after the hub has confirmed `aborted`. A timeout is not a confirmation.
+- Before "commit pending", the app never sent a commit. The user can then cancel even if the hub is gone, because the hub never uses accounts of a prepared move.
+- If the hub is lost after "commit pending", nobody can know who owns the sign-ins. The app offers to wait, or to delete them and sign in again. It never uses the old ones.
+- If deleting the local data fails, the app tries again at each start. The gate stays closed.
+
+### What moves
+
+The export must be complete, or it stops with the reason. A locked Keychain or a damaged file is an error, not an empty value.
+
+- The user chooses the accounts to move. The app names the others, and warns that they will be removed.
+- For each account: sign-in, ZCode and Cursor sign-ins, history, reset events, open attempts with their targets, and the list of resets that automatic use has handled.
+- Older attempts can be incomplete, because today's app keeps some of this only in memory. If an account used a reset or had an open attempt in the last 24 hours, or if the files cannot be read, automatic use stays off for it on the hub until the user has checked it.
 
 ### Accounts that the hub already has
 
-| Case | What happens |
-|---|---|
-| The provider's account ID is the same | The hub keeps its own sign-in and merges the history. If its sign-in has expired, it uses the one from the app |
-| Both use the same API key | The same |
-| No ID to compare, such as Copilot | The app asks the user if it is the same account |
-| No match | A new account, with the same ID as in the app |
-
-- Usage points are merged by account, window and time. The hub then applies its history length.
-- Reset events with an attempt key are merged by key. Events that a sync found have no key. The hub treats two as one when the pool and type are the same and the expiry differs by less than a minute.
-- The app's alert switches use the account's ID. When the ID changes, the app changes its switches to match.
+- The hub **always** keeps its own sign-in, as the epic says. The one from the app is deleted. If the hub's sign-in no longer works, the user signs in again through the hub.
+- Usage points are merged by window and time.
+- From the app's reset events, the hub adds those from before it knew the account, and those with a key that it does not have. It does not guess which other events are the same, because two real resets can look equal.
+- The hub decides the account IDs and returns a list of old and new ones. The app uses it to keep its alert switches.
 
 ### Leaving the hub
 
-The app removes the hub's data and its device token, and starts with no accounts. Accounts stay on the hub. Credentials never go from the hub to an app.
+The app asks the hub to remove the device, deletes the token and the hub's data, and starts with no accounts. The accounts stay on the hub.
+If the hub cannot be reached, the app leaves anyway, and tells the user to remove the device in the dashboard. Leaving is not possible during a move.
 
 ## The Mac app
 
-- `Headroom` gets a hub version of its parts from `:hub:client`. The screens keep using the same types.
-- The app keeps the last state from the hub on disk, without secrets. When the hub is unreachable, it shows these numbers with their age, as it does today for an account that cannot sync.
-- Alerts, sort order of windows and appearance stay on each Mac. Account names, account order, automatic resets and history length belong to the hub.
+- `Headroom` gets its parts from `:hub:client` in hub mode. The screens keep most of their types.
+- The app keeps the last state on disk, without secrets. When the hub is unreachable, it shows these numbers with their age.
+- Alerts, the order of windows and the appearance stay on each Mac. Account names, account order, automatic resets and history length belong to the hub.
 - Settings get a **Hub** page: connect, status, version, update and leave.
 
 ## Updates
 
-### Signing key
+### Signing keys
 
-Hub releases are signed with a **new Ed25519 key**, not with the Mac app's Sparkle key. If one key leaks, the other product stays safe.
+Hub releases have their own Ed25519 keys, separate from the Mac app's Sparkle key. If one leaks, the other product stays safe.
 
-- The private key is a GitHub Actions secret, `HEADROOM_HUB_UPDATE_PRIVATE_KEY`, with a copy in 1Password. This is how the Sparkle key is kept today.
-- A second key is a spare. Its private half is only in 1Password, never on GitHub. Every hub trusts both public keys. If the first key is lost or leaked, the spare can sign a release that replaces it.
+| Key | Signs | Where it is |
+|---|---|---|
+| Release key | The manifest of each hub release | GitHub Actions secret, with a copy in 1Password, like the Sparkle key today |
+| Root key | Only the list of release keys that hubs may trust | 1Password only, never on GitHub |
 
-Java 21 can check Ed25519 signatures, so the launcher needs no library for this.
+The launcher contains the root key's public half and the first list. A new list has a higher number, and comes with a release. The launcher saves it and never goes back to an older one.
+So if the release key leaks, a new list removes it, and no hub needs a new package. A hub that has not received the new list still trusts the old key. An attacker would also need to change the files on GitHub to use this.
+
+Java 21 can check Ed25519 signatures, so the launcher needs no library.
 
 ### Release files
 
-The release workflow adds these to the GitHub release that already has the Android and Mac files. The hub has the same version number as the apps.
+The release workflow adds these to the GitHub release that already has the Android and Mac files:
 
-- `headroom-hub-<version>.tar.gz`: the server.
-- `hub-manifest.json`: version, protocol version, SHA-256 of the archive, and the oldest launcher that can run it.
-- `hub-manifest.json.sig`: the signature of the manifest.
-- A container image with the launcher, a Java runtime and the same version of the server.
+- The server as an archive.
+- A manifest with the version, the build number, the archive's SHA-256 and the oldest launcher that can run it, and the manifest's signature.
+- The signed key list.
+- A container image with the launcher, a Java runtime and the same server.
+
+The build number is the project's `versionCode`, which grows with each release. The hub compares build numbers, not version names.
 
 ### Installing an update
 
-1. The hub looks for a new manifest once a day, or when a device calls `POST /update`. That call can only ask for the newest release. It cannot name a version or an address.
-2. The hub checks the signature, that the version is higher than the current one, and the archive's SHA-256. It then unpacks the archive into the data folder.
-3. It waits until no reset attempt and no token refresh is running, and stops.
-4. The launcher checks the signature again, copies both databases, and starts the new version in **trial mode**.
-5. In trial mode the server upgrades the databases, reads the secrets and answers `/hello`. It contacts no provider and refuses all changes.
-6. If that works within two minutes, the launcher saves "accepted" and tells the server to start normal work. If not, it restores the copies and starts the old version.
+1. The hub looks for a new manifest once a day, or after `POST /update`. A request cannot name a version or an address.
+2. The server downloads the files. The **launcher** checks the key list, signature, build number and SHA-256. It unpacks the archive into a new folder, and refuses paths and links that lead out of it.
+3. The server refuses all new changes, waits for running provider calls and moves to end, closes the database and stops.
+4. The launcher copies the closed database, and starts the new version in **trial mode**.
+5. In trial mode the server upgrades the database, reads the secrets and starts all its parts, but the gate to providers is closed. It then reports to the launcher with a random value that the launcher gave it.
+6. The launcher writes `accepted` to disk, and makes sure that it is stored. Only then does it tell the server to open the gate.
 
-After "accepted" there is no automatic return to the old version. By then the hub may have received new refresh tokens or used a reset. The old copy does not know about these, so restoring it could lose sign-ins or use a second reset.
+If the trial fails or takes longer than two minutes, the launcher ends that process, waits until it is gone, restores the copy and starts the old version. If the launcher stops during a trial, the server stops too.
+After a power failure, the launcher reads its journal. Without `accepted` it restores the copy, which is safe because the gate was never open. With `accepted` it never does.
 
-The launcher is part of the package or image and does not update itself. When a release needs a newer launcher, the hub says that the package or image must be updated.
-Updates of Java and system libraries also need a new image or package.
+A failure after `accepted` needs a new release or a person. The hub keeps the copy for a person, with a warning that restoring it can lose sign-ins or use a second reset.
+
+### Starting
+
+At each start the launcher checks the stored archive again and unpacks it fresh, so a damaged folder is never used. This does not protect against a server that is already taken over: it has the master key.
+If the image or package contains a newer server than the data folder, the launcher installs that one with the same steps. If all available servers are older than the last accepted build, the hub does not start.
+
+The launcher does not update itself. When a release needs a newer launcher, the hub asks for a new image or package. Java and system libraries also need that.
 
 ## Tests
 
-| What | How |
-|---|---|
-| Protocol | Saved JSON of every released version. New code must read all of them |
-| Resets | Stop the hub at each state of an attempt, start it again, and count what a fake provider received. It must never be more than one use per key |
-| Moving | Stop the app or the hub after each step. Only one of them may contact the fake provider |
-| Updates | A wrong signature, an older version, a version that does not start, and a stop at each step |
-| Secrets | Search the databases, logs and API answers for known test tokens |
-| Certificate | Connect with the right and the wrong fingerprint, from the Mac app's real network code |
-| Linux | Run the server's tests on Linux x64 in CI, and start the image on x64 and arm64 |
+The hub's tests run in `./gradlew check`, like all others. A fake provider counts what it receives.
 
-The hub's server tests run in `./gradlew check`, like all others.
+| What | Must hold |
+|---|---|
+| Two Macs confirm the same reset, or one confirms during automatic use | One reset used, the other request refused |
+| Stop the hub at each state of an attempt | No second reset, and no account that stays blocked |
+| The provider uses the reset, but the answer is broken | `Unconfirmed`, and no automatic retry |
+| 20 other attempts before a retry | The retry has its original target |
+| The list of resets changes between sync and send | Automatic use does not take a later reset |
+| Claude resets with the same expiry, with a restart or a move | One automatic use |
+| Clock 29 seconds off, clock that jumps, no `Date` | Nothing sent in the last minute |
+| Lost answer to a commit, or commit and abort together | Only one party contacts the provider |
+| Two moves or sign-ins of the same subscription | One account |
+| Locked Keychain, damaged file, failed delete | The move stops, or continues later. Nothing is lost silently |
+| Caller goes away during a token refresh | The new token is saved |
+| Power failure just before and after `accepted` | Old data is never restored after contact with a provider |
+| Changed archive, older image with newer data | The hub does not start it |
+| Device removed during a sign-in or move | Nothing is saved for it |
+| Known test tokens | Not in the database file, logs or API answers |
+| Saved messages of every released version | New code reads all of them |
+
+The certificate check also runs from the Mac app's real network code. CI runs the server's tests on Linux x64, and starts the image on x64 and arm64.
 
 ## Order of work
 
-Each step is one pull request, or a few small ones.
+1. **Answer the [open points](#open-points)** with small tests. The answers can change the later steps.
+2. **Safer resets in the apps:** prepare, save, send, and the three clear results. This is shared code, so today's apps get it too.
+3. `:hub:protocol`, the server with its database, secrets, certificate, first setup and a basic dashboard.
+4. Pairing, `:hub:client`, and the Hub page in the Mac app.
+5. Provider sign-in through the hub, syncing and live state.
+6. Resets and automatic use. **From here the owner can use the hub**, with a container built from source.
+7. Moving accounts and leaving.
+8. Packages, signed updates and rollback.
 
-1. `:hub:protocol`, with the version rules.
-2. JVM storage, secrets, and a server with a certificate, `/hello` and first setup.
-3. Pairing, `:hub:client`, and the Hub page in the Mac app.
-4. Syncing, state and live changes. The Mac app shows accounts from the hub.
-5. Moving accounts and leaving the hub.
-6. Resets and automatic use.
-7. Packages: container image and systemd unit.
-8. Provider sign-in, and the rest of the dashboard.
-9. Signed updates.
+After step 6 there is no move yet. The owner signs in to each account on the hub, and removes the accounts from the Macs. These are new sign-ins, so nothing is shared between the Macs and the hub.
+This solves the problem of two Macs that use the same reset, before the most difficult part is built.
 
-After step 7 the hub is useful: it owns moved accounts and is the only one that uses resets.
-Steps 8 and 9 are needed before we tell other people to use it. `/update` is in the protocol from step 1, so an early hub can say that it cannot update itself.
+Nobody else gets the hub before step 8 is done, because an early hub cannot update itself. It says so with `canUpdate: false`.
 
 ## Open points
 
-1. Does the pinned connection work through Ktor's Darwin engine, including SSE? Test this first in step 3.
-2. Do providers accept sign-ins and refreshes from a server's address? Test this with real accounts in step 8.
-3. Can a systemd service without root read an encrypted credential? The systemd pages we read do not say. Test this in step 7.
-4. When the first signing key leaks, how do hubs learn to stop trusting it? The spare key can sign a release without it, but hubs that have not updated still accept the leaked key.
+Step 1 answers the first five.
+
+1. Does the pinned connection work through Ktor's Darwin engine, including SSE? Our test used `URLSession` directly.
+2. Do providers accept sign-ins and refreshes from a server's address? Requests will come from the hub, not from the user's Mac.
+3. Can Grok's sign-in finish without the app?
+4. Which providers replace refresh tokens? The JetBrains AI code logs new ones and does not store them. Does the old one stay valid?
+5. Can a systemd service without root read an encrypted credential? The systemd pages that we read do not say.
+6. Can the hub's Room database include the entities and queries of `:core:storage`? We believe so, and have not tried it. Step 3 answers this.
