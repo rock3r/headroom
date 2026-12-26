@@ -262,7 +262,7 @@ So each pool in the state has a **ticket**, a random value. A request must inclu
 A request with an old ticket is refused. The app shows the new numbers and asks again.
 
 After a used reset, the pool has **no** ticket until the hub has read the resets again and the used one is gone. A normal sync is not enough: today the repository keeps the old resets when only their part of the sync fails.
-If the provider still shows the used reset after 10 minutes, the hub says so and gives a new ticket for use by hand only. In the prepare step the hub also checks that the reset that the user saw is still the one it would use.
+If the provider still shows the used reset after 10 minutes, the hub gives no normal ticket. The user can choose **Use another reset anyway**. This names the earlier use, and warns that the number may be old and that a second reset may be used. In the prepare step the hub also checks that the reset that the user saw is still the one it would use.
 
 - An account handles one attempt at a time. Other requests are refused as `busy`.
 - Automatic use waits at least three minutes after a used reset, as today.
@@ -282,9 +282,9 @@ What the hub can find out depends on the provider:
 
 The table comes from the current code, not from provider documents. `check()` exists only for Claude, so Grok's check must be written.
 A missing reset can also mean that another program used it. Headroom shows it as used in both cases, because it is gone.
-A retry is offered only for 10 minutes, the time that today's app keeps a key, until the tests of step 1 show that longer is safe.
+**Try again** is off for a provider until step 1 shows that it is safe there, and for how long. Safe means that the request names one reset that can be used only once, or that the provider remembers the key for a known time. If the tests give no clear answer, it stays off. The 10 minutes for which today's app keeps a key say nothing about the provider.
 
-The user gets three choices: **Check again**, **Try again** and **Close**. **Close** warns that the reset may be gone, and frees the account.
+The user gets up to three choices: **Check again**, **Try again** and **Close**. **Close** warns that the reset may be gone, and frees the account.
 When the attempt's reset has expired, the hub closes the attempt itself after it has read the resets again. Some resets have no expiry date, and then only the user can close it. A closed attempt can never be retried, and its opportunity for automatic use counts as used.
 
 Attempts that are not finished are never deleted. For finished ones the hub keeps the key and the result for good, so an old request can never count as new.
@@ -335,7 +335,8 @@ Two hub accounts for one subscription would each have their own lock, and could 
 - For API keys, a keyed hash of the key. Two keys of one subscription look like two accounts, so the hub asks the user when a second key for the same provider is added.
 - ZCode and Cursor sign-ins have their own identity, and can be linked to one account only.
 - Without any ID, as with Copilot, the hub asks the user.
-- While the user is not sure, the hub adds the account, but automatic use stays off for it.
+- While the user is not sure, the hub adds the account and shows its quotas, but uses no resets for it, neither by hand nor automatically.
+- Each saved attempt names the identity that got the request, including the ZCode sign-in. A check or retry with another identity is refused.
 
 This applies to sign-ins and moves. The check is part of the transaction that saves the account.
 
@@ -365,6 +366,7 @@ sequenceDiagram
 - **Before "commit pending"** the app never sent a commit. The user can cancel, also when the hub cannot be reached. The app first saves that this move ID is finished and can never be committed. Then it opens the gate.
 - **After "commit pending"** a timeout proves nothing. The app opens the gate only if the hub says `aborted`.
 - If the hub is lost after "commit pending", nobody can know who owns the sign-ins. The app offers to wait, or to delete them and sign in again. It never uses the old ones.
+- After such a new sign-in the hub may still be running and using resets for the same subscription. So the app remembers the accounts of that move, and uses no resets for them until the hub answers, or the user confirms that the hub is switched off for good.
 - The hub deletes a prepared move after 24 hours, with its sign-ins. A later commit gets `aborted`.
 - The app saves "cleanup pending" together with "hub", and removes it only when all old sign-ins and accounts are gone. It tries again at each start. This mark also stays when the user leaves the hub, and the gate stays closed until then.
 
@@ -374,15 +376,15 @@ The export must be complete, or it stops with the reason. A locked Keychain or a
 
 - The user chooses the accounts to move. The app names the others, and warns that they will be removed.
 - For each account: sign-in, ZCode and Cursor sign-ins, history, reset events, open attempts with their targets, and the list of resets that automatic use has handled.
-- Today's app keeps some parts of an attempt only in memory, so nobody can tell if an old attempt is missing. Step 2 of the [order of work](#order-of-work) saves complete attempts, and marks each account from the moment this is true.
-- For an account without that mark, automatic use stays off on the hub until the user has looked at its resets and turned it on.
+- Today's app keeps some parts of an attempt only in memory, so nobody can tell if an old attempt is missing. Step 2 of the [order of work](#order-of-work) saves complete attempts, but that proves nothing about the time before it.
+- So each account that existed before step 2 is marked `needs check`. Only the user can clear the mark, after the app has shown the account's resets. A moved account with this mark gets no automatic use on the hub. Automatic use in the app itself works as before, because a missing old attempt is no worse there than today.
 
 ### Accounts that the hub already has
 
 - The hub **always** keeps its own sign-in, as the epic says. The one from the app is deleted. If the hub's sign-in no longer works, the user signs in again through the hub.
 - Usage points are merged by window and time.
 - Open attempts from both sides stay open. The account takes no new attempt until all of them are finished. Opportunities that one side has handled count as handled. The hub activates the account with the same lock that resets use.
-- If the two sides have different ZCode or Cursor sign-ins, the hub keeps its own and tells the user.
+- If the two sides have different ZCode or Cursor sign-ins, the hub keeps its own and tells the user. If the app has an open attempt for the other ZCode sign-in, the account cannot move until that attempt is finished.
 - Reset events with the same key are one event. An event with a key replaces one that a sync found for the same pool, if it is the only possible match. All others are kept, and marked as "from this Mac". The history may then show a reset twice, but it loses none.
 - The hub decides the account IDs and returns a list of old and new ones. The app uses it to keep its alert switches. The hub changes the IDs inside the saved opportunities too, because today their keys contain the account's ID.
 
@@ -431,7 +433,7 @@ The build number is the project's `versionCode`, which grows with each release. 
 1. The hub looks for a new manifest once a day, or after `POST /update`. A request cannot name a version or an address.
 2. The server downloads the files. The **launcher** checks the key list, signature, build number and SHA-256. It unpacks the archive into a new folder, and refuses paths and links that lead out of it.
 3. The server refuses all new changes, waits for running provider calls and transactions to end, closes the database and stops. It does not wait for prepared moves. They stay in the database.
-4. The launcher copies the closed database, checks the copy, and writes `backup ready` with the ID of this update to its journal. Then it writes `trial started` and starts the new version in **trial mode**.
+4. The launcher copies the closed database, checks the copy, and makes sure that it is stored on the disk. Then it writes `backup ready` with the ID of this update to its journal. After that it writes `trial started` and starts the new version in **trial mode**.
 5. In trial mode the server upgrades the database, reads the secrets and starts all its parts. The gate to providers is closed, and the port for apps and the dashboard is not open. So nothing outside can rely on data that may be thrown away. The server tests its own API, and reports to the launcher with a random value that the launcher gave it.
 6. The launcher writes `accepted` to disk, and makes sure that it is stored. Only then does it tell the server to open the port and the gate.
 
@@ -442,9 +444,11 @@ After a power failure, the launcher reads its journal:
 |---|---|
 | None, or before `backup ready` | Starts the old version with the current database, which has not changed |
 | `backup ready` or `trial started` | Restores the copy of **this** update, and starts the old version |
+| `rolled back` | Starts the old version with the current database. Never restores again |
 | `accepted` | Starts the new version. Never restores |
 
-It restores to a new file and then renames it, so a second failure does no harm.
+To restore, the launcher first deletes the `-wal`, `-shm` and `-journal` files of the trial, because SQLite could apply them to the old data. It then writes the copy to a new file and renames it. A failure in between only makes it start again.
+It writes `rolled back` **before** it starts the old server. Without this entry, a later power failure could restore the copy a second time, after the old server has used a reset.
 
 A failure after `accepted` needs a new release or a person. The hub keeps the copy for a person, with a warning that restoring it can lose sign-ins or use a second reset.
 
@@ -474,7 +478,7 @@ The hub's tests run in `./gradlew check`, like all others. A fake provider count
 | Two moves or sign-ins of the same subscription | One account |
 | Locked Keychain, damaged file, failed delete | The move stops, or continues later. Nothing is lost silently |
 | Caller goes away during a token refresh | The new token is saved |
-| Power failure at each entry of the update journal | Old data is never restored after contact with a provider, an app or the dashboard |
+| Power failure at each entry of the update journal, and after a completed rollback | Old data is never restored after contact with a provider, an app or the dashboard |
 | A failed trial after the release key was replaced | The old version starts |
 | Failed delete after a move, then leaving the hub | The old sign-ins are never used |
 | Changed archive, older image with newer data | The hub does not start it |
@@ -495,7 +499,7 @@ The certificate check also runs from the Mac app's real network code. CI runs th
 7. Moving accounts.
 8. Packages, signed updates and rollback.
 
-After step 6 there is no move yet. The owner turns off automatic resets on every Mac, signs in to each account on the hub, and removes the accounts from the Macs. Only then does the owner turn on automatic use on the hub. A new sign-in does not make a second subscription, so a Mac that still uses resets by itself would compete with the hub.
+After step 6 there is no move yet. The owner turns off automatic resets on every Mac, and finishes or closes each open attempt there. The app shows when nothing is open. The owner then signs in to each account on the hub, and removes the accounts from the Macs. Only then does the owner turn on automatic use on the hub. A new sign-in does not make a second subscription, so a Mac that still uses resets by itself would compete with the hub.
 Leaving the hub is part of step 4, because the owner needs it from the first day.
 This solves the problem of two Macs that use the same reset, before the most difficult part is built.
 
