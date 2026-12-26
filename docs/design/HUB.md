@@ -43,7 +43,8 @@ The messages are separate types, not the classes of `:core:model` or the databas
 |---|---|---|
 | `:core:quota` | Split `redeem()` into **prepare** and **send**. See [Resets](#resets) | Today Codex and Grok choose the reset inside `redeem()`, so the hub could not save the choice first |
 | `:core:quota` | Return "used", "not used" or "unknown" from **send** | Today `Failed` can mean that nothing was used, or that the answer could not be read |
-| `:core:storage` | Add a JVM opener with the bundled SQLite. Let the repositories work with a database class that the hub defines | Today the JVM target opens a database only in tests, and the hub needs its own tables in the same database |
+| `:core:storage` | Add a JVM opener with the bundled SQLite. Make the entities, queries and the two Room repositories visible to the hub: they are `internal` today | Today the JVM target opens a database only in tests, and the hub needs its own tables in the same database. A test on macOS and Linux confirmed that a hub database can include the shared tables |
+| `:core:auth` | Add a device code sign-in for Grok, next to the browser one | It needs no redirect to the user's computer, so it also works from the dashboard. See [Provider sign-in](#provider-sign-in) |
 | `:core:storage` | Add a strict export of an account | The current reads treat an unreadable sign-in or file as missing |
 | `:core:auth` | Split `BrowserSignIn`: the PKCE verifier and code exchange in one part, the `localhost` listener in the other. Let the listener reserve its port before it knows `state` | The first part runs on the hub, the second in the app |
 | `:shared` | Put sign-in, account changes and reset actions behind interfaces that do not return tokens | `Headroom` builds `SignInManager` and `RealSignInController` itself, and their sessions return a `TokenSet` to the app |
@@ -138,6 +139,10 @@ We tested this on macOS with a small signed app bundle, `URLSession` and no exce
 | Tailscale IP address (`100.x`) | Connects | Refused |
 | Public DNS name that points to `127.0.0.1` | **Refused by macOS** | Refused |
 
+The same rules work through Ktor's Darwin engine, which the app will use. On `127.0.0.1` and a `.local` name, the right fingerprint connects and a wrong one is refused.
+We tested SSE on `127.0.0.1`: events arrived within 10 ms, a wrong fingerprint was refused, and a stream that carried only comments stayed open for 80 seconds.
+**Not confirmed yet:** the Ktor test app timed out on the local network and Tailscale addresses, while the `URLSession` app and `curl` connected to them. We do not know the cause. It may be the macOS permission for the local network.
+
 So milestone 1 supports IP addresses and `.local` names only. Full DNS names, such as Tailscale's `ts.net`, need a certificate that macOS already trusts. That is a second way to prove who the hub is, and belongs with Cloudflare Access in milestone 2.
 If the hub's certificate changes, every device must pair again.
 
@@ -163,7 +168,7 @@ The dashboard is a set of pages made on the server, with little JavaScript. It u
 A browser warns about the hub's own certificate. The hub prints the fingerprint in its log, so the user can compare it before typing a password.
 
 - **First setup:** the hub prints a random 128-bit setup code in its log. It is valid for 30 minutes and works once. A restart makes a new one, until setup is done.
-- **Local network only:** during setup, the hub refuses public source addresses, public addresses in the `Host` header, and requests with proxy headers. This stops mistakes. It is not proof: a container can see only the address of its own network, and an attacker can write any `Host`. The Compose file that we provide therefore opens the port only on the address that the user enters, and the guide says not to forward it. The code is the real protection.
+- **Local network only:** during setup, the hub refuses public source addresses, public addresses in the `Host` header, and requests with proxy headers. This stops mistakes. It is not proof: a container can see only the address of its own network, and an attacker can write any `Host`. The Compose file that we provide therefore opens the port only on the address that the user enters, and the guide says not to forward it. We tested this with Docker 26.1 and Podman 5.4: the port answered on that address, and was refused on the others. The code is the real protection.
 - **Password:** stored with PBKDF2-HMAC-SHA256, 600,000 rounds. Wrong passwords cause growing delays.
 - **Session:** a new random ID at each sign-in, in a cookie with `HttpOnly`, `Secure` and `SameSite=Strict`. It ends after 12 hours or at sign-out. Requests that change something also need a matching `Origin`. A device token never opens the dashboard.
 - **Content:** names of accounts and devices come from outside. The pages escape all values, and the content security policy allows no inline scripts.
@@ -184,6 +189,7 @@ This covers everything that gives access: provider credentials with their extra 
 The last column follows from where the keys are stored. The epic promises protection for stolen disks, and that is true only with TPM2, with a key on another disk, or with disk encryption. The setup guide must say this.
 
 - `systemd-creds` exists since systemd 250. On an older system the install script stops, and offers no weaker way.
+- The hub does not need root to read the key. We tested `LoadCredentialEncrypted=` with systemd 257, with `User=` and with `DynamicUser=yes`. The service could read the key but not change it. With a wrong credential name, the service did not start. The test machine had no TPM2.
 - Without a master key, the hub does not start. It never makes one by itself.
 - The hub stores a check value. With the wrong key it stops, and changes nothing.
 - When the key is lost, the sign-ins are lost too. The history is not encrypted and stays.
@@ -275,14 +281,20 @@ What the hub can find out depends on the provider:
 
 | Provider | Check without using anything | Retry with the same key |
 |---|---|---|
-| Claude | Fewer resets than before: used. Otherwise unknown | Expected answer: `already_used` |
-| Codex | Not possible today | Same credit ID. Expected answer: `already_redeemed` |
-| Grok | Token gone before its expiry: used. Token still there: unknown, as the provider may be slow | Same token only. Grok takes no key |
-| Z.AI | Not possible today | Same key. We do not know for how long Z.AI remembers it |
+| Claude | Fewer resets than before: used. Otherwise unknown | **Off.** Expected answer: `already_used`, but we do not know for how long |
+| Codex | Not possible today | **On.** Same key and credit ID. Expected answer: `already_redeemed` |
+| Grok | Token gone before its expiry: used. Token still there: unknown, as the provider may be slow | **Off** until a real reset has been used once. Same token only, as Grok takes no key |
+| Z.AI | Not possible today | **Off.** Same key, but we do not know for how long Z.AI remembers it |
 
 The table comes from the current code, not from provider documents. `check()` exists only for Claude, so Grok's check must be written.
 A missing reset can also mean that another program used it. Headroom shows it as used in both cases, because it is gone.
-**Try again** is off for a provider until step 1 shows that it is safe there, and for how long. Safe means that the request names one reset that can be used only once, or that the provider remembers the key for a known time. If the tests give no clear answer, it stays off. The 10 minutes for which today's app keeps a key say nothing about the provider.
+**Try again** is on for a provider only when the request names one reset that can be used only once, or when the provider remembers the key for a known time.
+
+- **Codex** meets the first condition: the request names one credit. The source of OpenAI's own client also says to send the same key again when it retries an attempt.
+- **Z.AI** meets neither. Its request names only a type of reset. Z.AI's own app, ZCode, sends the same key again when the user retries, but nothing says for how long the server remembers it.
+- **Claude and Grok** each name one reset, but we have no proof yet that it can be used only once.
+
+We read the source of the clients and the public documents. We found no provider that says how long it remembers a key. The 10 minutes for which today's app keeps a key say nothing about the provider.
 
 The user gets up to three choices: **Check again**, **Try again** and **Close**. **Close** warns that the reset may be gone, and frees the account.
 When the attempt's reset has expired, the hub closes the attempt itself after it has read the resets again. Some resets have no expiry date, and then only the user can close it. A closed attempt can never be retried, and its opportunity for automatic use counts as used.
@@ -310,7 +322,7 @@ In hub mode the app does not record reset events, does not wait for numbers to s
 
 ## Provider sign-in
 
-Claude, Codex, Grok and JetBrains AI send the browser to the user's own computer, at `localhost` or `127.0.0.1`:
+Claude, Codex, Grok and JetBrains AI can send the browser to the user's own computer, at `localhost` or `127.0.0.1`. The hub uses this way for Claude, Codex and JetBrains AI:
 
 1. The app reserves the port that the provider needs, from its own built-in list.
 2. The app calls `POST /v1/sign-ins` with the provider and port. The hub checks the port against its own list.
@@ -319,12 +331,13 @@ Claude, Codex, Grok and JetBrains AI send the browser to the user's own computer
 5. The app receives the code, and sends the code and `state` to the hub.
 6. The hub exchanges the code and saves the credential. The app then shows the result in the browser.
 
+**Grok uses a device code on the hub.** The user opens xAI's page on any device and types a short code, and the hub asks xAI for the result. xAI's own command-line app offers this for servers. xAI gave us such a code for the client ID that Headroom already uses, but we have not finished a sign-in with it yet.
+
 Pages for device codes, ZCode and Cursor have no redirect address or `state`. For these the app checks only HTTPS and the host.
 
 - A sign-in lasts 10 minutes, works once, and belongs to the device or dashboard session that started it, one provider and one account.
 - At the end the hub checks again that the device is still paired. When the user signs in to an existing account again, the account must still exist, and this never creates a new one.
 - In the dashboard, the user pastes the address of the failed page. It must contain the right `state`. This is also true for the code that Claude shows, which has the `state` at its end.
-- **Grok may need the app.** xAI's page can send the code with `fetch`, so there may be no failed page to copy. Test this first. If it does not work, the dashboard asks the user to add Grok from the app.
 - Device codes and API keys work the same way in the app and the dashboard.
 
 ### When is it the same account?
@@ -398,6 +411,7 @@ If the hub cannot be reached, the app leaves anyway, and tells the user to remov
 - `Headroom` gets its parts from `:hub:client` in hub mode. The screens keep most of their types.
 - The app keeps the last state on disk, without secrets. When the hub is unreachable, it shows these numbers with their age.
 - Alerts, the order of windows and the appearance stay on each Mac. Account names, account order, automatic resets and history length belong to the hub.
+- `Info.plist` gets `NSLocalNetworkUsageDescription`, which it does not have today. macOS shows this text when it asks the user to allow access to the local network.
 - Settings get a **Hub** page: connect, status, version, update and leave.
 
 ## Updates
@@ -490,7 +504,7 @@ The certificate check also runs from the Mac app's real network code. CI runs th
 
 ## Order of work
 
-1. **Answer the [open points](#open-points)** with small tests. The answers can change the later steps.
+1. **Answer the [open points](#open-points)** with small tests. Mostly done. The remaining answers can change steps 4 and 5.
 2. **Safer resets in the apps:** prepare, save, send, the three clear results, and complete saved attempts. This is shared code, so today's apps get it too.
 3. `:hub:protocol`, the server with its database, secrets, certificate, first setup and a basic dashboard.
 4. Pairing, leaving, `:hub:client`, and the Hub page in the Mac app.
@@ -507,13 +521,13 @@ Nobody else gets the hub before step 8 is done, because an early hub cannot upda
 
 ## Open points
 
-Step 1 answers all of these.
+We tested the open points on 2026-12-26. Five are answered, and the sections above have the results: the Room database, the systemd credential, the port of the container, the retries, and Grok's sign-in without the app.
+Three need another test before the step that depends on them:
 
-1. Does the pinned connection work through Ktor's Darwin engine, including SSE? Our test used `URLSession` directly.
-2. Do providers accept sign-ins and refreshes from a server's address? Requests will come from the hub, not from the user's Mac.
-3. Can Grok's sign-in finish without the app?
-4. For how long is a retry with the same key safe at each provider? This matters most for Z.AI.
-5. JetBrains AI can answer a change of audience with a new refresh token, which the code does not store. Does the old one stay valid?
-6. Can a systemd service without root read an encrypted credential? The systemd pages that we read do not say.
-7. Can the hub's Room database include the entities and queries of `:core:storage`? They are `internal` today.
-8. Can the container setup limit the port to the local network on Docker and on Podman?
+| Open point | What we know | Needed before |
+|---|---|---|
+| Does the pinned connection work through Ktor on local network and Tailscale addresses? | It works on `127.0.0.1` and a `.local` name. On the other addresses our test app timed out. See [The hub's certificate](#the-hubs-certificate) | Step 4 |
+| Do providers accept sign-ins and refreshes from a server? | From Linux, Codex, Grok and JetBrains AI answered our requests with a wrong code as expected. We have not finished a real sign-in. We found no official rule that blocks the address of a rented server. One user reported that Claude showed a bot check to such a server | Step 5 |
+| Does JetBrains AI's old refresh token stay valid after a change of audience? | JetBrains' own command-line app `jcp-cli` uses one refresh token twice, and ignores a new one in the second answer. So the old one probably stays valid, but JetBrains does not promise it | Step 5 |
+
+The sign-in test for Linux must also finish one Grok sign-in with a device code.
