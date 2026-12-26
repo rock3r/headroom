@@ -115,7 +115,7 @@ A fourth style, **Countdown**, shows the time until the next reset. On Android, 
 
 ## The Mac menu bar app
 
-The menu bar item shows one column per account, your tightest limit, or the next reset. You choose which in Settings.
+The menu bar item shows one column per account, your tightest limit, the next reset, or always the one account you pick. You choose which in Settings.
 Click the item to open the panel. Its first line says what matters most now, such as an account that is about to run out.
 
 ![The panel with the timeline moved to Monday evening](screenshots/mac/panel-look-ahead.png)

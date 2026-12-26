@@ -62,7 +62,10 @@ final class StatusItemController: NSObject {
 
     private func draw() {
         let style = surroundings.defaults.string(forKey: StatusStyle.key).flatMap(StatusStyle.init) ?? .skyline
-        let content = model.statusContent(style, showsLeft: state.showsLeft, projection: state.projection, now: .now)
+        let content = model.statusContent(
+            style, accountId: surroundings.defaults.string(forKey: StatusStyle.accountKey), showsLeft: state.showsLeft,
+            projection: state.projection, now: .now
+        )
         let headline = state.headline(now: .now).sentence
         item.button?.setAccessibilityLabel(model.isDemo ? "Headroom" : String(localized: "Headroom. \(headline)"))
         item.button?.toolTip = model.isDemo ? "Headroom" : headline

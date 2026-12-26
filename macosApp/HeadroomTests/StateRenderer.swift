@@ -129,7 +129,11 @@ enum WindowScenes {
         }
         let model = Fixtures.model(Fixtures.typical())
         scenes.append(Scene(name: "settings-notifications", size: CGSize(width: 500, height: 520), view: framed(NotificationSettings(), model)))
-        scenes.append(Scene(name: "settings-menubar", size: CGSize(width: 500, height: 320), view: framed(MenuBarSettings(), model)))
+        scenes.append(Scene(name: "settings-menubar", size: CGSize(width: 500, height: 390), view: framed(MenuBarSettings(), model)))
+        let picked = UserDefaults(suiteName: "headroom-pictures-account")
+        picked?.set(StatusStyle.account.rawValue, forKey: StatusStyle.key)
+        scenes.append(Scene(name: "settings-menubar-account", size: CGSize(width: 500, height: 440),
+                            view: AnyView(framed(MenuBarSettings(), model).defaultAppStorage(picked ?? .standard))))
         scenes.append(Scene(name: "settings-general", size: CGSize(width: 500, height: 560), view: framed(GeneralSettings(), model)))
         let chosen = UserDefaults(suiteName: "headroom-pictures")
         chosen?.set(30, forKey: ResetHabits.useBeforeKey)
