@@ -283,6 +283,14 @@ final class PanelState {
     /// What Copy takes: "Claude: 38% left, resets Mon 08:19".
     func sentence(_ account: AccountUi) -> String { "\(account.title): \(words(account))" }
 
+    /// What the menu bar item says to VoiceOver and in its tooltip: the headline, after the account that
+    /// the user picked for the item, as the headline can be about another one.
+    func itemSentence(_ style: StatusStyle, accountId: String?, now: Date) -> String {
+        let headline = headline(now: now).sentence
+        guard style == .account, let account = model.menuBarAccount(accountId) else { return headline }
+        return "\(account.title): \(words(account, now: now)). \(headline)"
+    }
+
     func isExpanded(_ accountId: String) -> Bool { expandedId == accountId }
 
     /// Opens a row, and closes the one that was open, or closes this one.

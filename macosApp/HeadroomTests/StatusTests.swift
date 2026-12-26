@@ -8,8 +8,10 @@ import Testing
 struct StatusContentTests {
     private let accounts = Fixtures.typical()
 
-    private func content(_ style: StatusStyle, _ model: AppModel, left: Bool = true, ahead: Double? = nil, now: Date = Fixtures.now) -> StatusContent {
-        model.statusContent(style, showsLeft: left, projection: ahead.map { model.project(Fixtures.now.addingTimeInterval($0 * 3600)) }, now: now)
+    private func content(
+        _ style: StatusStyle, _ model: AppModel, of accountId: String? = nil, left: Bool = true, ahead: Double? = nil, now: Date = Fixtures.now
+    ) -> StatusContent {
+        model.statusContent(style, accountId: accountId, showsLeft: left, projection: ahead.map { model.project(Fixtures.now.addingTimeInterval($0 * 3600)) }, now: now)
     }
 
     /// What the menu bar says about an account: whose it is, and the characters beside the logo.
@@ -86,6 +88,49 @@ struct StatusContentTests {
         #expect(said(content(.nextReset, model)) == ["grok", "20h"])
         // One that is past is not counted down to.
         #expect(content(.nextReset, model, now: Fixtures.now.addingTimeInterval(21 * 3600)) == .mark)
+    }
+
+    /// Grok is the one running out, and the headline names it.
+    @Test func thePickedAccountStaysWhateverTheOthersDo() {
+        let model = Fixtures.model(accounts, outlook: Fixtures.outlook("runningOut", accounts[3], in: 9))
+        #expect(said(content(.account, model, of: accounts[0].id)) == ["claude", Words.percent(38)])
+        #expect(said(content(.account, model, of: accounts[0].id, left: false)) == ["claude", Words.percent(62)])
+        #expect(said(content(.account, model, of: accounts[1].id)) == ["codex", Words.percent(79)])
+    }
+
+    /// The panel's order can follow the numbers. An item that did too would change by itself.
+    @Test func withoutAPickItIsTheFirstInTheUsersOwnOrder() {
+        let model = Fixtures.model(accounts)
+        model.overview = Fixtures.model(accounts.reversed()).overview?.inOrder(accounts.map(\.id))
+        #expect(said(content(.account, model)) == ["claude", Words.percent(38)])
+        #expect(said(content(.account, model, of: "signed-out")) == ["claude", Words.percent(38)])
+    }
+
+    @Test func aPickedAccountWithoutANumberToTrustShowsNone() {
+        let expired = Fixtures.account("claude", title: "Old", limits: [Limit(used: 38)], signInExpired: true)
+        let unlimited = Fixtures.account("grok", title: "Free", limits: [Limit(used: 0, unlimited: true)])
+        let new = Fixtures.account("muse", title: "New", limits: [])
+        let model = Fixtures.model([expired, unlimited, new])
+        #expect([expired, unlimited, new].map { said(content(.account, model, of: $0.id)) } == [["claude", "–"], ["grok", "–"], ["muse", "–"]])
+    }
+
+    /// The mark would become a sample in Settings, about an account that is not the user's.
+    @Test func anOnlyAccountWithoutLimitsStillShowsWhoseItIs() {
+        let new = Fixtures.account("muse", title: "New", limits: [])
+        #expect(said(content(.account, Fixtures.model([new]), of: new.id)) == ["muse", "–"])
+    }
+
+    /// The headline is about Grok, and the logo has no name.
+    @Test func theItemSaysThePickedAccountBeforeTheHeadline() {
+        let old = Fixtures.account("claude", title: "Claude · old", limits: [Limit(used: 38)], signInExpired: true)
+        let model = Fixtures.model(accounts + [old], outlook: Fixtures.outlook("runningOut", accounts[3], in: 9))
+        let state = PanelState(model: model)
+        let headline = state.headline(now: Fixtures.now).sentence
+        let picked = state.itemSentence(.account, accountId: accounts[1].id, now: Fixtures.now)
+        #expect(picked.hasPrefix("ChatGPT Codex: \(Words.percent(79)) left"))
+        #expect(picked.hasSuffix(headline))
+        #expect(state.itemSentence(.account, accountId: old.id, now: Fixtures.now).hasPrefix("Claude · old: Sign in again to update"))
+        #expect(state.itemSentence(.tightest, accountId: accounts[1].id, now: Fixtures.now) == headline)
     }
 
     @Test func imagesFollowTheMenuBarsColour() {
@@ -294,5 +339,13 @@ struct DestinationTests {
         #expect(try destination("headroom://signin/abc") == .signIn(accountId: "abc"))
         #expect(try destination("headroom://resets") == .panel)
         #expect(try destination("https://example.com/account/abc") == nil)
+    }
+}
+
+private extension OverviewUi {
+    /// The same overview, for a user whose own order of the accounts is `ids`.
+    func inOrder(_ ids: [String]) -> OverviewUi {
+        OverviewUi(accounts: accounts, isDemo: isDemo, nextReset: nextReset, display: display, sort: "leastLeft", nextResetTile: nil,
+                   tightestTile: nil, yourOrder: ids, nowEpochSeconds: nowEpochSeconds)
     }
 }

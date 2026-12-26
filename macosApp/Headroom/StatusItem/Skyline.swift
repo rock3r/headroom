@@ -9,8 +9,12 @@ enum StatusStyle: String, CaseIterable, Identifiable {
     case tightest
     /// The next account to reset, and the time left until then.
     case nextReset
+    /// The account that the user picked, whatever the others do.
+    case account
 
     static let key = "menuBarStyle"
+    /// The id of the account that the user picked for `account`.
+    static let accountKey = "menuBarAccount"
 
     var id: String { rawValue }
 
@@ -19,6 +23,7 @@ enum StatusStyle: String, CaseIterable, Identifiable {
         case .skyline: "Skyline"
         case .tightest: "Tightest limit"
         case .nextReset: "Next reset"
+        case .account: "One account"
         }
     }
 
@@ -27,6 +32,7 @@ enum StatusStyle: String, CaseIterable, Identifiable {
         case .skyline: "One column per account, filled as the bars in the panel are."
         case .tightest: "The account that runs out first, or else the one with the least left."
         case .nextReset: "The next account to reset, and how long that takes."
+        case .account: "Always the account you pick, and its main limit."
         }
     }
 }
@@ -72,12 +78,13 @@ enum StatusContent: Equatable {
     }
 
     init(
-        style: StatusStyle, accounts: [AccountUi], isDemo: Bool, showsLeft: Bool, moment: Moment,
+        style: StatusStyle, accounts: [AccountUi], picked: AccountUi?, isDemo: Bool, showsLeft: Bool, moment: Moment,
         provider: (String) -> ProviderUi?, now: Date
     ) {
         func shown(_ used: Double) -> Double { min(max(showsLeft ? 100 - used : used, 0), 100) }
         let measured = accounts.filter { $0.primary != nil }
-        guard !isDemo, !measured.isEmpty else {
+        // A picked account says whose it is, also before it has numbers.
+        guard !isDemo, style == .account || !measured.isEmpty else {
             self = .mark
             return
         }
@@ -103,6 +110,14 @@ enum StatusContent: Equatable {
             }
             let account = accounts.first { $0.id == next.accountId }
             self = .account(account.flatMap { provider($0.providerId) }, text: Words.brief(until: next.date, now: now))
+        case .account:
+            guard let picked else {
+                self = .mark
+                return
+            }
+            // Old numbers, or a limit that never runs out, have no percentage to go by.
+            let window = picked.primary.flatMap { picked.signInExpired || $0.isUnlimited ? nil : $0 }
+            self = .account(provider(picked.providerId), text: window.map { Words.percent(shown(moment.used($0, of: picked))) } ?? "–")
         }
     }
 
@@ -120,11 +135,19 @@ enum StatusContent: Equatable {
 }
 
 extension AppModel {
+    /// The account that the menu bar shows in the style for one account: the one with this id, or else
+    /// the first in the user's own order, which does not change with the numbers.
+    func menuBarAccount(_ id: String?) -> AccountUi? {
+        id.flatMap { account(id: $0) } ?? overview?.yourOrder.lazy.compactMap { self.account(id: $0) }.first
+    }
+
     /// What the menu bar shows in a style. With a `projection` it shows the moment that the panel's
     /// rail is at, along with the panel.
-    func statusContent(_ style: StatusStyle, showsLeft: Bool, projection: ProjectionUi? = nil, now: Date) -> StatusContent {
+    func statusContent(
+        _ style: StatusStyle, accountId: String? = nil, showsLeft: Bool, projection: ProjectionUi? = nil, now: Date
+    ) -> StatusContent {
         StatusContent(
-            style: style, accounts: accounts, isDemo: isDemo, showsLeft: showsLeft,
+            style: style, accounts: accounts, picked: menuBarAccount(accountId), isDemo: isDemo, showsLeft: showsLeft,
             moment: .init(
                 outlook: projection?.outlook ?? horizon?.outlook, windows: projection?.windows ?? horizon?.windows ?? [],
                 nextReset: overview?.nextReset.map { ($0.accountId, Date(epochSeconds: $0.resetsAtEpochSeconds)) }

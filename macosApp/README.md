@@ -68,8 +68,8 @@ It also comes back when you close the last window.
 ## How it fits together
 
 - `App/AppModel` holds HeadroomKit's state for the views. `AppDelegate` creates the parts and joins them.
-- `StatusItem/` draws the menu bar item. The user chooses what it shows: one column per account, the tightest limit, or the next reset.
-  The last two show the logo of the account that they are about. An account that runs out before it resets gets an exclamation mark instead of a plain column.
+- `StatusItem/` draws the menu bar item. The user chooses what it shows: one column per account, the tightest limit, the next reset, or one account that they pick.
+  The last three show the logo of the account that they are about. An account that runs out before it resets gets an exclamation mark instead of a plain column.
   Sample numbers never appear in the menu bar.
 - `Panel/` is the panel under the item. `PanelController` owns the window, and `PanelPlacement` says where it goes.
   The window is fixed and clear, and larger than the card inside it. The card can then grow without moving a window on every frame.

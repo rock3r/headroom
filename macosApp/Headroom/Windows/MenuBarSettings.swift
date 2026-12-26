@@ -5,6 +5,8 @@ import SwiftUI
 /// What the menu bar item shows, chosen from the real thing rather than from its name.
 struct MenuBarSettings: View {
     @AppStorage(StatusStyle.key) private var style = StatusStyle.skyline.rawValue
+    @AppStorage(StatusStyle.accountKey) private var accountId: String?
+    @Environment(AppModel.self) private var model
 
     var body: some View {
         Form {
@@ -13,6 +15,11 @@ struct MenuBarSettings: View {
                     options: StatusStyle.allCases, title: "Menu bar item",
                     selection: Binding(get: { StatusStyle(rawValue: style) ?? .skyline }, set: { style = $0.rawValue })
                 ) { StyleLabel(style: $0) }
+                if style == StatusStyle.account.rawValue, !model.isDemo, let account = model.menuBarAccount(accountId) {
+                    Picker("Account", selection: Binding(get: { account.id }, set: { accountId = $0 })) {
+                        ForEach(model.accounts, id: \.id) { Text($0.title).tag($0.id) }
+                    }
+                }
             } footer: {
                 Text("Hold Command and drag the item to move it along the menu bar.")
                     .font(.callout)
@@ -105,6 +112,7 @@ private struct StyleLabel: View {
 /// The menu bar item in a piece of menu bar, with the user's own accounts when there are any.
 private struct StatusPreview: View {
     let style: StatusStyle
+    @AppStorage(StatusStyle.accountKey) private var accountId: String?
     @Environment(AppModel.self) private var model
 
     var body: some View {
@@ -125,7 +133,7 @@ private struct StatusPreview: View {
     }
 
     private func content(at now: Date) -> StatusContent {
-        let content = model.statusContent(style, showsLeft: model.showsLeft, now: now)
+        let content = model.statusContent(style, accountId: accountId, showsLeft: model.showsLeft, now: now)
         // Without numbers of the user's own, a sample shows more than Headroom's mark would.
         return content == .mark ? sample : content
     }
@@ -134,6 +142,7 @@ private struct StatusPreview: View {
         switch style {
         case .skyline: .skyline([Column(level: 0.62), Column(level: 0.3), Column(level: 0.85)])
         case .tightest: .account(model.provider(id: "claude"), text: Words.percent(model.showsLeft ? 38 : 62))
+        case .account: .account(model.provider(id: "claude"), text: Words.percent(model.showsLeft ? 38 : 62))
         case .nextReset: .account(model.provider(id: "codex"), text: Words.brief(until: .now + 2 * 86_400 + 4 * 3_600, now: .now))
         }
     }
