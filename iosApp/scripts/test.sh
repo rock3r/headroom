@@ -6,14 +6,15 @@ cd "$(dirname "$0")/.."
 
 xcodegen generate --quiet
 
-# The newest iPhone simulator this Xcode has, so the script does not depend on a model name.
+# The newest iPhone simulator this Xcode has, so the script does not depend on a model name. Not the
+# foldable iPhone Duo: its layout has no tab bar, which the UI tests tap.
 device=$(xcrun simctl list devices available --json | python3 -c '
 import json, sys
 devices = json.load(sys.stdin)["devices"]
 phones = [
     (runtime, d["udid"])
     for runtime, ds in devices.items() if "iOS" in runtime
-    for d in ds if d["name"].startswith("iPhone")
+    for d in ds if d["name"].startswith("iPhone") and d["name"] != "iPhone Duo"
 ]
 print(sorted(phones)[-1][1])
 ')

@@ -105,7 +105,7 @@ jobs:
     name: Unit tests (iOS simulator)
     needs: changes
     if: needs.changes.outputs.tests == 'true'
-    runs-on: macos-latest
+    runs-on: xcode-27
     timeout-minutes: 45
     steps:
       - name: Check out repository
@@ -134,7 +134,7 @@ jobs:
     name: iOS app (build and tests)
     needs: changes
     if: needs.changes.outputs.tests == 'true'
-    runs-on: macos-latest
+    runs-on: xcode-27
     timeout-minutes: 60
     steps:
       - name: Check out repository
