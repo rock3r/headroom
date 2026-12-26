@@ -19,7 +19,7 @@ concurrency:
 jobs:
   testflight:
     name: Archive and upload to TestFlight
-    runs-on: macos-latest
+    runs-on: xcode-27
     timeout-minutes: 75
     env:
       ASC_APP_ID: ${{ vars.ASC_APP_ID }}
