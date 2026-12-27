@@ -104,6 +104,21 @@ class CredentialsTest {
     }
 
     @Test
+    fun `an answer that got lost may have had the new tokens`() = runTest {
+        val saved = assertNotNull(tokens.save(credential(), expectedRevision = null))
+        listOf(
+                AuthException.Network("no answer"),
+                AuthException.InvalidResponse("unreadable"),
+                AuthException.Rejected(502, null, "bad gateway"),
+            )
+            .forEach { failure ->
+                assertFailsWith<AuthException> { tokens.refreshing(saved) { throw failure } }
+                assertTrue(tokens.wasInterrupted(ACCOUNT), "$failure")
+                database.credentialDao().setRefreshing(ACCOUNT, saved.revision, refreshing = false)
+            }
+    }
+
+    @Test
     fun `a database that refuses to save is an error that the callers expect`() = runTest {
         database.useWriterConnection { connection ->
             connection.usePrepared(

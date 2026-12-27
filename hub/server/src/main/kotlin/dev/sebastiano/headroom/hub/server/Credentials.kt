@@ -90,8 +90,9 @@ internal class HubTokenStore(private val dao: CredentialDao, private val box: Se
     }
 
     /**
-     * Whether the hub stopped, or could not save, during the last refresh of this sign-in. The
-     * provider may have replaced its tokens then. If it refuses them now, that is the reason.
+     * Whether the last refresh of this sign-in had no clear end: the hub stopped, could not save,
+     * or got no answer that it could read. The provider may have replaced its tokens then. If it
+     * refuses them now, that is the reason.
      */
     suspend fun wasInterrupted(accountId: String): Boolean =
         storage { dao.byId(accountId)?.refreshing } ?: false
@@ -108,8 +109,10 @@ internal class HubTokenStore(private val dao: CredentialDao, private val box: Se
         val interrupted = storage { dao.startRefresh(id, revision) }
         try {
             return refresh()
-        } catch (error: AuthException) {
-            if (!interrupted) storage { dao.setRefreshing(id, revision, refreshing = false) }
+        } catch (error: AuthException.Rejected) {
+            // Any other failure can hide an answer that had new tokens.
+            if (error.requiresSignIn && !interrupted)
+                storage { dao.setRefreshing(id, revision, refreshing = false) }
             throw error
         }
     }
