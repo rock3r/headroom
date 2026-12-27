@@ -10,7 +10,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.io.TempDir
 
@@ -29,7 +28,7 @@ class DashboardTest {
         val right = browser.post("/setup", setupForm(hub.code()))
         assertEquals(303, right.statusCode())
         val page = browser.get("/", "Cookie" to assertNotNull(right.sessionCookie())).body()
-        assertContains(page, hub.identity.fingerprint)
+        assertContains(page.withoutTags(), hub.identity.fingerprint)
         assertContains(page, "Sign out")
         assertNull(hub.setupCode)
     }
@@ -115,7 +114,8 @@ class DashboardTest {
         val next = browser.signIn(PASSWORD)
         assertEquals(429, next.statusCode())
         assertNull(next.sessionCookie())
-        assertTrue(next.headers().firstValue("Retry-After").isPresent)
+        val seconds = next.headers().firstValue("Retry-After").get()
+        assertContains(next.body(), "data-wait=\"$seconds\"")
     }
 
     @Test
@@ -134,7 +134,7 @@ class DashboardTest {
         val browser = HubClient(hub.port)
         val session = browser.setUp(hub).substringAfter('=')
         val page = browser.get("/", "Authorization" to "Bearer $session").body()
-        assertFalse(hub.identity.fingerprint in page)
+        assertFalse(hub.identity.fingerprint in page.withoutTags())
     }
 
     @Test
@@ -152,6 +152,64 @@ class DashboardTest {
         assertEquals("no-store", headers.firstValue("Cache-Control").get())
         assertEquals("nosniff", headers.firstValue("X-Content-Type-Options").get())
     }
+
+    @Test
+    fun `a mistake in the password keeps the setup code and shows no password`() = withHub { hub ->
+        val browser = HubClient(hub.port)
+        val typed = "my-code"
+        val short = browser.post("/setup", setupForm(typed, "short-one")).body()
+        assertContains(short, "value=\"$typed\"")
+        assertContains(short, "aria-invalid")
+        assertFalse("short-one" in short)
+        val other = setupForm(typed) + ("repeat" to "something else")
+        val different = browser.post("/setup", other).body()
+        assertContains(different, "value=\"$typed\"")
+        assertFalse("something else" in different)
+        assertFalse(PASSWORD in different)
+    }
+
+    @Test
+    fun `text from outside cannot become a part of the page`() = withHub { hub ->
+        val code = "\"><script>alert(1)</script>"
+        val page = HubClient(hub.port).post("/setup", setupForm(code)).body()
+        assertFalse("<script>alert" in page)
+        assertContains(page, "&lt;script&gt;")
+    }
+
+    @Test
+    fun `each file that the pages use is there and the browser can keep it`() = withHub { hub ->
+        val browser = HubClient(hub.port)
+        val style = browser.get("/style.css").body()
+        val used =
+            Regex("""(?:src|href)="(/[^"]+)"|url\("(/[^"]+)"\)""")
+                .findAll(browser.get("/").body() + style)
+                .map { match -> match.groupValues.drop(1).first { it.isNotEmpty() } }
+                .toSet()
+        assertEquals(
+            setOf("/style.css", "/dashboard.js", "/icon.svg", "/google_sans_flex.woff2"),
+            used,
+        )
+        used.forEach { path ->
+            val file = browser.get(path)
+            assertEquals(200, file.statusCode(), path)
+            val tag = file.headers().firstValue("ETag").get()
+            assertEquals(304, browser.get(path, "If-None-Match" to tag).statusCode(), path)
+        }
+    }
+
+    @Test
+    fun `an unknown page says so and the address of a form leads to the dashboard`() =
+        withHub { hub ->
+            val browser = HubClient(hub.port)
+            val unknown = browser.get("/nothing/here")
+            assertEquals(404, unknown.statusCode())
+            assertContains(unknown.body(), "This page does not exist")
+            listOf("/setup", "/sign-in", "/sign-out").forEach {
+                val answer = browser.get(it)
+                assertEquals(303, answer.statusCode(), it)
+                assertEquals("/", answer.headers().firstValue("Location").get(), it)
+            }
+        }
 
     @Test
     fun `a very large form is refused`() = withHub { hub ->
@@ -199,6 +257,8 @@ private fun HubClient.setUp(hub: Hub): String =
     assertNotNull(post("/setup", setupForm(hub.code())).sessionCookie())
 
 private fun HubClient.signIn(password: String) = post("/sign-in", mapOf("password" to password))
+
+private fun String.withoutTags() = replace(Regex("<[^>]*>"), "")
 
 /** The cookie as a browser sends it back, or null when there is none. */
 private fun HttpResponse<String>.sessionCookie(): String? =

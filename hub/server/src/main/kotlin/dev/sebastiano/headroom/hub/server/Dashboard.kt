@@ -1,6 +1,5 @@
 package dev.sebastiano.headroom.hub.server
 
-import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
@@ -11,7 +10,6 @@ import io.ktor.server.request.header
 import io.ktor.server.request.receiveChannel
 import io.ktor.server.response.header
 import io.ktor.server.response.respond
-import io.ktor.server.response.respondText
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
@@ -33,15 +31,29 @@ internal class Dashboard(
     fun install(route: Route) {
         with(route) {
             get("/") { call.checked { call.showHome() } }
-            get("/style.css") {
-                call.checked { call.respondText(dashboardStyle, ContentType.Text.CSS) }
+            // The addresses of the forms, when somebody opens them again as a page.
+            listOf("/setup", "/sign-in", "/sign-out").forEach { path ->
+                get(path) { call.checked { call.goHome() } }
+            }
+            dashboardFiles.forEach { file ->
+                get("/${file.name}") { call.checked { file.sendTo(call) } }
+            }
+            get("{path...}") {
+                call.checked {
+                    call.refuse(
+                        "This page does not exist",
+                        "The hub has nothing at this address.",
+                        HttpStatusCode.NotFound,
+                    )
+                }
             }
             post("/setup") { call.checkedForm { call.setUp(it) } }
             post("/sign-in") { call.checkedForm { call.signIn(it) } }
             post("/sign-out") {
                 call.checkedForm {
                     call.session()?.let(access.sessions::end)
-                    call.goHome(cookie = "", seconds = 0)
+                    call.setCookie("", seconds = 0)
+                    call.goHome()
                 }
             }
         }
@@ -50,43 +62,54 @@ internal class Dashboard(
     private suspend fun ApplicationCall.showHome() {
         val session = session()
         when {
-            access.setup == null -> page { setupPage(problem = null) }
+            access.setup == null -> page { setupPage() }
             session != null && access.sessions.isOpen(session) -> page { dashboardPage(about) }
-            else -> page { signInPage(problem = null) }
+            else -> page { signInPage() }
         }
     }
 
     private suspend fun ApplicationCall.setUp(form: Parameters) {
+        val code = form["code"].orEmpty()
         val password = form["password"].orEmpty()
         val problem =
             when {
-                password.length < MIN_PASSWORD -> "The password is too short."
-                password != form["repeat"] -> "The two passwords are different."
+                password.length < MIN_PASSWORD ->
+                    FieldProblem("password", "Use at least $MIN_PASSWORD characters.")
+                password != form["repeat"] ->
+                    FieldProblem("repeat", "This is not the same password. Type both again.")
                 else -> null
             }
-        if (problem != null) return page(HttpStatusCode.BadRequest) { setupPage(problem) }
-        when (val result = access.setUp(form["code"].orEmpty(), password, host())) {
-            is SetupResult.Done -> goHome(result.session)
-            SetupResult.WrongCode ->
-                page(HttpStatusCode.Forbidden) {
-                    setupPage("The setup code is wrong or too old. A restart makes a new one.")
-                }
+        if (problem != null) {
+            return page(HttpStatusCode.BadRequest) { setupPage(problem, code) }
+        }
+        when (val result = access.setUp(code, password, host())) {
+            is SetupResult.Done -> {
+                setCookie(result.session)
+                goHome()
+            }
+            SetupResult.WrongCode -> {
+                val text = "This code is wrong or too old. To get a new one, restart the hub."
+                page(HttpStatusCode.Forbidden) { setupPage(FieldProblem("code", text), code) }
+            }
             SetupResult.AlreadyDone ->
-                page(HttpStatusCode.Forbidden) { signInPage("This hub is already set up.") }
+                page(HttpStatusCode.Forbidden) {
+                    signInPage(notice = "This hub is already set up. Sign in with its password.")
+                }
         }
     }
 
     private suspend fun ApplicationCall.signIn(form: Parameters) {
         when (val result = access.signIn(form["password"].orEmpty(), source())) {
-            is SignInResult.Done -> goHome(result.session)
+            is SignInResult.Done -> {
+                setCookie(result.session)
+                goHome()
+            }
             SignInResult.WrongPassword ->
-                page(HttpStatusCode.Forbidden) { signInPage("The password is wrong.") }
+                page(HttpStatusCode.Forbidden) { signInPage("This password is wrong.") }
             is SignInResult.Wait -> {
                 val seconds = result.left.inWholeSeconds + 1
                 response.header(HttpHeaders.RetryAfter, seconds.toString())
-                page(HttpStatusCode.TooManyRequests) {
-                    signInPage("Too many wrong passwords. Try again in $seconds seconds.")
-                }
+                page(HttpStatusCode.TooManyRequests) { signInPage(waitSeconds = seconds) }
             }
         }
     }
@@ -96,13 +119,20 @@ internal class Dashboard(
         checked {
             val origin = request.header(HttpHeaders.Origin)
             if (!origin.equals("https://${request.header(HttpHeaders.Host)}", ignoreCase = true)) {
-                return@checked refuse("This request came from another page.")
+                return@checked refuse(
+                    "The hub did not do this",
+                    "The request came from another page. Try again from the dashboard.",
+                )
             }
             // A request does not always say how long its form is, so this counts what really
             // arrives.
             val form = receiveChannel().readRemaining(MAX_FORM_BYTES + 1).readByteArray()
             if (form.size > MAX_FORM_BYTES) {
-                page(HttpStatusCode.PayloadTooLarge) { refusedPage("The form is too large.") }
+                refuse(
+                    "This is too long",
+                    "The hub does not accept so much text. Try again with less.",
+                    HttpStatusCode.PayloadTooLarge,
+                )
             } else {
                 answer(form.decodeToString().parseUrlEncodedParameters())
             }
@@ -115,13 +145,17 @@ internal class Dashboard(
         when {
             setup != null && !isOwnAddress(setup) ->
                 refuse(
-                    "This is not an address of the hub. Add it to ${HubConfig.ADDRESSES} if it " +
-                        "is the right one.",
+                    "The hub does not know this address",
+                    "Open the hub with the address that you used for the setup. To allow this " +
+                        "one too, add it to ${HubConfig.ADDRESSES}.",
+                    canGoBack = false,
                 )
             setup == null && !isLocal() ->
                 refuse(
-                    "The first setup works only in the local network. Open the hub with its local " +
-                        "address, without a proxy.",
+                    "Set up the hub in your local network",
+                    "The first setup does not work from the internet or through a proxy. Open " +
+                        "the hub with its local address.",
+                    canGoBack = false,
                 )
             else -> answer()
         }
@@ -139,25 +173,34 @@ internal class Dashboard(
                 proxyHeaders.any { name.startsWith(it, ignoreCase = true) }
             }
 
-    private suspend fun ApplicationCall.refuse(reason: String) =
-        page(HttpStatusCode.Forbidden) { refusedPage(reason) }
+    private suspend fun ApplicationCall.refuse(
+        heading: String,
+        reason: String,
+        status: HttpStatusCode = HttpStatusCode.Forbidden,
+        canGoBack: Boolean = true,
+    ) = page(status) { refusedPage(heading, reason, canGoBack) }
 
     private suspend fun ApplicationCall.page(
         status: HttpStatusCode = HttpStatusCode.OK,
         content: HTML.() -> Unit,
-    ) = respondHtml(status) { content() }
-
-    private suspend fun ApplicationCall.goHome(
-        cookie: String,
-        seconds: Long = Sessions.lifetime.inWholeSeconds,
     ) {
-        response.header(
-            HttpHeaders.SetCookie,
-            "$COOKIE=$cookie; Path=/; Max-Age=$seconds; Secure; HttpOnly; SameSite=Strict",
-        )
+        response.header(HttpHeaders.CacheControl, "no-store")
+        respondHtml(status) { content() }
+    }
+
+    private suspend fun ApplicationCall.goHome() {
         response.header(HttpHeaders.Location, "/")
         respond(HttpStatusCode.SeeOther)
     }
+
+    private fun ApplicationCall.setCookie(
+        session: String,
+        seconds: Long = Sessions.lifetime.inWholeSeconds,
+    ) =
+        response.header(
+            HttpHeaders.SetCookie,
+            "$COOKIE=$session; Path=/; Max-Age=$seconds; Secure; HttpOnly; SameSite=Strict",
+        )
 
     private fun ApplicationCall.session(): String? = request.cookies[COOKIE]
 
@@ -178,9 +221,9 @@ internal class Dashboard(
         val safeHeaders =
             mapOf(
                 "Content-Security-Policy" to
-                    "default-src 'none'; style-src 'self'; form-action 'self'; " +
-                        "base-uri 'none'; frame-ancestors 'none'",
-                HttpHeaders.CacheControl to "no-store",
+                    "default-src 'none'; style-src 'self'; script-src 'self'; font-src 'self'; " +
+                        "img-src 'self'; form-action 'self'; base-uri 'none'; " +
+                        "frame-ancestors 'none'",
                 "X-Content-Type-Options" to "nosniff",
                 // With `no-referrer`, browsers send no real `Origin` with a form.
                 "Referrer-Policy" to "same-origin",

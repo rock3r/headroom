@@ -1,0 +1,223 @@
+/* The colours, shapes and type of the Headroom apps. See Theme.kt and Type.kt in :core:designsystem. */
+@font-face {
+  font-family: "Google Sans Flex";
+  src: url("/google_sans_flex.woff2") format("woff2");
+  font-weight: 400 800;
+  font-stretch: 100% 112%;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light dark;
+  --surface: #f8fafe;
+  --container: #eaeef5;
+  --field: #fff;
+  --text: #171b22;
+  --quiet: #4f5661;
+  --outline: #808693;
+  --primary: #305eb7;
+  --primary-hover: #28519f;
+  --on-primary: #fafcff;
+  --secondary: #d7e2f6;
+  --secondary-hover: #c9d7ef;
+  --on-secondary: #232e42;
+  --error: #cc2827;
+  --error-container: #ffd0c9;
+  --on-error-container: #55110f;
+  --ease-out: cubic-bezier(.23, 1, .32, 1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --surface: #0d0f14;
+    --container: #181c22;
+    --field: #0d0f14;
+    --text: #e1e5eb;
+    --quiet: #b2b8c1;
+    --outline: #7b8089;
+    --primary: #a4c5ff;
+    --primary-hover: #bcd4ff;
+    --on-primary: #0f2a5f;
+    --secondary: #353d4d;
+    --secondary-hover: #414a5c;
+    --on-secondary: #d3dff3;
+    --error: #fa887d;
+    --error-container: #7c2621;
+    --on-error-container: #ffd9d3;
+  }
+}
+
+*, ::before, ::after { box-sizing: border-box; }
+::selection { background: var(--primary); color: var(--on-primary); }
+
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scrollbar-color: var(--outline) transparent; }
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  color: var(--text);
+  accent-color: var(--primary);
+  font: 420 1rem/1.5 "Google Sans Flex", system-ui, sans-serif;
+  font-variation-settings: "ROND" 30;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 4.75rem;
+  padding: .75rem max(1.25rem, env(safe-area-inset-left));
+}
+
+.brand { display: flex; align-items: center; gap: .75rem; font-weight: 700; font-variation-settings: "ROND" 70; }
+.brand img { width: 2rem; height: 2rem; display: block; }
+
+main {
+  width: 100%;
+  max-width: 60rem;
+  margin: 0 auto;
+  padding: 1.5rem max(1.25rem, env(safe-area-inset-left)) 4rem;
+}
+
+h1, h2 { margin: 0; text-wrap: balance; font-variation-settings: "ROND" 100; }
+h1 { font-size: 2rem; line-height: 1.2; font-weight: 800; font-stretch: 112%; letter-spacing: -.01em; }
+h2 { font-size: 1.25rem; line-height: 1.3; font-weight: 700; font-stretch: 104%; }
+p { margin: 0; max-width: 65ch; text-wrap: pretty; }
+a { color: var(--primary); font-weight: 620; text-underline-offset: .2em; }
+code { font: 500 .9375rem/1.6 ui-monospace, "SF Mono", "Cascadia Mono", Menlo, monospace; overflow-wrap: anywhere; }
+
+:focus-visible { outline: 3px solid var(--primary); outline-offset: 3px; }
+
+/* A page with one short form or message, near the middle of the window. */
+.narrow main { max-width: 26.5rem; margin: auto; padding-top: 1rem; padding-bottom: 8rem; }
+.narrow form { margin-top: 1.75rem; }
+.narrow h1 + p { margin-top: .75rem; }
+
+.notice {
+  margin-top: 1.25rem;
+  padding: 1rem 1.25rem;
+  border-radius: 1.25rem;
+  background: var(--error-container);
+  color: var(--on-error-container);
+}
+
+.setup { display: grid; gap: 2.5rem; margin-top: 2rem; }
+
+.steps { margin: 0; padding: 0; list-style: none; display: grid; gap: 1.75rem; align-content: start; }
+.steps h2 { margin-bottom: .375rem; }
+.steps p { color: var(--quiet); }
+
+form { display: grid; gap: 1.375rem; }
+label { display: block; font-weight: 620; font-variation-settings: "ROND" 50; }
+.hint, .problem { font-size: .875rem; line-height: 1.45; margin-top: .375rem; }
+.hint { color: var(--quiet); }
+.problem { color: var(--error); font-weight: 620; }
+
+.box { position: relative; margin-top: .5rem; }
+
+input {
+  display: block;
+  width: 100%;
+  min-height: 3.25rem;
+  padding: .75rem 1rem;
+  font: inherit;
+  color: inherit;
+  caret-color: var(--primary);
+  background: var(--field);
+  border: 1px solid var(--outline);
+  border-radius: 1rem;
+}
+
+input:focus-visible { outline-offset: 0; border-color: var(--primary); }
+input[aria-invalid] { border-color: var(--error); box-shadow: inset 0 0 0 1px var(--error); }
+input[aria-invalid]:focus-visible { outline-color: var(--error); }
+.box:has(.reveal) input { padding-right: 5rem; }
+.code input { font: 500 .9375rem/1.6 ui-monospace, "SF Mono", "Cascadia Mono", Menlo, monospace; }
+
+button {
+  min-height: 3rem;
+  padding: .625rem 1.5rem;
+  font: inherit;
+  font-weight: 620;
+  font-variation-settings: "ROND" 50;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 160ms var(--ease-out), background-color 160ms ease;
+}
+
+.primary { background: var(--primary); color: var(--on-primary); min-height: 3.25rem; }
+.secondary { background: var(--secondary); color: var(--on-secondary); }
+.primary:disabled { cursor: default; }
+.primary.blocked { background: var(--container); color: var(--quiet); }
+
+.reveal {
+  position: absolute;
+  inset: 0 .25rem 0 auto;
+  min-width: 4.25rem;
+  min-height: 2.75rem;
+  margin: auto 0;
+  padding: 0 .75rem;
+  background: none;
+  color: var(--primary);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .primary:not(:disabled):hover { background: var(--primary-hover); }
+  .secondary:hover { background: var(--secondary-hover); }
+  .reveal:hover { background: var(--container); }
+}
+
+/* The ring of the icon, while the hub works on the password. It waits, so a fast answer shows none. */
+.busy::before {
+  content: "";
+  display: inline-block;
+  width: 1.125em;
+  height: 1.125em;
+  margin-right: .625em;
+  vertical-align: -.2em;
+  border: .1875em solid color-mix(in srgb, currentColor 35%, transparent);
+  border-top-color: currentColor;
+  border-right-color: currentColor;
+  border-radius: 50%;
+  animation: turn 700ms linear infinite;
+}
+
+@keyframes turn { to { transform: rotate(1turn); } }
+
+section + section { margin-top: 3rem; }
+section > h2 { margin-bottom: .875rem; }
+
+/* The rows of the apps' lists: one group, with a thin gap between the rows. */
+.rows { margin: 0; display: grid; gap: 2px; border-radius: 1.5rem; overflow: hidden; }
+.rows > div { padding: 1rem 1.25rem; background: var(--container); }
+.rows dt { font-weight: 680; font-variation-settings: "ROND" 50; }
+.rows dd { margin: 0; color: var(--quiet); }
+.empty { margin-top: 1.5rem; padding: 2rem 1.25rem; border-radius: 1.5rem; background: var(--container); }
+.empty p { margin-top: .375rem; color: var(--quiet); }
+
+/* A pair of the fingerprint never breaks, so it is easy to compare. */
+.fingerprint span { display: inline-block; }
+
+@media (min-width: 48rem) {
+  h1 { font-size: 2.25rem; }
+  header { padding-inline: 2rem; }
+  main { padding: 2.5rem 2rem 5rem; }
+  .setup { grid-template-columns: minmax(0, 1fr) minmax(0, 26rem); gap: 4rem; margin-top: 2.5rem; }
+  .rows > div { display: grid; grid-template-columns: 14rem 1fr; gap: 1.5rem; padding: 1.125rem 1.5rem; }
+  .empty { padding: 2.5rem 1.5rem; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  button:not(:disabled):active { transform: scale(.97); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .busy::before { animation: pulse 1.6s ease-in-out infinite alternate; }
+  @keyframes pulse { to { opacity: .35; } }
+}

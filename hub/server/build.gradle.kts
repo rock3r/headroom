@@ -4,7 +4,11 @@ plugins {
     application
 }
 
-application { mainClass = "dev.sebastiano.headroom.hub.server.MainKt" }
+application {
+    mainClass = "dev.sebastiano.headroom.hub.server.MainKt"
+    // SQLite is a native library. Newer Java versions warn about it, and will refuse it later.
+    applicationDefaultJvmArgs = listOf("--enable-native-access=ALL-UNNAMED")
+}
 
 dependencies {
     implementation(projects.hub.protocol)
