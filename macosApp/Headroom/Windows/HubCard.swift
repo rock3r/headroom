@@ -125,8 +125,9 @@ struct HubTrouble {
                        detail: "Connect it to the network of your hub, then try again.", main: .tryAgain, quiet: quiet)
         case .denied:
             HubTrouble(tone: .caution, title: "macOS does not let Headroom reach your hub",
-                       detail: "In System Settings, turn on Headroom under Privacy & Security, Local Network. Then try again.",
-                       main: .openLocalNetwork, quiet: .tryAgain)
+                       detail: "In System Settings, turn on Headroom under Privacy & Security, Local Network.",
+                       // A connected Mac asks again by itself when the user comes back.
+                       main: .openLocalNetwork, quiet: quiet == .leave ? .leave : .tryAgain)
         case nil:
             HubTrouble(tone: .caution, title: "The hub does not answer",
                        detail: "Check that it is on, that this Mac is in the same network, and that no firewall blocks it.",

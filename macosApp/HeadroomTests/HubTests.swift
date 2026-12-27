@@ -42,6 +42,15 @@ struct HubTests {
         #expect(HubTrouble.failure(.unreachable, hubVersion: nil, obstacle: .offline, canUpdate: true).symbol == "wifi.slash")
     }
 
+    @Test func aConnectedMacCanAlwaysLeave() {
+        for obstacle in [HubObstacle?.none, .offline, .denied] {
+            for health in HubHealth.entries where health != .fine && health != .unknown && health != .removed {
+                let trouble = HubTrouble.health(health, hubVersion: "1.0.0", obstacle: obstacle, canUpdate: true)
+                #expect(trouble?.quiet == .leave, "\(health)")
+            }
+        }
+    }
+
     @Test func aHubThatIsFineIsNoTrouble() {
         for health in [HubHealth.fine, .unknown] {
             #expect(HubTrouble.health(health, hubVersion: "1.0.0", obstacle: nil, canUpdate: true) == nil)
