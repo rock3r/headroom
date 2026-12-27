@@ -12,13 +12,14 @@ import kotlinx.coroutines.runBlocking
 internal fun withHub(
     folder: Path,
     clock: InstantSource = InstantSource.system(),
+    providers: ProviderAccess = ProviderAccess.real(),
     test: (Hub) -> Unit,
 ) {
     val key = folder.resolve("key")
     Files.writeString(key, Base64.getEncoder().encodeToString(ByteArray(MASTER_KEY_BYTES) { 1 }))
     val config =
         HubConfig(folder.resolve("data"), key, "127.0.0.1", 0, addresses = setOf("added.example"))
-    runBlocking { Hub.start(config, clock = clock) }.use(test)
+    runBlocking { Hub.start(config, clock = clock, providers = providers) }.use(test)
 }
 
 internal const val PASSWORD = "a good password"

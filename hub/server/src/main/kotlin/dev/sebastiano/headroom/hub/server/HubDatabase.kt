@@ -92,6 +92,8 @@ internal abstract class HubDatabase : RoomDatabase() {
 
     abstract fun credentialDao(): CredentialDao
 
+    abstract fun signInDao(): SignInDao
+
     abstract fun quotaDao(): HubQuotaDao
 
     abstract fun accountOrderDao(): HubAccountOrderDao

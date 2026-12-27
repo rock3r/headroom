@@ -226,7 +226,7 @@ section > h2, main > h2 { margin-bottom: .875rem; }
 .heading > form { flex-shrink: 0; }
 .heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; margin-bottom: .875rem; }
 h1 + section, .evidence + section, .notice + section { margin-top: 2.25rem; }
-section > p + form { margin-top: 1.25rem; justify-items: start; }
+section > p + form, section > p + .button { margin-top: 1.25rem; justify-items: start; }
 .buttons { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-top: 1.25rem; }
 main > .buttons { margin-top: 1.75rem; }
 h3 { margin: 0; font-size: 1rem; line-height: 1.4; font-weight: 680; font-variation-settings: "ROND" 50; overflow-wrap: anywhere; }
@@ -238,6 +238,29 @@ h3 { margin: 0; font-size: 1rem; line-height: 1.4; font-weight: 680; font-variat
 }
 .devices li > div { flex: 1 1 8rem; min-width: 0; }
 .devices .hint { margin-top: .125rem; }
+.devices.after { margin-top: 1.75rem; }
+
+/* An account has more lines than a device: its name, what is wrong, its limits. */
+.devices.accounts li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+.title { display: flex; align-items: start; justify-content: space-between; gap: 1rem; }
+.title > div { min-width: 0; }
+.title .hint { overflow-wrap: anywhere; }
+.title .quiet { margin-block: -.6875rem; }
+.accounts .problem { margin-top: 0; max-width: 65ch; }
+.accounts form { margin-top: .75rem; justify-items: start; }
+.accounts .limits { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 1rem 2rem; }
+.devices.accounts .limits li { display: block; padding: 0; }
+.limit { display: flex; justify-content: space-between; gap: 1rem; margin-bottom: .375rem; overflow-wrap: anywhere; }
+.left { flex: none; font-weight: 620; font-variant-numeric: tabular-nums; }
+
+/* The order matters here, so the steps have numbers. */
+.steps { margin: 1.75rem 0 0; padding: 0; list-style: none; display: grid; gap: 1.75rem; counter-reset: step; }
+.steps > li { counter-increment: step; display: grid; grid-template-columns: minmax(0, 1fr); gap: .875rem; justify-items: start; position: relative; padding-left: 2.5rem; }
+.steps > li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 1.5rem; font-weight: 700; font-variation-settings: "ROND" 100; color: var(--primary); text-align: center; }
+.steps form { width: 100%; }
+.answers { display: grid; gap: .75rem; margin-top: 1.75rem; }
+.answers button { width: 100%; overflow-wrap: anywhere; }
+.answers + .hint { margin-top: 1rem; }
 
 /* Two ways to the same end: one next to the other when there is room. */
 .ways { display: grid; gap: 2.5rem; margin-top: 2rem; }
@@ -270,6 +293,8 @@ progress.late::-moz-progress-bar { background: var(--error); }
   font-size: clamp(2.5rem, 14vw, 3.5rem); line-height: 1.2; font-weight: 700; font-stretch: 112%;
   font-variant-numeric: tabular-nums; letter-spacing: .04em; user-select: all;
 }
+/* A code from a provider can have letters, and more signs than a number. */
+.number.text { font-size: clamp(1.5rem, 8vw, 2.25rem); overflow-wrap: anywhere; margin-top: 1.5rem; }
 .number + .problem { margin-top: .75rem; }
 .status + .hint { margin-top: 1.25rem; }
 

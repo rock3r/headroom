@@ -47,17 +47,18 @@ for (const form of document.querySelectorAll("form")) {
     continue;
   }
 
-  const reveal = document.createElement("button");
   const show = (shown) => {
+    if (!password) return;
     password.type = shown ? "text" : "password";
     reveal.textContent = shown ? "Hide" : "Show";
-    reveal.setAttribute("aria-label", shown ? "Hide password" : "Show password");
+    reveal.setAttribute("aria-label", `${shown ? "Hide" : "Show"}: ${password.labels[0].textContent}`);
   };
+  const reveal = document.createElement("button");
   reveal.type = "button";
   reveal.className = "inside";
   show(false);
   reveal.addEventListener("click", () => show(password.type === "password"));
-  password.parentElement.append(reveal);
+  password?.parentElement.append(reveal);
 
   // The button counts down, and the problem goes when the user can try again.
   const waitFor = (span) => {
@@ -105,7 +106,7 @@ for (const form of document.querySelectorAll("form")) {
       page = new DOMParser().parseFromString(await answer.text(), "text/html");
     } catch {
       setBusy(false);
-      return showProblem(password, "The hub does not answer. Check that it is on, then try again.");
+      return showProblem(password ?? fields[0], "The hub does not answer. Check that it is on, then try again.");
     }
     const wrong = page.querySelector("[aria-invalid]");
     const field = wrong && form.querySelector(`#${CSS.escape(wrong.id)}`);

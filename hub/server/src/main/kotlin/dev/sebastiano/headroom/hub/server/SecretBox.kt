@@ -2,6 +2,7 @@ package dev.sebastiano.headroom.hub.server
 
 import java.security.GeneralSecurityException
 import javax.crypto.Cipher
+import javax.crypto.Mac
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
@@ -44,6 +45,18 @@ internal class SecretBox(masterKey: ByteArray) {
         }
     }
 
+    /**
+     * The same text for the same [value], on this hub only. Nobody can find the value from it, or
+     * test a guess, without the master key.
+     */
+    fun fingerprint(value: String): String {
+        val own = hmac(key.encoded, "fingerprint".encodeToByteArray())
+        return hmac(own, value.encodeToByteArray()).toHexString()
+    }
+
+    private fun hmac(secret: ByteArray, value: ByteArray): ByteArray =
+        Mac.getInstance(HMAC).apply { init(SecretKeySpec(secret, HMAC)) }.doFinal(value)
+
     private fun cipher(mode: Int, nonce: ByteArray, type: SecretType, id: String): Cipher =
         Cipher.getInstance("AES/GCM/NoPadding").apply {
             init(mode, key, GCMParameterSpec(TAG_BITS, nonce))
@@ -52,6 +65,7 @@ internal class SecretBox(masterKey: ByteArray) {
         }
 
     private companion object {
+        const val HMAC = "HmacSHA256"
         const val NONCE_BYTES = 12
         const val TAG_BITS = 128
     }

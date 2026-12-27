@@ -17,18 +17,23 @@ internal class HubAbout(val hubId: String, val version: String, val fingerprint:
     val plainFingerprint: String = fingerprint.replace(":", "").lowercase()
 }
 
-/** The pages that a browser opens. */
+/**
+ * The pages that a browser opens.
+ *
+ * @param parts what else has pages.
+ */
 internal class Dashboard(
     private val about: HubAbout,
     private val access: DashboardAccess,
     private val guard: DashboardGuard,
-    private val pairing: Pairing,
+    private val accounts: HubAccounts,
     private val devices: DashboardDevices,
-    private val reset: PasswordReset,
+    private val parts: List<(Route) -> Unit>,
 ) {
     fun install(route: Route) {
         with(route) {
             get("/") { guard.checked(call) { call.showHome() } }
+            get(HOME_STATE) { guard.signedIn(call) { call.state(home().state) } }
             // The addresses of the forms, when somebody opens them again as a page.
             listOf("/sign-in", "/sign-out").forEach { path ->
                 get(path) { guard.checked(call) { call.goTo() } }
@@ -66,7 +71,7 @@ internal class Dashboard(
                 }
             }
             devices.install(this)
-            reset.install(this)
+            parts.forEach { it(this) }
         }
     }
 
@@ -74,17 +79,18 @@ internal class Dashboard(
         when {
             access.setup == null -> page { setupPage() }
             guard.isSignedIn(this) -> {
-                val all = pairing.devices()
+                val home = home()
                 val query = request.queryParameters
-                val added = all.find { it.id == query["added"] && it.number == null }
+                val added = home.devices.all.find { it.id == query["added"] && it.number == null }
                 val notice = HomeNotice.entries.find { it.key in query }
                 val text = added?.let { "${it.name} is connected." } ?: notice?.text
-                val open = pairing.invitation() as? Invitation.Open
-                page { dashboardPage(about, address(), DeviceList(all, open, pairing::age), text) }
+                page { dashboardPage(about, address(), home, text) }
             }
             else -> page { signInPage() }
         }
     }
+
+    private suspend fun home(): Home = Home(accounts.list(), devices.list())
 
     private suspend fun ApplicationCall.setUp(form: Parameters) {
         val code = form["code"].orEmpty()
@@ -139,5 +145,6 @@ internal class Dashboard(
 
     companion object {
         const val ABOUT = "/about"
+        const val HOME_STATE = "/home/state"
     }
 }

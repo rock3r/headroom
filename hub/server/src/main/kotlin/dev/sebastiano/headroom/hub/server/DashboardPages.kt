@@ -34,20 +34,14 @@ import kotlinx.html.title
 // kotlinx.html escapes all text and all attributes. No page uses `unsafe`.
 
 /**
- * Starts with how things stand, and then shows the devices.
+ * Starts with how things stand, and then shows the accounts and the devices.
  *
  * @param address where this browser found the hub.
  * @param notice what has just happened, or null.
  */
-internal fun HTML.dashboardPage(
-    about: HubAbout,
-    address: String,
-    devices: DeviceList,
-    notice: String?,
-) {
-    val verdict = verdict(devices.all)
-    page(verdict, signedIn = true) {
-        h1 { +verdict }
+internal fun HTML.dashboardPage(about: HubAbout, address: String, home: Home, notice: String?) =
+    page(home.verdict, signedIn = true) {
+        h1 { +home.verdict }
         p("evidence") {
             +"Headroom Hub ${about.version} at $address. "
             a(href = Dashboard.ABOUT) { +"About this hub" }
@@ -58,22 +52,15 @@ internal fun HTML.dashboardPage(
                 +notice
             }
         }
-        devicesSection(devices)
+        accountsSection(home.accounts, home.devices.age)
+        devicesSection(home.devices, isNext = home.accounts.isNotEmpty())
+        // Empty while the hub answers.
+        p("offline") {
+            role = "status"
+            attributes["data-watch"] = Dashboard.HOME_STATE
+            attributes["data-state"] = home.key
+        }
     }
-}
-
-private fun verdict(devices: List<DeviceEntity>): String {
-    val count = devices.count { it.number == null }
-    return when {
-        devices.isEmpty() -> "Connect your first Mac"
-        count == 0 -> "A device is waiting"
-        count == 1 -> "One device is connected"
-        else -> "${numbers.getOrNull(count) ?: count} devices are connected"
-    }
-}
-
-private val numbers =
-    listOf("No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten")
 
 internal fun HTML.aboutPage(about: HubAbout, address: String) =
     page("About this hub", signedIn = true) {

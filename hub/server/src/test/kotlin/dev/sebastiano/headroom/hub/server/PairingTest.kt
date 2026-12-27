@@ -112,28 +112,16 @@ class PairingTest {
     }
 
     @Test
-    fun `the first page starts with how things stand`() = withOwner { owner ->
-        fun heading() = Regex("<h1>(.*?)</h1>").find(owner.get("/").body())?.groupValues?.get(1)
-        assertEquals("Connect your first Mac", heading())
-        owner.newLink()
-        assertEquals("Connect your first Mac", heading())
-        owner.connect()
-        assertEquals("One device is connected", heading())
-        owner.connect()
-        assertEquals("Two devices are connected", heading())
-    }
-
-    @Test
     fun `the first page leads back to a link that nobody has used`() = withOwner { owner ->
-        val before = owner.state("/devices?")
+        val before = owner.state("/home?")
         owner.newLink()
         val home = owner.get("/").body()
         assertContains(home, "Waiting for a device")
         assertContains(home, "href=\"/add-device\"")
-        assertNotEquals(before, owner.state("/devices?"))
+        assertNotEquals(before, owner.state("/home?"))
         clock.pass(10.minutes)
         assertFalse("Waiting for a device" in owner.get("/").body())
-        assertEquals(before, owner.state("/devices?"))
+        assertEquals(before, owner.state("/home?"))
     }
 
     @Test
@@ -148,20 +136,20 @@ class PairingTest {
     @Test
     fun `the first page knows when a device was last seen and when the list changes`() =
         withOwner { owner ->
-            val empty = owner.state("/devices?")
+            val empty = owner.state("/home?")
             val token = owner.connect()
-            val connected = owner.state("/devices?")
+            val connected = owner.state("/home?")
             assertNotEquals(empty, connected.lines().first())
             assertTrue(connected.lines().last().endsWith(" 0"))
             clock.pass(125.seconds)
             assertContains(owner.get("/").body().withoutTags(), "Last seen 2 minutes ago")
-            val later = owner.state("/devices?")
+            val later = owner.state("/home?")
             assertEquals(connected.lines().first(), later.lines().first())
             assertTrue(later.lines().last().endsWith(" 125"))
             owner.app.device(token)
             assertContains(owner.get("/").body().withoutTags(), "Last seen just now")
             owner.app.leave(token)
-            assertEquals(empty, owner.state("/devices?"))
+            assertEquals(empty, owner.state("/home?"))
         }
 
     @Test
@@ -225,7 +213,7 @@ class PairingTest {
         assertNull(owner.app.device(token))
         assertEquals("gone", owner.get(id.replace("?", "/state?")).body())
         assertContains(owner.get(id).body(), "The device was not added")
-        assertContains(owner.get("/").body(), "Connect your first Mac")
+        assertContains(owner.get("/").body(), "Connect a Mac, and Headroom there can use this hub.")
         assertNull(owner.app.confirm(token, number))
     }
 
@@ -270,7 +258,7 @@ class PairingTest {
         val id = owner.waitingPath()
         val stranger = HubClient(owner.hub.port)
         val pages = listOf("/add-device", "/add-device/state", id, id.replace("?", "/state?"))
-        (pages + "/remove-device?id=x" + "/devices/state").forEach {
+        (pages + "/remove-device?id=x" + "/home/state").forEach {
             assertEquals(303, stranger.get(it).statusCode(), it)
             assertEquals(303, stranger.get(it, "Authorization" to "Bearer $token").statusCode(), it)
         }

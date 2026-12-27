@@ -23,10 +23,12 @@ import kotlinx.html.section
 import kotlinx.html.span
 import kotlinx.html.ul
 
-internal fun FlowContent.devicesSection(list: DeviceList) = section {
+/** @param isNext whether a first device is what the user needs now. */
+internal fun FlowContent.devicesSection(list: DeviceList, isNext: Boolean) = section {
     if (list.all.isEmpty() && list.open == null) {
-        p { +"After that, Headroom on your Mac can use this hub." }
-        addDeviceForm("Add device", "primary")
+        h2 { +"Devices" }
+        p { +"Connect a Mac, and Headroom there can use this hub." }
+        addDeviceForm("Add device", if (isNext) "primary" else "secondary")
     } else {
         div("heading") {
             h2 { +"Devices" }
@@ -36,12 +38,6 @@ internal fun FlowContent.devicesSection(list: DeviceList) = section {
             list.open?.let { li { invitation(it) } }
             list.all.forEach { li { device(it, list.age(it.seenAt)) } }
         }
-    }
-    // Empty while the hub answers.
-    p("offline") {
-        role = "status"
-        attributes["data-watch"] = "${DashboardDevices.LIST}/state"
-        attributes["data-state"] = list.all.listKey(isWaiting = list.open != null)
     }
 }
 
@@ -201,14 +197,24 @@ internal fun HTML.removePage(device: DeviceEntity) =
         }
     }
 
-private fun FlowContent.postButton(
+internal fun FlowContent.postButton(
     path: String,
     text: String,
     look: String,
-    deviceId: String? = null,
+    id: String? = null,
+) = postButton(path, text, look, id?.let { mapOf("id" to it) }.orEmpty())
+
+/** @param values what the form sends. */
+internal fun FlowContent.postButton(
+    path: String,
+    text: String,
+    look: String,
+    values: Map<String, String>,
 ) =
     form(action = path, method = FormMethod.post) {
-        deviceId?.let { input(type = InputType.hidden, name = "id") { value = it } }
+        values.forEach { (name, sent) ->
+            input(type = InputType.hidden, name = name) { value = sent }
+        }
         button(type = ButtonType.submit, classes = look) { +text }
     }
 
@@ -228,13 +234,13 @@ private fun minutesText(seconds: Long): String {
 }
 
 /** The script counts this down. */
-private fun FlowContent.minutes(left: Duration) = span {
+internal fun FlowContent.minutes(left: Duration) = span {
     attributes["data-left"] = left.inWholeSeconds.toString()
     +minutesText(left.inWholeSeconds)
 }
 
 /** The same bar as for a quota. The text beside it says the same. */
-private fun FlowContent.timeBar(left: Duration) = progress {
+internal fun FlowContent.timeBar(left: Duration) = progress {
     max = Pairing.lifetime.inWholeSeconds.toString()
     value = left.inWholeSeconds.toString()
     attributes["aria-hidden"] = "true"
