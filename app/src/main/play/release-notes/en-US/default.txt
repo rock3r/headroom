@@ -1,6 +1,5 @@
-Headroom 1.6 shows more of your limits at a glance.
+Headroom 1.7 brings your numbers to life.
 
-• Accounts with a weekly and a monthly limit show both on the overview.
-• A weekly limit that Grok and Cursor share shows as one bar, with the part each product used.
-• Usage now shows for Cursor plans that Headroom could not read before.
-• Claude resets are no longer experimental, and a reset for the Fable limit says so.
+• The countdown to the next reset rolls as it changes, and percentages flip to their new value.
+• A reset you use gets a short wave.
+• When you sign in to ZCode or Cursor in the browser, Headroom now tells you how to get back: close the tab.

@@ -84,8 +84,9 @@ struct AlloTests {
         let version = try #require(CTFontCopyName(font, kCTFontVersionNameKey) as String?)
         #expect(version.hasPrefix("Version 1.100"))
         let axes = try #require(CTFontCopyVariationAxes(font) as? [[String: Any]])
-        let names = Set(axes.compactMap { $0[kCTFontVariationAxisNameKey as String] as? String })
-        #expect(names == ["Optical size", "Weight", "Roundness"])
+        // The system translates the names, so this compares the tags: opsz, wght and ROND.
+        let tags = Set(axes.compactMap { $0[kCTFontVariationAxisIdentifierKey as String] as? Int })
+        #expect(tags == [0x6F70_737A, 0x7767_6874, 0x524F_4E44])
     }
 
     @Test func `every role uses the fully rounded design`() throws {
