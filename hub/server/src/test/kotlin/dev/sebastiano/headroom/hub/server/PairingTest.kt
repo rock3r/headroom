@@ -112,6 +112,31 @@ class PairingTest {
     }
 
     @Test
+    fun `the first page starts with how things stand`() = withOwner { owner ->
+        fun heading() = Regex("<h1>(.*?)</h1>").find(owner.get("/").body())?.groupValues?.get(1)
+        assertEquals("Connect your first Mac", heading())
+        owner.newLink()
+        assertEquals("Connect your first Mac", heading())
+        owner.connect()
+        assertEquals("One device is connected", heading())
+        owner.connect()
+        assertEquals("Two devices are connected", heading())
+    }
+
+    @Test
+    fun `the first page leads back to a link that nobody has used`() = withOwner { owner ->
+        val before = owner.state("/devices?")
+        owner.newLink()
+        val home = owner.get("/").body()
+        assertContains(home, "Waiting for a device")
+        assertContains(home, "href=\"/add-device\"")
+        assertNotEquals(before, owner.state("/devices?"))
+        clock.pass(10.minutes)
+        assertFalse("Waiting for a device" in owner.get("/").body())
+        assertEquals(before, owner.state("/devices?"))
+    }
+
+    @Test
     fun `two devices never have the same name`() = withOwner { owner ->
         assertEquals("Studio", owner.app.device(owner.connect())?.name)
         assertEquals("Studio 2", owner.app.device(owner.connect())?.name)
@@ -200,7 +225,7 @@ class PairingTest {
         assertNull(owner.app.device(token))
         assertEquals("gone", owner.get(id.replace("?", "/state?")).body())
         assertContains(owner.get(id).body(), "The device was not added")
-        assertContains(owner.get("/").body(), "No devices yet")
+        assertContains(owner.get("/").body(), "Connect your first Mac")
         assertNull(owner.app.confirm(token, number))
     }
 

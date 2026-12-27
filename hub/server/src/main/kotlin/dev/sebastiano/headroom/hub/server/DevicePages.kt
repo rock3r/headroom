@@ -13,41 +13,47 @@ import kotlinx.html.form
 import kotlinx.html.h1
 import kotlinx.html.h2
 import kotlinx.html.h3
-import kotlinx.html.id
 import kotlinx.html.input
-import kotlinx.html.label
 import kotlinx.html.li
 import kotlinx.html.noScript
 import kotlinx.html.p
+import kotlinx.html.progress
 import kotlinx.html.role
 import kotlinx.html.section
 import kotlinx.html.span
 import kotlinx.html.ul
 
-/** The devices on the hub's first page. */
-internal fun FlowContent.devicesSection(
-    devices: List<DeviceEntity>,
-    age: (Long) -> Duration,
-) = section {
-    div("heading") {
-        h2 { +"Devices" }
-        if (devices.isNotEmpty()) addDeviceForm("Add device", "secondary")
-    }
-    if (devices.isEmpty()) {
-        div("empty") {
-            h3 { +"No devices yet" }
-            p { +"Connect Headroom on your Mac to this hub." }
-            addDeviceForm("Add device", "primary")
-        }
+internal fun FlowContent.devicesSection(list: DeviceList) = section {
+    if (list.all.isEmpty() && list.open == null) {
+        p { +"After that, Headroom on your Mac can use this hub." }
+        addDeviceForm("Add device", "primary")
     } else {
-        ul("devices") { devices.forEach { li { device(it, age(it.seenAt)) } } }
+        div("heading") {
+            h2 { +"Devices" }
+            if (list.open == null) addDeviceForm("Add device", "secondary")
+        }
+        ul("devices") {
+            list.open?.let { li { invitation(it) } }
+            list.all.forEach { li { device(it, list.age(it.seenAt)) } }
+        }
     }
     // Empty while the hub answers.
     p("offline") {
         role = "status"
         attributes["data-watch"] = "${DashboardDevices.LIST}/state"
-        attributes["data-state"] = devices.listKey
+        attributes["data-state"] = list.all.listKey(isWaiting = list.open != null)
     }
+}
+
+private fun FlowContent.invitation(open: Invitation.Open) {
+    div {
+        h3 { +"Waiting for a device" }
+        p("hint") {
+            +"The link works for "
+            minutes(open.left)
+        }
+    }
+    a(href = DashboardDevices.ADD, classes = "button primary") { +"Continue" }
 }
 
 private fun FlowContent.device(device: DeviceEntity, age: Duration) {
@@ -71,7 +77,7 @@ private fun FlowContent.device(device: DeviceEntity, age: Duration) {
             +"Continue"
         }
     } else {
-        a(href = "${DashboardDevices.REMOVE}?id=${device.id}", classes = "button secondary") {
+        a(href = "${DashboardDevices.REMOVE}?id=${device.id}", classes = "button quiet") {
             +"Remove"
             span("unseen") { +" ${device.name}" }
         }
@@ -107,29 +113,17 @@ internal fun HTML.linkPage(open: Invitation.Open, link: String, warnAbout: Strin
             section {
                 h2 { +"Another Mac" }
                 p { +"In Headroom on that Mac, open Settings, then Hub. Paste this link there." }
-                div {
-                    label {
-                        htmlFor = "link"
-                        +"Pairing link"
-                    }
-                    div("box") {
-                        input(type = InputType.text) {
-                            id = "link"
-                            readonly = true
-                            attributes["spellcheck"] = "false"
-                            value = link
-                        }
-                    }
-                }
+                copyField("link", "Pairing link", link)
             }
         }
         div("status") {
             watch("${DashboardDevices.ADD}/state", open.key, "Waiting for Headroom")
             p("hint") {
-                +"The link works once, for "
+                +"The link works once. You have "
                 minutes(open.left)
                 +". Do not send it to other people."
             }
+            timeBar(open.left)
             postButton("${DashboardDevices.ADD}/cancel", "Cancel", "secondary")
         }
     }
@@ -166,6 +160,7 @@ internal fun HTML.numberPage(device: DeviceEntity, number: String, left: Duratio
                 minutes(left)
                 +"."
             }
+            timeBar(left)
             postButton(DashboardDevices.REFUSE, "Refuse", "secondary", device.id)
         }
         p("hint") {
@@ -218,7 +213,7 @@ private fun FlowContent.postButton(
     }
 
 /** The script asks [path] for its state, and loads the page again when it is not [state]. */
-private fun FlowContent.watch(path: String, state: String, text: String) {
+internal fun FlowContent.watch(path: String, state: String, text: String) {
     p("waiting") {
         attributes["data-watch"] = path
         attributes["data-state"] = state
@@ -236,6 +231,13 @@ private fun minutesText(seconds: Long): String {
 private fun FlowContent.minutes(left: Duration) = span {
     attributes["data-left"] = left.inWholeSeconds.toString()
     +minutesText(left.inWholeSeconds)
+}
+
+/** The same bar as for a quota. The text beside it says the same. */
+private fun FlowContent.timeBar(left: Duration) = progress {
+    max = Pairing.lifetime.inWholeSeconds.toString()
+    value = left.inWholeSeconds.toString()
+    attributes["aria-hidden"] = "true"
 }
 
 /** The same words as in `dashboard.js`. */

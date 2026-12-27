@@ -55,7 +55,9 @@ internal class DashboardGuard(
                     HttpStatusCode.PayloadTooLarge,
                 )
             } else {
-                answer(form.decodeToString().parseUrlEncodedParameters())
+                // Browsers write a space as a plus, and Ktor does not read it as one.
+                val text = form.decodeToString().replace("+", "%20")
+                answer(text.parseUrlEncodedParameters())
             }
         }
 

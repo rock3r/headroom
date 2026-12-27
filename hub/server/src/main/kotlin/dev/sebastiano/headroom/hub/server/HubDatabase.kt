@@ -9,6 +9,7 @@ import androidx.room3.Query
 import androidx.room3.Room
 import androidx.room3.RoomDatabase
 import androidx.room3.Transaction
+import androidx.room3.Upsert
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import java.nio.file.Path
 import kotlin.coroutines.CoroutineContext
@@ -42,6 +43,17 @@ internal interface HubDao {
     suspend fun insertAll(values: List<HubValueEntity>, secrets: List<SecretEntity>) {
         insertValues(values)
         insertSecrets(secrets)
+    }
+
+    @Upsert suspend fun upsertValues(values: List<HubValueEntity>)
+
+    @Upsert suspend fun upsertSecrets(secrets: List<SecretEntity>)
+
+    /** Like [insertAll], but takes the place of what has the same key. */
+    @Transaction
+    suspend fun replaceAll(values: List<HubValueEntity>, secrets: List<SecretEntity>) {
+        upsertValues(values)
+        upsertSecrets(secrets)
     }
 }
 

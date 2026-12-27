@@ -17,25 +17,26 @@ class AccessTest {
     private val clock = FakeClock()
 
     @Test
-    fun `a setup code has 128 bits and is different each time`() {
-        val code = SetupCode(clock)
-        assertEquals(32, code.text.count { it != '-' })
-        assertNotEquals(code.text, SetupCode(clock).text)
+    fun `a code from the log is short and different each time`() {
+        val code = LogCode(clock)
+        assertTrue(Regex("[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}").matches(code.text))
+        assertNotEquals(code.text, LogCode(clock).text)
     }
 
     @Test
-    fun `a setup code can be typed with spaces and capitals`() {
-        val code = SetupCode(clock)
+    fun `a code can be typed with spaces and small letters and letters that look like digits`() {
+        val code = LogCode(clock)
         assertTrue(code.matches(code.text))
-        assertTrue(code.matches(" " + code.text.replace("-", " ").uppercase()))
+        assertTrue(code.matches(" " + code.text.replace("-", " ").lowercase()))
+        assertTrue(code.matches(code.text.replace('0', 'o').replace('1', 'l')))
         assertFalse(code.matches(""))
         assertFalse(code.matches(code.text.dropLast(1)))
-        assertFalse(code.matches(SetupCode(clock).text))
+        assertFalse(code.matches(LogCode(clock).text))
     }
 
     @Test
-    fun `a setup code ends after 30 minutes`() {
-        val code = SetupCode(clock)
+    fun `a code ends after 30 minutes`() {
+        val code = LogCode(clock)
         clock.pass(30.minutes - 1.seconds)
         assertTrue(code.matches(code.text))
         clock.pass(1.seconds)
@@ -95,6 +96,9 @@ class AccessTest {
         clock.pass(1.seconds)
         assertFalse(sessions.isOpen(first))
         assertFalse(sessions.isOpen("made up"))
+        val last = sessions.start()
+        sessions.endAll()
+        assertFalse(sessions.isOpen(last))
     }
 }
 
