@@ -1,6 +1,6 @@
 # Headroom Hub: design of milestone 1
 
-**Status:** proposal, 2026-12-26. Nothing in this document is built yet.
+**Status:** in progress, 2026-12-27. Steps 1 and 2 of the [order of work](#order-of-work) are done, and step 3 has started.
 The product decisions are in the epic, [rock3r/headroom#122](https://github.com/rock3r/headroom/issues/122). This document says how to build its first milestone.
 
 Milestone 1 is a hub on Linux that owns the accounts, reads the quotas and uses the resets, and a Mac app that connects to it over the local network or Tailscale.
@@ -509,7 +509,7 @@ The certificate check also runs from the Mac app's real network code. CI runs th
 ## Order of work
 
 1. **Answer the [open points](#open-points)** with small tests. Done.
-2. **Safer resets in the apps:** prepare, save, send, the three clear results, and complete saved attempts. This is shared code, so today's apps get it too.
+2. **Safer resets in the apps:** prepare, save, send, the three clear results, and complete saved attempts. This is shared code, so today's apps get it too. Done.
 3. `:hub:protocol`, the server with its database, secrets, certificate, first setup and a basic dashboard.
 4. Pairing, leaving, `:hub:client`, and the Hub page in the Mac app.
 5. Provider sign-in through the hub, syncing and live state.

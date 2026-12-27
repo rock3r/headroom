@@ -34,5 +34,6 @@ include(
     ":third-party:compose-charts",
     ":third-party:material3-wavy",
     ":desktop:daemon",
+    ":hub:protocol",
 )
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
