@@ -1,11 +1,16 @@
 package dev.sebastiano.headroom.hub.client
 
+import dev.sebastiano.headroom.hub.protocol.PairAnswer
 import dev.sebastiano.headroom.hub.protocol.PairRefusal
 import dev.sebastiano.headroom.hub.protocol.PairRequest
 import dev.sebastiano.headroom.hub.protocol.PairingLink
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -21,16 +26,26 @@ public class HubController(
     private val connector: HubConnector,
     private val memory: HubMemory,
     private val scope: CoroutineScope,
+    private val clock: Clock = Clock.System,
 ) {
     /** One try to pair, from the user's yes to the end. */
     private class Attempt(val link: PairingLink) {
         val number = NumberExchange()
-        var token: String? = null
+        var device: PairAnswer? = null
+        var version = ""
         var connection: HubConnection? = null
         var job: Job? = null
     }
 
+    /** Why an attempt ended. @property version of a hub that is too old. */
+    private class End(val reason: HubFailure, val version: String? = null)
+
+    private class Checked(val health: HubHealth, val version: String? = null)
+
     private var saved: SavedHub? = memory.read()
+
+    /** What was known about [saved] before the user opened a new link. */
+    private var before: HubState.Connected? = null
     private var link: PairingLink? = null
     private var attempt: Attempt? = null
     private var deviceName = ""
@@ -54,6 +69,9 @@ public class HubController(
             else -> {
                 endAttempt()
                 check?.cancel()
+                if (connected != null) {
+                    before = connected.copy(isChecking = false, notice = null)
+                }
                 link = new
                 mutableState.value = HubState.Confirm(new.addresses.map { it.toString() })
             }
@@ -101,14 +119,15 @@ public class HubController(
         if (!quietly) mutableState.value = now.copy(isChecking = true)
         check?.cancel()
         check = scope.launch {
-            val health = healthOf(hub)
+            val checked = if (quietly) healthOf(hub) else visibly { healthOf(hub) }
             val shown = state.value as? HubState.Connected ?: return@launch
             val known = saved ?: return@launch
             mutableState.value =
                 shown.copy(
                     address = known.addresses.first().toString(),
-                    version = known.version,
-                    health = health,
+                    version = checked.version ?: known.version,
+                    health = checked.health,
+                    checkedAt = now(),
                     isChecking = false,
                 )
         }
@@ -117,24 +136,25 @@ public class HubController(
     /** Leaves the hub, also when it does not answer. */
     public fun leave() {
         val hub = saved ?: return
-        if (state.value !is HubState.Connected) return
+        val last = state.value as? HubState.Connected ?: return
         check?.cancel()
         mutableState.value = HubState.Leaving
         scope.launch {
-            val found = connector.find(hub.addresses, hub.fingerprint, hub.hubId)
-            val isRemoved =
-                found is Found.Hub &&
-                    found.connection.use {
-                        val answer = it.leave(hub.token)
-                        answer is HubAnswer.Ok || answer == HubAnswer.UnknownDevice
-                    }
+            val isRemoved = last.health == HubHealth.Removed || connector.removeFrom(hub)
             if (memory.clear()) {
                 saved = null
-                val notice = if (isRemoved) null else HubNotice.RemoveInDashboard
-                mutableState.value = HubState.NotConnected(notice)
+                before = null
+                mutableState.value =
+                    if (isRemoved) HubState.NotConnected()
+                    else HubState.NotConnected(HubNotice.RemoveInDashboard, last.address)
             } else {
                 val health = if (isRemoved) HubHealth.Removed else HubHealth.Unknown
-                mutableState.value = connected(hub, health).copy(notice = HubNotice.CouldNotForget)
+                mutableState.value =
+                    connected(hub, health)
+                        .copy(
+                            checkedAt = if (isRemoved) now() else null,
+                            notice = HubNotice.CouldNotForget,
+                        )
             }
         }
     }
@@ -145,39 +165,32 @@ public class HubController(
         attempt = current
         mutableState.value = HubState.Contacting(link.addresses.first().toString())
         current.job = scope.launch {
-            val failure = run(current)
-            if (failure != null) {
+            val end = run(current)
+            if (end != null) {
                 val address = current.connection?.address ?: link.addresses.first()
                 endAttempt()
-                mutableState.value = HubState.Failed(address.toString(), failure)
+                mutableState.value = HubState.Failed(address.toString(), end.reason, end.version)
             }
         }
     }
 
     /** Returns why the pairing ended, or null when this app is connected. */
-    private suspend fun run(current: Attempt): HubFailure? {
-        val link = current.link
-        val found =
-            when (val found = connector.find(link.addresses, link.fingerprint, link.hubId)) {
-                is Found.Hub -> found
-                is Found.Nothing -> return found.reason
-            }
-        val hub = found.connection
-        current.connection = hub
-        val answer = hub.pair(PairRequest(link.code, deviceName))
-        val device =
-            when (answer) {
-                is HubAnswer.Ok -> answer.value
-                is HubAnswer.CodeRefused -> return answer.reason.toFailure()
-                HubAnswer.Unreachable -> return HubFailure.Unreachable
-                HubAnswer.OtherCertificate -> return HubFailure.OtherCertificate
-                HubAnswer.UnknownDevice,
-                HubAnswer.NotAHub -> return HubFailure.OtherHub
-            }
-        current.token = device.token
-        mutableState.value = HubState.EnterNumber(hub.address.toString(), device.deviceName)
+    private suspend fun run(current: Attempt): End? {
+        val problem = visibly { introduce(current) }
+        val hub = current.connection
+        val device = current.device
+        if (problem != null || hub == null || device == null) {
+            return problem ?: End(HubFailure.Unreachable)
+        }
+        val time = device.secondsToConfirm.seconds
+        mutableState.value =
+            HubState.EnterNumber(
+                address = hub.address.toString(),
+                deviceName = device.deviceName,
+                endsAt = now() + time.inWholeSeconds,
+            )
         val end =
-            withTimeoutOrNull(device.secondsToConfirm.seconds) {
+            withTimeoutOrNull(time) {
                 current.number.run(hub, device.token) { problem ->
                     val now = state.value as? HubState.EnterNumber
                     if (now != null) {
@@ -186,10 +199,33 @@ public class HubController(
                 }
             }
         return when (end) {
-            NumberEnd.Right -> finish(current, hub, device.token, found.version)
-            NumberEnd.Wrong -> HubFailure.WrongNumber
-            NumberEnd.Refused -> HubFailure.Refused
-            null -> HubFailure.TooLate
+            NumberEnd.Right -> finish(current, hub, device.token)
+            NumberEnd.Wrong -> End(HubFailure.WrongNumber)
+            NumberEnd.Refused -> End(HubFailure.Refused)
+            null -> End(HubFailure.TooLate)
+        }
+    }
+
+    /** Finds the hub and gives it the code. Returns what went wrong, or null. */
+    private suspend fun introduce(current: Attempt): End? {
+        val link = current.link
+        val found =
+            when (val found = connector.find(link.addresses, link.fingerprint, link.hubId)) {
+                is Found.Hub -> found
+                is Found.Nothing -> return End(found.reason, found.version)
+            }
+        current.connection = found.connection
+        current.version = found.version
+        return when (val answer = found.connection.pair(PairRequest(link.code, deviceName))) {
+            is HubAnswer.Ok -> {
+                current.device = answer.value
+                null
+            }
+            is HubAnswer.CodeRefused -> End(answer.reason.toFailure())
+            HubAnswer.Unreachable -> End(HubFailure.Unreachable)
+            HubAnswer.OtherCertificate -> End(HubFailure.OtherCertificate)
+            HubAnswer.UnknownDevice,
+            HubAnswer.NotAHub -> End(HubFailure.OtherHub)
         }
     }
 
@@ -197,29 +233,29 @@ public class HubController(
         current: Attempt,
         hub: HubConnection,
         token: String,
-        version: String,
-    ): HubFailure? {
+    ): End? {
         val link = current.link
         val addresses = listOf(hub.address) + (link.addresses - hub.address)
-        val new = SavedHub(link.hubId, addresses, link.fingerprint, token, version)
-        if (!memory.write(new)) return HubFailure.CouldNotSave
+        val new = SavedHub(link.hubId, addresses, link.fingerprint, token, current.version)
+        if (!memory.write(new)) return End(HubFailure.CouldNotSave)
         saved = new
+        before = null
         this.link = null
         attempt = null
         hub.close()
-        mutableState.value = connected(new, HubHealth.Fine)
+        mutableState.value = connected(new, HubHealth.Fine).copy(checkedAt = now())
         return null
     }
 
-    private suspend fun healthOf(hub: SavedHub): HubHealth {
+    private suspend fun healthOf(hub: SavedHub): Checked {
         val found =
             when (val found = connector.find(hub.addresses, hub.fingerprint, hub.hubId)) {
                 is Found.Hub -> found
-                is Found.Nothing -> return found.reason.toHealth()
+                is Found.Nothing -> return Checked(found.reason.toHealth(), found.version)
             }
         val answer = found.connection.use { it.device(hub.token) }
-        if (answer == HubAnswer.UnknownDevice) return HubHealth.Removed
-        if (answer !is HubAnswer.Ok) return HubHealth.Unreachable
+        if (answer == HubAnswer.UnknownDevice) return Checked(HubHealth.Removed)
+        if (answer !is HubAnswer.Ok) return Checked(HubHealth.Unreachable)
         val address = found.connection.address
         val new =
             hub.copy(
@@ -229,7 +265,7 @@ public class HubController(
         // When this fails, the app only starts with the older address the next time.
         if (new != hub) memory.write(new)
         saved = new
-        return HubHealth.Fine
+        return Checked(HubHealth.Fine)
     }
 
     /** Stops the attempt, and tells the hub that nobody waits any more. */
@@ -237,7 +273,7 @@ public class HubController(
         val current = attempt ?: return
         attempt = null
         val hub = current.connection
-        val token = current.token
+        val token = current.device?.token
         if (hub != null) {
             scope.launch {
                 if (token != null) hub.leave(token)
@@ -248,10 +284,26 @@ public class HubController(
     }
 
     private fun resting(): HubState =
-        saved?.let { connected(it, HubHealth.Unknown) } ?: HubState.NotConnected()
+        saved?.let { before ?: connected(it, HubHealth.Unknown) } ?: HubState.NotConnected()
 
-    private fun connected(hub: SavedHub, health: HubHealth) =
-        HubState.Connected(hub.addresses.first().toString(), hub.version, health)
+    private fun now(): Long = clock.now().epochSeconds
+}
+
+private fun connected(hub: SavedHub, health: HubHealth) =
+    HubState.Connected(hub.addresses.first().toString(), hub.version, health)
+
+/** Tells [hub] that this device leaves. False when the hub may still have it in its list. */
+private suspend fun HubConnector.removeFrom(hub: SavedHub): Boolean {
+    val found = find(hub.addresses, hub.fingerprint, hub.hubId)
+    if (found !is Found.Hub) return false
+    val answer = found.connection.use { it.leave(hub.token) }
+    return answer is HubAnswer.Ok || answer == HubAnswer.UnknownDevice
+}
+
+/** A step that is over before anybody can read it looks like a mistake, so it takes a moment. */
+private suspend fun <T> visibly(work: suspend () -> T): T = coroutineScope {
+    val moment = launch { delay(500.milliseconds) }
+    work().also { moment.join() }
 }
 
 private fun PairRefusal.toFailure(): HubFailure =

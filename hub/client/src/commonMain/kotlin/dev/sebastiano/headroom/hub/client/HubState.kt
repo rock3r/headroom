@@ -2,8 +2,12 @@ package dev.sebastiano.headroom.hub.client
 
 /** Where this app stands with a hub. */
 public sealed interface HubState {
-    /** @property notice why the last step led here, when the user must know it. */
-    public data class NotConnected(val notice: HubNotice? = null) : HubState
+    /**
+     * @property notice why the last step led here, when the user must know it.
+     * @property address the hub that the [notice] is about, or null.
+     */
+    public data class NotConnected(val notice: HubNotice? = null, val address: String? = null) :
+        HubState
 
     /** The user has a link. Nothing is contacted before they agree to these addresses. */
     public data class Confirm(val addresses: List<String>) : HubState
@@ -14,24 +18,40 @@ public sealed interface HubState {
      * The hub's dashboard shows a number, and the hub checks what the user types here.
      *
      * @property deviceName what the dashboard calls this device.
+     * @property endsAt when the hub stops waiting for the number, in seconds since 1970.
      * @property problem what was wrong with the last number, or null.
      * @property isChecking true until the hub has answered.
      */
     public data class EnterNumber(
         val address: String,
         val deviceName: String,
+        val endsAt: Long,
         val problem: NumberProblem? = null,
         val isChecking: Boolean = false,
     ) : HubState
 
-    /** This app is not connected. @property address where it tried last. */
-    public data class Failed(val address: String, val reason: HubFailure) : HubState
+    /**
+     * This app is not connected.
+     *
+     * @property address where it tried last.
+     * @property hubVersion of a hub that is too old, or null.
+     */
+    public data class Failed(
+        val address: String,
+        val reason: HubFailure,
+        val hubVersion: String? = null,
+    ) : HubState
 
-    /** The hub has accepted this app. That does not mean that it answers now: see [health]. */
+    /**
+     * The hub has accepted this app. That does not mean that it answers now: see [health].
+     *
+     * @property checkedAt when [health] was true, in seconds since 1970, or null.
+     */
     public data class Connected(
         val address: String,
         val version: String,
         val health: HubHealth,
+        val checkedAt: Long? = null,
         val isChecking: Boolean = false,
         val notice: HubNotice? = null,
     ) : HubState
@@ -93,7 +113,7 @@ public enum class HubFailure {
 
     /** True when the same link can still work. */
     public val canTryAgain: Boolean
-        get() = this in setOf(Unreachable, OtherCertificate, OtherHub, HubTooOld, AppTooOld)
+        get() = this in setOf(Unreachable, HubTooOld, AppTooOld)
 }
 
 public enum class HubHealth {

@@ -4,27 +4,28 @@ import SwiftUI
 
 /// Connecting this Mac to a hub of the user's own, one step at a time, and what became of it.
 struct HubSettings: View {
+    var updates: Updates?
     @Environment(AppModel.self) private var model
     @State private var window: NSWindow?
 
     var body: some View {
         Form {
             switch model.hubState {
-            case let state as HubStateNotConnected: HubStart(notice: state.notice, hub: hub)
+            case let state as HubStateNotConnected: HubStart(notice: state.notice, address: state.address, hub: hub)
             case let state as HubStateConfirm: HubConfirmation(addresses: state.addresses, hub: hub)
             case let state as HubStateContacting: HubSearch(address: state.address, hub: hub)
             case let state as HubStateEnterNumber: HubNumber(state: state, hub: hub)
-            case let state as HubStateFailed: HubProblem(address: state.address, reason: state.reason, hub: hub)
-            case let state as HubStateConnected: HubConnected(state: state, hub: hub)
+            case let state as HubStateFailed: HubProblem(state: state, hub: hub, updates: updates)
+            case let state as HubStateConnected: HubConnected(state: state, hub: hub, updates: updates)
             case is HubStateLeaving: Section { WaitingLine(text: "Leaving the hub") }
             default: EmptyView()
             }
         }
         .formStyle(.grouped)
         .fixedSize(horizontal: false, vertical: true)
-        .onAppear { hub.check() }
+        .onAppear { hub.checkQuietly() }
         // The user may come back from the dashboard, or from turning the hub on.
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in hub.check() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in hub.checkQuietly() }
         // The hub can go away, or somebody can remove this Mac, while the user looks at this page.
         .task {
             while (try? await Task.sleep(for: .seconds(15))) != nil {
@@ -64,79 +65,121 @@ private struct WindowReader: NSViewRepresentable {
     }
 }
 
-/// One step: what it is, what to do, and the buttons that lead on.
+/// One step: what it is, what to do, and at the bottom the buttons that lead on. All steps are at least
+/// as tall as the short ones, so the buttons stay where they are from one to the next.
 private struct HubStep<Content: View, Buttons: View>: View {
     let title: LocalizedStringKey
-    var detail: LocalizedStringKey?
-    var problem: LocalizedStringKey?
+    let detail: LocalizedStringKey
     @ViewBuilder let content: Content
     @ViewBuilder let buttons: Buttons
 
     var body: some View {
         Section {
-            VStack(alignment: .leading, spacing: 5) {
-                Text(title)
-                    .font(.headline)
-                    .accessibilityAddTraits(.isHeader)
-                if let detail { Text(detail).foregroundStyle(.quietInk) }
-                if let problem { ProblemLine(text: problem) }
+            VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(title)
+                        .font(.headline)
+                        .accessibilityAddTraits(.isHeader)
+                    Text(detail).foregroundStyle(.quietInk)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                content
+                Spacer(minLength: 0)
+                HStack { buttons }
+                    .frame(maxWidth: .infinity, alignment: .trailing)
             }
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.vertical, 2)
-            content
-            HStack {
-                Spacer()
-                buttons
-            }
+            .frame(maxWidth: .infinity, minHeight: 176, alignment: .topLeading)
+            .padding(.vertical, 4)
         }
     }
 }
 
-private struct ProblemLine: View {
-    let text: LocalizedStringKey
+/// A field that looks like one, with its name above it and what is wrong below it.
+private struct HubField<Field: View>: View {
+    let title: LocalizedStringKey
+    var problem: LocalizedStringKey?
+    @ViewBuilder let field: Field
 
     var body: some View {
-        Label(text, systemImage: "exclamationmark.triangle.fill")
-            .foregroundStyle(.alarmInk)
-            .padding(.top, 3)
+        VStack(alignment: .leading, spacing: 5) {
+            Text(title).accessibilityHidden(true)
+            field
+                .labelsHidden()
+                .textFieldStyle(.roundedBorder)
+            if let problem {
+                Label(problem, systemImage: "exclamationmark.triangle.fill")
+                    .font(.callout)
+                    .foregroundStyle(.alarmInk)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
     }
 }
 
 private struct HubStart: View {
-    let notice: HubNotice?
+    var notice: HubNotice?
+    /// Of the hub that the notice is about.
+    var address: String?
     let hub: HeadroomHub
+    /// Nil when there is nothing to go back to.
+    var onCancel: (() -> Void)?
     @State private var link = ""
+    @State private var isWrong = false
+    @State private var explains = false
 
     var body: some View {
         if notice == .removeindashboard {
-            Section {
-                Label {
-                    Text("This Mac has left the hub, but the hub did not answer. Remove this Mac in the hub's dashboard too.")
-                } icon: {
-                    Image(systemName: "exclamationmark.triangle")
-                }
-                .fixedSize(horizontal: false, vertical: true)
-            }
+            HubCard(trouble: HubTrouble(
+                tone: .caution, title: "The hub still lists this Mac",
+                detail: "This Mac has left, but the hub did not answer. Remove this Mac in the hub's dashboard too.",
+                main: .openDashboard
+            ), address: address) { _ in }
         }
         HubStep(
             title: "Connect this Mac to your hub",
-            detail: "Headroom Hub is a server that you run yourself, on a computer that is always on. In its dashboard, select Add device. Then open the link on this Mac, or paste it here.",
-            problem: notice == .notalink ? "This is not a pairing link. Copy the whole link from the dashboard: it starts with headroom://hub." : nil
+            detail: "In your hub's dashboard, select Add device. Then select Open in Headroom, or paste the link here."
         ) {
-            TextField("Pairing link", text: $link, prompt: Text(verbatim: "headroom://hub?…"))
-                .onSubmit(connect)
+            HubField(title: "Pairing link", problem: problem) {
+                HStack {
+                    TextField("Pairing link", text: $link, prompt: Text(verbatim: "headroom://hub?…"))
+                        .onSubmit(connect)
+                    PasteButton(payloadType: String.self) { texts in
+                        link = texts.first ?? ""
+                        connect()
+                    }
+                }
+            }
         } buttons: {
-            Button("Connect", action: connect)
-                .keyboardShortcut(.defaultAction)
-                .disabled(isEmpty)
+            Button("What is Headroom Hub?") { explains = true }
+                .buttonStyle(.link)
+                .popover(isPresented: $explains, arrowEdge: .bottom) {
+                    Text("Headroom Hub is a server that you run yourself, on a computer that is always on. It is made to look after your accounts for all your devices.")
+                        .frame(width: 260, alignment: .leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding()
+                }
+            Spacer()
+            if let onCancel {
+                Button("Cancel", role: .cancel, action: onCancel)
+                    .keyboardShortcut(.cancelAction)
+            }
+        }
+        .onAppear { isWrong = notice == .notalink }
+        .onChange(of: notice) { isWrong = notice == .notalink }
+        .onChange(of: link) {
+            isWrong = false
+            // A whole link leaves nothing to decide. The next step asks before it contacts the hub.
+            if hub.isPairingLink(text: link) { hub.open(link: link) }
         }
     }
 
-    private var isEmpty: Bool { link.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    private var problem: LocalizedStringKey? {
+        isWrong ? "This is not a pairing link. Copy the whole link from the dashboard: it starts with headroom://hub." : nil
+    }
 
     private func connect() {
-        if !isEmpty { hub.open(link: link) }
+        if link.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return }
+        if hub.isPairingLink(text: link) { hub.open(link: link) } else { isWrong = true }
     }
 }
 
@@ -157,8 +200,10 @@ private struct HubConfirmation: View {
                     ForEach(addresses, id: \.self) { Text(verbatim: $0).textSelection(.enabled) }
                 }
             }
-            TextField("Name of this Mac", text: Binding { typedName ?? macName } set: { typedName = $0 })
-                .onSubmit(connect)
+            HubField(title: "Name of this Mac") {
+                TextField("Name of this Mac", text: Binding { typedName ?? macName } set: { typedName = $0 })
+                    .onSubmit(connect)
+            }
         } buttons: {
             Button("Cancel", role: .cancel, action: hub.cancel)
                 .keyboardShortcut(.cancelAction)
@@ -193,23 +238,37 @@ private struct HubNumber: View {
     var body: some View {
         HubStep(
             title: "Type the number from the dashboard",
-            detail: "Your hub's dashboard now shows six digits for “\(state.deviceName)”. Use only the number that you see there yourself, never one that somebody sends you.",
-            problem: problem
+            detail: "Your hub's dashboard now shows six digits for “\(state.deviceName)”. Use only the number that you see there yourself, never one that somebody sends you."
         ) {
-            TextField("Number", text: $number, prompt: Text(verbatim: "000 000"))
-                .font(.title2.monospacedDigit())
-                .focused($isFocused)
-                .onSubmit(send)
+            HubField(title: "Number", problem: problem) {
+                HStack(spacing: 12) {
+                    TextField("Number", text: $number, prompt: Text(verbatim: "000 000"))
+                        .font(.title2.monospaced())
+                        .frame(width: 130)
+                        .focused($isFocused)
+                        .onSubmit(send)
+                    if state.isChecking { WaitingLine(text: "Asking the hub") }
+                }
+            }
         } buttons: {
-            if state.isChecking { WaitingLine(text: "Asking the hub") }
+            HubTimeLeft(end: Date(epochSeconds: state.endsAt))
+            Spacer()
             Button("Cancel", role: .cancel, action: hub.cancel)
                 .keyboardShortcut(.cancelAction)
-            Button("Connect", action: send)
-                .keyboardShortcut(.defaultAction)
-                .disabled(!isComplete || state.isChecking)
+            // The sixth digit sends the number. Only without an answer must the same one go again.
+            if state.problem == .noanswer {
+                Button("Try Again", action: send)
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(!isComplete)
+            }
         }
         .onAppear { isFocused = true }
-        .onChange(of: state.problem) {
+        .onChange(of: number) { old, new in
+            number = HubDigits.shown(new, count: count)
+            if isComplete, HubDigits.only(old) != HubDigits.only(number) { send() }
+        }
+        .onChange(of: state.isChecking) {
+            guard !state.isChecking else { return }
             // Without an answer the number can still be right, so it stays.
             if state.problem == .wrong || state.problem == .wrongwithonetryleft { number = "" }
             isFocused = true
@@ -220,34 +279,66 @@ private struct HubNumber: View {
         switch state.problem {
         case .wrong: "This is not the number in the dashboard. Look again and type it once more."
         case .wrongwithonetryleft: "This is not the number in the dashboard. You can try one more time."
-        case .noanswer: "The hub did not answer. Check that it is on, then select Connect again."
+        case .noanswer: "The hub did not answer. Check that it is on, then try again."
         default: nil
         }
     }
 
-    private var isComplete: Bool { number.filter(\.isNumber).count == Int(hub.numberDigits) }
+    private var count: Int { Int(hub.numberDigits) }
+
+    private var isComplete: Bool { HubDigits.only(number).count == count }
 
     private func send() {
         if isComplete, !state.isChecking { hub.enter(number: number) }
     }
 }
 
-private struct HubProblem: View {
-    let address: String
-    let reason: HubFailure
-    let hub: HeadroomHub
+/// The number as the dashboard shows it, in two groups.
+enum HubDigits {
+    static func only(_ text: String) -> String { text.filter { $0.isASCII && $0.isNumber } }
+
+    static func shown(_ text: String, count: Int) -> String {
+        let digits = String(only(text).prefix(count))
+        let half = count / 2
+        return digits.count > half ? "\(digits.prefix(half)) \(digits.dropFirst(half))" : digits
+    }
+}
+
+/// How long the hub still waits. The last minute counts in seconds.
+private struct HubTimeLeft: View {
+    let end: Date
 
     var body: some View {
-        let text = HubTexts.failure(reason, address: address)
-        HubStep(title: text.title, detail: text.detail) {} buttons: {
-            if reason.canTryAgain {
-                Button("Use Another Link", action: hub.cancel)
-                Button("Try Again", action: hub.tryAgain)
-                    .keyboardShortcut(.defaultAction)
-            } else {
-                Button("Use a New Link", action: hub.cancel)
-                    .keyboardShortcut(.defaultAction)
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            let seconds = max(Int(end.timeIntervalSince(context.date).rounded(.up)), 0)
+            Text(HubTexts.left(seconds: seconds))
+                .monospacedDigit()
+                .foregroundStyle(seconds <= 60 ? AnyShapeStyle(.alarmInk) : AnyShapeStyle(.quietInk))
+        }
+        .font(.callout)
+    }
+}
+
+private struct HubProblem: View {
+    let state: HubStateFailed
+    let hub: HeadroomHub
+    let updates: Updates?
+    @State private var obstacle: HubObstacle?
+    @Environment(\.looksAtNetwork) private var looksAtNetwork
+
+    var body: some View {
+        HubCard(
+            trouble: .failure(state.reason, hubVersion: state.hubVersion, obstacle: obstacle, canUpdate: updates != nil),
+            address: state.address
+        ) { action in
+            switch action {
+            case .tryAgain: hub.tryAgain()
+            case .update: updates?.check()
+            default: hub.cancel()
             }
+        }
+        .task {
+            if state.reason == .unreachable, looksAtNetwork { obstacle = await HubObstacle.find(to: state.address) }
         }
     }
 }
@@ -255,49 +346,21 @@ private struct HubProblem: View {
 private struct HubConnected: View {
     let state: HubStateConnected
     let hub: HeadroomHub
+    let updates: Updates?
     @State private var asksToLeave = false
+    @State private var takesLink = false
+    @State private var obstacle: HubObstacle?
+    @Environment(\.openURL) private var openURL
+    @Environment(\.looksAtNetwork) private var looksAtNetwork
 
     var body: some View {
-        Section {
-            LabeledContent {
-                Button("Check Now", action: hub.check)
-                    .disabled(state.isChecking)
-            } label: {
-                Label {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(HubTexts.status(state.health))
-                        if let detail = HubTexts.advice(state.health) {
-                            Text(detail).font(.callout).foregroundStyle(.quietInk)
-                        }
-                    }
-                    .fixedSize(horizontal: false, vertical: true)
-                } icon: {
-                    icon
-                }
-            }
-            LabeledContent("Address") { Text(verbatim: state.address).textSelection(.enabled) }
-            LabeledContent("Version") { Text(verbatim: state.version) }
-        } footer: {
-            VStack(alignment: .leading, spacing: 6) {
-                if state.notice == .alreadyconnected {
-                    ProblemLine(text: "This Mac has a hub already. Leave it before you use another link.")
-                }
-                if state.notice == .couldnotforget {
-                    ProblemLine(text: "Headroom could not remove the hub from the Keychain. Unlock your Keychain and leave again.")
-                }
-                Text("This version of the hub cannot have accounts yet. Headroom goes on using the accounts on this Mac.")
-                    .foregroundStyle(.quietInk)
-            }
-            .font(.callout)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        if state.health.needsNewLink {
-            HubStart(notice: nil, hub: hub)
-        }
-        Section {
-            LabeledContent("Stop using the hub on this Mac") {
-                Button("Leave Hub…", role: .destructive) { asksToLeave = true }
+        Group {
+            if takesLink {
+                HubStart(hub: hub) { takesLink = false }
+            } else if let trouble {
+                HubCard(trouble: trouble, address: state.address, isBusy: state.isChecking, action: act)
+            } else {
+                overview
             }
         }
         .confirmationDialog("Leave the hub?", isPresented: $asksToLeave) {
@@ -306,75 +369,90 @@ private struct HubConnected: View {
         } message: {
             Text("To use the hub again, you must connect this Mac again.")
         }
+        // Also after a check with the same result: the user may have removed the obstacle, and the hub may still be off.
+        .task(id: [state.health, state.checkedAt] as [NSObject?]) {
+            guard state.health == .unreachable, looksAtNetwork else { return obstacle = nil }
+            let found = await HubObstacle.find(to: state.address)
+            if !Task.isCancelled { obstacle = found }
+        }
+        if state.notice == .alreadyconnected {
+            warning("This Mac has a hub already. Leave it before you use another link.")
+        }
+        if state.notice == .couldnotforget {
+            warning("Headroom could not remove the hub from the Keychain. Unlock your Keychain and leave again.")
+        }
+    }
+
+    private var trouble: HubTrouble? {
+        .health(state.health, hubVersion: state.version, obstacle: obstacle, canUpdate: updates != nil)
+    }
+
+    private func warning(_ text: LocalizedStringKey) -> some View {
+        Label(text, systemImage: "exclamationmark.triangle.fill")
+            .foregroundStyle(.alarmInk)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func act(_ action: HubAction) {
+        switch action {
+        case .tryAgain: hub.check()
+        case .newLink: takesLink = true
+        case .leave: asksToLeave = true
+        // The hub has forgotten this Mac already, so there is nothing to lose.
+        case .forget: hub.leave()
+        case .update: updates?.check()
+        default: break
+        }
     }
 
     @ViewBuilder
-    private var icon: some View {
-        if state.isChecking || state.health == .unknown {
-            ProgressView().controlSize(.small)
-        } else if state.health == .fine {
-            Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-        } else {
-            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.alarmInk)
+    private var overview: some View {
+        Section {
+            LabeledContent {
+                Button(action: hub.check) {
+                    ZStack {
+                        Image(systemName: "arrow.clockwise").opacity(state.isChecking ? 0 : 1)
+                        if state.isChecking { ProgressView().controlSize(.small) }
+                    }
+                    .frame(width: 22, height: 22)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.borderless)
+                .disabled(state.isChecking)
+                .help("Check now")
+                .accessibilityLabel("Check now")
+            } label: {
+                Label {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(state.health == .fine ? "Connected" : "Asking the hub")
+                        TimelineView(.periodic(from: .now, by: 15)) { context in
+                            Text(HubTexts.checked(state.checkedAt.map { Date(epochSeconds: $0.int64Value) }, now: max(context.date, .now)))
+                                .font(.callout)
+                                .foregroundStyle(.quietInk)
+                        }
+                    }
+                } icon: {
+                    Image(systemName: state.health == .fine ? "checkmark.circle.fill" : "circle.dotted")
+                        .foregroundStyle(state.health == .fine ? AnyShapeStyle(.green) : AnyShapeStyle(.quietInk))
+                }
+            }
+            LabeledContent("Address") { Text(verbatim: state.address).textSelection(.enabled) }
+            LabeledContent("Version") { Text(verbatim: state.version) }
+        } footer: {
+            Text("This version of the hub cannot have accounts yet. Headroom goes on using the accounts on this Mac.")
+                .font(.callout)
+                .foregroundStyle(.quietInk)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
-    }
-}
-
-/// What Headroom says about a hub that does not do what the user expects.
-enum HubTexts {
-    static func failure(_ reason: HubFailure, address: String) -> (title: LocalizedStringKey, detail: LocalizedStringKey) {
-        switch reason {
-        case .othercertificate:
-            ("This may not be your hub",
-             "\(address) shows another certificate than the link says. If you have set up the hub again, make a new link. If not, something on the network may be pretending to be your hub.")
-        case .otherhub:
-            ("This is not the hub from the link", "Something else answers at \(address). Check that the hub runs there, or make a new link in its dashboard.")
-        case .hubtooold:
-            ("Your hub is too old", "This version of Headroom needs a newer hub. Update the hub, then try again.")
-        case .apptooold:
-            ("Headroom is too old for this hub", "Update Headroom on this Mac, then try again.")
-        case .linkunknown:
-            ("The hub does not know this link", "Links stop working when the hub restarts. Select Add device in the dashboard to make a new one.")
-        case .linkexpired:
-            ("This link is too old", "A link works for 10 minutes. Select Add device in the dashboard to make a new one.")
-        case .linkused:
-            ("This link was used already", "Each link works once. If you did not use it, another app did. It cannot connect without the number. Select Refuse in the dashboard, then make a new link.")
-        case .wrongnumber:
-            ("The number was wrong three times", "To be safe, Headroom stopped. Make a new link in the dashboard and use the number that it shows.")
-        case .refused:
-            ("The hub did not add this Mac", "Somebody refused this Mac in the dashboard. If that was a mistake, make a new link there.")
-        case .toolate:
-            ("The number came too late", "The hub waits for 10 minutes. Make a new link in the dashboard to start again.")
-        case .couldnotsave:
-            ("Headroom could not save the connection", "Your Keychain did not accept it. Unlock the Keychain, then make a new link in the dashboard.")
-        default:
-            ("The hub does not answer",
-             "Headroom tried \(address). Check that the hub is on, that this Mac is in the same network, and that no firewall blocks it. In System Settings, Headroom must be on under Privacy & Security, Local Network.")
-        }
-    }
-
-    static func status(_ health: HubHealth) -> LocalizedStringKey {
-        switch health {
-        case .fine: "Connected"
-        case .othercertificate: "This may not be your hub"
-        case .otherhub: "Another hub answers"
-        case .hubtooold: "Your hub is too old"
-        case .apptooold: "Headroom is too old for this hub"
-        case .removed: "This Mac was removed from the hub"
-        case .unreachable: "The hub does not answer"
-        default: "Asking the hub"
-        }
-    }
-
-    static func advice(_ health: HubHealth) -> LocalizedStringKey? {
-        switch health {
-        case .othercertificate: "Its certificate has changed. If you have set up the hub again, connect with a new link. If not, something may be pretending to be your hub."
-        case .otherhub: "Connect with a new link if you have set up the hub again."
-        case .hubtooold: "Update the hub."
-        case .apptooold: "Update Headroom on this Mac."
-        case .removed: "Connect with a new link to use it again."
-        case .unreachable: "Check that it is on, that this Mac is in the same network, and that no firewall blocks it."
-        default: nil
+        Section {
+            HStack {
+                if let url = HubTexts.dashboard(state.address) {
+                    Button("Open Dashboard") { openURL(url) }
+                }
+                Spacer()
+                Button("Leave Hub…", role: .destructive) { asksToLeave = true }
+            }
         }
     }
 }

@@ -16,7 +16,11 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -38,8 +42,8 @@ class HubControllerTest {
         assertEquals(emptyList(), hub.calls)
 
         controller.confirm("Studio")
-        runCurrent()
-        assertEquals(HubState.EnterNumber(NEAR, "Studio"), controller.state.value)
+        settle()
+        assertEquals(enterNumber(), controller.state.value)
 
         controller.enter(NUMBER)
         assertEquals(enterNumber().copy(isChecking = true), controller.state.value)
@@ -108,7 +112,7 @@ class HubControllerTest {
         hub.deviceName = "Studio 2"
         val controller = controller()
         controller.startPairing(this)
-        assertEquals(HubState.EnterNumber(NEAR, "Studio 2"), controller.state.value)
+        assertEquals(HubState.EnterNumber(NEAR, "Studio 2", END), controller.state.value)
     }
 
     @Test
@@ -140,7 +144,8 @@ class HubControllerTest {
             hub.hellos = mapOf(NEAR to answer, FAR to HubAnswer.Unreachable)
             val controller = controller()
             controller.startPairing(this)
-            assertEquals(HubState.Failed(NEAR, reason), controller.state.value)
+            val version = "1.8.0".takeIf { reason == HubFailure.HubTooOld }
+            assertEquals(HubState.Failed(NEAR, reason, version), controller.state.value)
         }
         assertTrue(hub.calls.all { it == "hello" })
     }
@@ -153,8 +158,8 @@ class HubControllerTest {
         assertIs<HubState.Failed>(controller.state.value)
         hub.hellos = mapOf(FAR to HubAnswer.Ok(hub.hello))
         controller.tryAgain()
-        runCurrent()
-        assertEquals(HubState.EnterNumber(FAR, "Studio"), controller.state.value)
+        settle()
+        assertEquals(HubState.EnterNumber(FAR, "Studio", END), controller.state.value)
     }
 
     @Test
@@ -162,7 +167,7 @@ class HubControllerTest {
         hub.silent = NEAR
         val controller = controller()
         controller.startPairing(this)
-        assertEquals(HubState.EnterNumber(FAR, "Studio"), controller.state.value)
+        assertEquals(HubState.EnterNumber(FAR, "Studio", END), controller.state.value)
     }
 
     @Test
@@ -262,13 +267,13 @@ class HubControllerTest {
             hub.hellos = mapOf(NEAR to answer)
             controller.check()
             assertEquals(true, (controller.state.value as HubState.Connected).isChecking)
-            runCurrent()
+            settle()
             assertEquals(connected(health), controller.state.value)
         }
         hub.hellos = mapOf(NEAR to HubAnswer.Ok(hello))
         hub.knowsDevice = false
         controller.check()
-        runCurrent()
+        settle()
         assertEquals(connected(HubHealth.Removed), controller.state.value)
         assertNotNull(memory.text)
     }
@@ -289,7 +294,7 @@ class HubControllerTest {
         controller.check(quietly = true)
         controller.check()
         assertEquals(connected().copy(isChecking = true), controller.state.value)
-        runCurrent()
+        settle()
         assertEquals(connected(), controller.state.value)
     }
 
@@ -298,10 +303,13 @@ class HubControllerTest {
         val controller = connectedController(this)
         hub.hellos = mapOf(FAR to HubAnswer.Ok(hub.hello.copy(hubVersion = "1.9.0")))
         controller.check()
-        runCurrent()
-        val now = HubState.Connected(FAR, "1.9.0", HubHealth.Fine)
+        settle()
+        val now = HubState.Connected(FAR, "1.9.0", HubHealth.Fine, NOW)
         assertEquals(now, controller.state.value)
-        assertEquals(now.copy(health = HubHealth.Unknown), controller().state.value)
+        assertEquals(
+            now.copy(health = HubHealth.Unknown, checkedAt = null),
+            controller().state.value,
+        )
     }
 
     @Test
@@ -309,11 +317,13 @@ class HubControllerTest {
         val controller = connectedController(this)
         hub.knowsDevice = false
         controller.check()
-        runCurrent()
+        settle()
         controller.open(link.text)
         assertIs<HubState.Confirm>(controller.state.value)
+        // The old connection stays until the new one is there.
         controller.cancel()
-        assertEquals(connected(HubHealth.Unknown), controller.state.value)
+        assertEquals(connected(HubHealth.Removed), controller.state.value)
+        assertNotNull(memory.text)
     }
 
     @Test
@@ -331,10 +341,72 @@ class HubControllerTest {
         second.leave()
         runCurrent()
         assertEquals(
-            HubState.NotConnected(HubNotice.RemoveInDashboard),
+            HubState.NotConnected(HubNotice.RemoveInDashboard, NEAR),
             second.state.value,
         )
         assertNull(memory.text)
+    }
+
+    @Test
+    fun `forgetting a hub that removed this device needs no answer`() = runTest {
+        val controller = connectedController(this)
+        hub.knowsDevice = false
+        controller.check()
+        settle()
+        hub.hellos = emptyMap()
+        controller.leave()
+        runCurrent()
+        assertEquals(HubState.NotConnected(), controller.state.value)
+        assertNull(memory.text)
+    }
+
+    @Test
+    fun `the search and a check stay long enough to see`() = runTest {
+        val controller = controller()
+        controller.open(link.text)
+        controller.confirm("Studio")
+        advanceTimeBy(300.milliseconds)
+        assertEquals(HubState.Contacting(NEAR), controller.state.value)
+        settle()
+        controller.type(NUMBER, this)
+        controller.check()
+        advanceTimeBy(300.milliseconds)
+        assertEquals(connected().copy(isChecking = true), controller.state.value)
+        settle()
+        assertEquals(connected(), controller.state.value)
+    }
+
+    @Test
+    fun `cancelling a search that has its answer tells the hub`() = runTest {
+        val controller = controller()
+        controller.open(link.text)
+        controller.confirm("Studio")
+        advanceTimeBy(300.milliseconds)
+        controller.cancel()
+        runCurrent()
+        assertEquals(TOKEN, hub.leftWith)
+    }
+
+    @Test
+    fun `an old hub says which version it has`() = runTest {
+        val controller = connectedController(this)
+        val old = hub.hello.copy(hubVersion = "0.9.0", protocol = ProtocolVersion(0, 1))
+        hub.hellos = mapOf(NEAR to HubAnswer.Ok(old))
+        controller.check()
+        settle()
+        assertEquals(
+            connected(HubHealth.HubTooOld).copy(version = "0.9.0"),
+            controller.state.value,
+        )
+    }
+
+    @Test
+    fun `only a link that can still work is tried again`() {
+        val again = HubFailure.entries.filter { it.canTryAgain }
+        assertEquals(
+            listOf(HubFailure.Unreachable, HubFailure.HubTooOld, HubFailure.AppTooOld),
+            again,
+        )
     }
 
     @Test
@@ -355,12 +427,18 @@ class HubControllerTest {
         assertEquals(HubState.NotConnected(), controller().state.value)
     }
 
-    private fun TestScope.controller() = HubController(hub, memory, backgroundScope)
+    private fun TestScope.controller() = HubController(hub, memory, backgroundScope, StoppedClock)
+
+    /** A step that the user sees takes a moment, also when the hub is fast. */
+    private fun TestScope.settle() {
+        advanceTimeBy(1.seconds)
+        runCurrent()
+    }
 
     private fun HubController.startPairing(scope: TestScope) {
         open(link.text)
         confirm("Studio")
-        scope.runCurrent()
+        scope.settle()
     }
 
     private fun HubController.type(number: String, scope: TestScope) {
@@ -369,7 +447,7 @@ class HubControllerTest {
     }
 
     private fun enterNumber(problem: NumberProblem? = null) =
-        HubState.EnterNumber(NEAR, "Studio", problem)
+        HubState.EnterNumber(NEAR, "Studio", END, problem)
 
     private fun connectedController(scope: TestScope): HubController {
         val controller = scope.controller()
@@ -385,10 +463,12 @@ class HubControllerTest {
     }
 
     private fun connected(health: HubHealth = HubHealth.Fine) =
-        HubState.Connected(NEAR, "1.8.0", health)
+        HubState.Connected(NEAR, "1.8.0", health, NOW.takeIf { health != HubHealth.Unknown })
 }
 
 private const val NEAR = "192.168.1.5:8750"
+private const val NOW = 1_000L
+private const val END = NOW + 600
 private const val FAR = "hub.local:8750"
 private const val TOKEN = "the token"
 private const val NUMBER = "012345"
@@ -401,6 +481,10 @@ private val link =
         code = "01".repeat(16),
         fingerprint = "a1".repeat(32),
     )
+
+private object StoppedClock : Clock {
+    override fun now(): Instant = Instant.fromEpochSeconds(NOW)
+}
 
 private class FakeMemory : HubMemory {
     var text: String? = null

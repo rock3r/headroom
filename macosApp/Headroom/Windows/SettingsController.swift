@@ -80,7 +80,7 @@ final class SettingsController {
             case .menuBar: MenuBarSettings()
             case .accounts: AccountsSettings(onAdd: addAccount, onSignIn: signIn)
             case .notifications: NotificationSettings()
-            case .hub: HubSettings()
+            case .hub: HubSettings(updates: updates)
             }
         }
         .frame(width: SettingsTabs.width)

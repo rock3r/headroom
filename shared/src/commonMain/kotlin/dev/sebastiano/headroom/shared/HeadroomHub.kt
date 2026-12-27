@@ -4,6 +4,7 @@ import dev.sebastiano.headroom.hub.client.HubController
 import dev.sebastiano.headroom.hub.client.HubMemory
 import dev.sebastiano.headroom.hub.client.HubState
 import dev.sebastiano.headroom.hub.protocol.PAIRING_DIGITS
+import dev.sebastiano.headroom.hub.protocol.PairingLink
 import kotlinx.coroutines.CoroutineScope
 
 /** Connecting to a hub of the user's own, and leaving it again. */
@@ -14,6 +15,9 @@ internal constructor(private val controller: HubController, private val scope: C
 
     /** Calls [onChange] with the state now and at every change, until [Watch.cancel]. */
     public fun watch(onChange: (HubState) -> Unit): Watch = scope.watch(controller.state, onChange)
+
+    /** Whether [text] is a whole pairing link. */
+    public fun isPairingLink(text: String): Boolean = PairingLink.parse(text) != null
 
     /** A link that the user opened or pasted. It contacts nothing. */
     public fun open(link: String) {

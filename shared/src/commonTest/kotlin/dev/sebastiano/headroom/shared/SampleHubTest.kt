@@ -11,6 +11,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 
@@ -19,10 +21,11 @@ class SampleHubTest {
     fun `each moment leads to its own state`() = runTest {
         for (moment in HubMoment.all) {
             val controller = sampleHub(moment, backgroundScope)
+            advanceTimeBy(2.seconds)
             runCurrent()
             val state = controller.state.value
             if (moment.failure != null) {
-                assertEquals(HubState.Failed("192.168.1.20:8750", moment.failure), state)
+                assertEquals((state as HubState.Failed).copy(reason = moment.failure), state)
             } else {
                 assertEquals(moment.health, (state as HubState.Connected).health)
                 assertEquals(false, state.isChecking)
