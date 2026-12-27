@@ -8,7 +8,9 @@ internal class Home(val accounts: List<HubAccount>, val devices: DeviceList) {
     val key: String =
         accounts.joinToString(",", postfix = ";") {
             val state = it.state
-            "${state.account.id} ${state.snapshot?.fetchedAt?.toEpochMilliseconds()} " +
+            // As digits, because an app can put any character in a name.
+            val name = state.account.nickname?.encodeToByteArray()?.toHexString()
+            "${state.account.id} $name ${state.snapshot?.fetchedAt?.toEpochMilliseconds()} " +
                 "${state.lastError} ${it.isUnsure} ${it.wasInterrupted}"
         } + devices.all.listKey(isWaiting = devices.open != null)
 

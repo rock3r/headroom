@@ -36,6 +36,19 @@ class HomeTest {
         }
     }
 
+    @Test
+    fun `the page changes with the name of an account`() {
+        fun named(name: String) =
+            HubAccount(fine.state.copy(account = fine.state.account.copy(nickname = name)))
+        val keys =
+            listOf(fine, named("Work"), named("Home\nand work")).map {
+                home(listOf(it), listOf(mac), age = 0).key
+            }
+        assertEquals(keys.size, keys.toSet().size)
+        // The key is the first line of what the page asks for.
+        assertEquals(emptyList(), keys.filter { '\n' in it })
+    }
+
     private fun verdict(vararg accounts: HubAccount, devices: List<DeviceEntity> = listOf(mac)) =
         home(accounts.toList(), devices, age = 0).verdict
 
