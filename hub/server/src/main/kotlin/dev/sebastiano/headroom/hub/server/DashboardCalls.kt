@@ -61,6 +61,9 @@ internal fun ApplicationCall.host(): String = hostName(hostHeader())
 internal fun ApplicationCall.port(): Int =
     hostHeader().substringAfterLast(']').substringAfterLast(':', "").toIntOrNull() ?: HTTPS_PORT
 
+/** The host and the port, as the browser shows them. */
+internal fun ApplicationCall.address(): String = hostHeader()
+
 /** The address at the other end of the connection. No header can change it. */
 internal fun ApplicationCall.source(): String = request.local.remoteAddress
 

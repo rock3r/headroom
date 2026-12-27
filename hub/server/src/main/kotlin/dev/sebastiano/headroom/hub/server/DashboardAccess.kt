@@ -8,7 +8,9 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-/** What the first setup saves. [address] is the host that the browser used. */
+/**
+ * The password, and what else the first setup saves. [address] is the host that the browser used.
+ */
 internal class SavedSetup(val password: PasswordHash, val address: String)
 
 internal class SetupStore(private val dao: HubDao, private val box: SecretBox) {
@@ -25,7 +27,7 @@ internal class SetupStore(private val dao: HubDao, private val box: SecretBox) {
 
     suspend fun save(setup: SavedSetup) {
         val sealed = box.seal(SecretType.Password, ID, setup.password.encoded.encodeToByteArray())
-        dao.insertAll(
+        dao.replaceAll(
             values = listOf(HubValueEntity(ADDRESS, setup.address)),
             secrets = listOf(SecretEntity(SecretType.Password.key, ID, sealed)),
         )
@@ -37,12 +39,16 @@ internal class SetupStore(private val dao: HubDao, private val box: SecretBox) {
     }
 }
 
-internal sealed interface SetupResult {
-    data class Done(val session: String) : SetupResult
+/** What came of a code from the log, for the first setup or for a new password. */
+internal sealed interface CodeResult {
+    data class Done(val session: String) : CodeResult
 
-    data object WrongCode : SetupResult
+    data object WrongCode : CodeResult
 
-    data object AlreadyDone : SetupResult
+    data class Wait(val left: Duration) : CodeResult
+
+    /** The hub has no code for this now. */
+    data object NotOffered : CodeResult
 }
 
 internal sealed interface SignInResult {
@@ -57,11 +63,12 @@ internal sealed interface SignInResult {
 internal class DashboardAccess(
     private val store: SetupStore,
     saved: SavedSetup?,
-    clock: InstantSource,
+    private val clock: InstantSource,
     private val computation: CoroutineContext = Dispatchers.Default,
 ) {
     val sessions: Sessions = Sessions(clock)
     private val delays = SignInDelays(clock)
+    private val codeDelays = SignInDelays(clock)
 
     // One at a time. Two setups cannot both win, and passwords cannot be tried in parallel.
     private val turn = Mutex()
@@ -72,19 +79,63 @@ internal class DashboardAccess(
 
     /** Null after the setup. */
     @Volatile
-    var setupCode: SetupCode? = if (saved == null) SetupCode(clock) else null
+    var setupCode: LogCode? = if (saved == null) LogCode(clock) else null
         private set
 
-    suspend fun setUp(code: String, password: String, address: String): SetupResult =
-        turn.withLock {
-            val right = setupCode ?: return SetupResult.AlreadyDone
-            if (!right.matches(code)) return SetupResult.WrongCode
-            val new = SavedSetup(withContext(computation) { PasswordHash.of(password) }, address)
-            store.save(new)
-            setup = new
-            setupCode = null
-            SetupResult.Done(sessions.start())
+    /** Null until the owner asks for a new password, and after that. */
+    @Volatile
+    var resetCode: LogCode? = null
+        get() = field?.takeUnless { it.isOver }
+        private set
+
+    fun offerReset(): LogCode = LogCode(clock).also { resetCode = it }
+
+    suspend fun setUp(
+        code: String,
+        password: String,
+        address: String,
+        source: String,
+    ): CodeResult = turn.withLock {
+        checkCode(setupCode, code, source)?.let {
+            return it
         }
+        save(password, address)
+        setupCode = null
+        CodeResult.Done(sessions.start())
+    }
+
+    /** Also ends all sessions, because somebody else may know the old password. */
+    suspend fun reset(code: String, password: String, source: String): CodeResult = turn.withLock {
+        val address = setup?.address ?: return CodeResult.NotOffered
+        checkCode(resetCode, code, source)?.let {
+            return it
+        }
+        save(password, address)
+        resetCode = null
+        sessions.endAll()
+        delays.right(source)
+        CodeResult.Done(sessions.start())
+    }
+
+    private suspend fun save(password: String, address: String) {
+        val new = SavedSetup(withContext(computation) { PasswordHash.of(password) }, address)
+        store.save(new)
+        setup = new
+    }
+
+    /** Returns null for the right code. */
+    private fun checkCode(right: LogCode?, typed: String, source: String): CodeResult? {
+        if (right == null) return CodeResult.NotOffered
+        codeDelays.wait(source)?.let {
+            return CodeResult.Wait(it)
+        }
+        if (right.matches(typed)) {
+            codeDelays.right(source)
+            return null
+        }
+        codeDelays.wrong(source)
+        return CodeResult.WrongCode
+    }
 
     /** Does not even look at the password while the [source] must wait. */
     suspend fun signIn(password: String, source: String): SignInResult = turn.withLock {

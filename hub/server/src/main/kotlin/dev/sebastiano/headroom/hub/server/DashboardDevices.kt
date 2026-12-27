@@ -93,8 +93,9 @@ internal class DashboardDevices(
     /** The key of the list, and then how many seconds ago the hub heard from each device. */
     private suspend fun listState(): String {
         val devices = pairing.devices()
+        val isWaiting = pairing.invitation() is Invitation.Open
         val ages = devices.map { "${it.id} ${pairing.age(it.seenAt).inWholeSeconds}" }
-        return (listOf(devices.listKey) + ages).joinToString("\n")
+        return (listOf(devices.listKey(isWaiting)) + ages).joinToString("\n")
     }
 
     private suspend fun ApplicationCall.state(text: String) {
@@ -146,6 +147,12 @@ internal val Invitation.key: String
 internal val DeviceEntity?.numberKey: String
     get() = if (this == null) "gone" else if (number == null) "paired" else "waiting $wrongNumbers"
 
-/** Changes exactly when the list of devices must change. */
-internal val List<DeviceEntity>.listKey: String
-    get() = "devices " + joinToString(",") { it.id + if (it.number == null) "" else "?" }
+/**
+ * Changes exactly when the list of devices must change.
+ *
+ * @param isWaiting true while a link waits for a device.
+ */
+internal fun List<DeviceEntity>.listKey(isWaiting: Boolean): String =
+    joinToString(",", prefix = if (isWaiting) "waiting " else "devices ") {
+        it.id + if (it.number == null) "" else "?"
+    }

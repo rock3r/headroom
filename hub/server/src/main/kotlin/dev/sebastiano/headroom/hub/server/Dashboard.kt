@@ -24,13 +24,25 @@ internal class Dashboard(
     private val guard: DashboardGuard,
     private val pairing: Pairing,
     private val devices: DashboardDevices,
+    private val reset: PasswordReset,
 ) {
     fun install(route: Route) {
         with(route) {
             get("/") { guard.checked(call) { call.showHome() } }
             // The addresses of the forms, when somebody opens them again as a page.
-            listOf("/setup", "/sign-in", "/sign-out").forEach { path ->
+            listOf("/sign-in", "/sign-out").forEach { path ->
                 get(path) { guard.checked(call) { call.goTo() } }
+            }
+            get(LogLink.Setup.path) {
+                guard.checked(call) {
+                    if (access.setup == null) call.page { setupPage() } else call.goTo()
+                }
+            }
+            get(ABOUT) {
+                guard.checked(call) {
+                    if (guard.isSignedIn(call)) call.page { aboutPage(about, call.address()) }
+                    else call.goTo()
+                }
             }
             dashboardFiles.forEach { file ->
                 get("/${file.name}") { guard.checked(call) { file.sendTo(call) } }
@@ -54,6 +66,7 @@ internal class Dashboard(
                 }
             }
             devices.install(this)
+            reset.install(this)
         }
     }
 
@@ -66,7 +79,8 @@ internal class Dashboard(
                 val added = all.find { it.id == query["added"] && it.number == null }
                 val notice = HomeNotice.entries.find { it.key in query }
                 val text = added?.let { "${it.name} is connected." } ?: notice?.text
-                page { dashboardPage(about, all, text, pairing::age) }
+                val open = pairing.invitation() as? Invitation.Open
+                page { dashboardPage(about, address(), DeviceList(all, open, pairing::age), text) }
             }
             else -> page { signInPage() }
         }
@@ -75,27 +89,25 @@ internal class Dashboard(
     private suspend fun ApplicationCall.setUp(form: Parameters) {
         val code = form["code"].orEmpty()
         val password = form["password"].orEmpty()
-        val problem =
-            when {
-                password.length < MIN_PASSWORD ->
-                    FieldProblem("password", "Use at least $MIN_PASSWORD characters.")
-                password != form["repeat"] ->
-                    FieldProblem("repeat", "This is not the same password. Type both again.")
-                else -> null
-            }
+        val problem = codeProblem(code, "Type the setup code.") ?: newPasswordProblem(password)
         if (problem != null) {
             return page(HttpStatusCode.BadRequest) { setupPage(problem, code) }
         }
-        when (val result = access.setUp(code, password, host())) {
-            is SetupResult.Done -> {
+        when (val result = access.setUp(code, password, host(), source())) {
+            is CodeResult.Done -> {
                 setCookie(result.session)
                 goTo()
             }
-            SetupResult.WrongCode -> {
-                val text = "This code is wrong or too old. To get a new one, restart the hub."
+            is CodeResult.Wait -> {
+                val wait = mustWait("code", "Too many wrong codes.", result.left)
+                response.header(HttpHeaders.RetryAfter, wait.waitSeconds.toString())
+                page(HttpStatusCode.TooManyRequests) { setupPage(wait, code) }
+            }
+            CodeResult.WrongCode -> {
+                val text = "This code is wrong or too old. A restart of the hub makes a new one."
                 page(HttpStatusCode.Forbidden) { setupPage(FieldProblem("code", text), code) }
             }
-            SetupResult.AlreadyDone ->
+            CodeResult.NotOffered ->
                 page(HttpStatusCode.Forbidden) {
                     signInPage(notice = "This hub is already set up. Sign in with its password.")
                 }
@@ -103,18 +115,29 @@ internal class Dashboard(
     }
 
     private suspend fun ApplicationCall.signIn(form: Parameters) {
-        when (val result = access.signIn(form["password"].orEmpty(), source())) {
+        val password = form["password"].orEmpty()
+        if (password.isEmpty()) {
+            val empty = FieldProblem("password", "Type the password.")
+            return page(HttpStatusCode.BadRequest) { signInPage(empty) }
+        }
+        when (val result = access.signIn(password, source())) {
             is SignInResult.Done -> {
                 setCookie(result.session)
                 goTo()
             }
-            SignInResult.WrongPassword ->
-                page(HttpStatusCode.Forbidden) { signInPage("This password is wrong.") }
+            SignInResult.WrongPassword -> {
+                val wrong = FieldProblem("password", "This password is wrong.")
+                page(HttpStatusCode.Forbidden) { signInPage(wrong) }
+            }
             is SignInResult.Wait -> {
-                val seconds = result.left.inWholeSeconds + 1
-                response.header(HttpHeaders.RetryAfter, seconds.toString())
-                page(HttpStatusCode.TooManyRequests) { signInPage(waitSeconds = seconds) }
+                val wait = mustWait("password", "Too many wrong passwords.", result.left)
+                response.header(HttpHeaders.RetryAfter, wait.waitSeconds.toString())
+                page(HttpStatusCode.TooManyRequests) { signInPage(wait) }
             }
         }
+    }
+
+    companion object {
+        const val ABOUT = "/about"
     }
 }

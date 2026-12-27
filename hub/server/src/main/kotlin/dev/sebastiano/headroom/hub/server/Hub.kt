@@ -21,6 +21,10 @@ private constructor(
     val setupCode: String?
         get() = access.setupCode?.text
 
+    /** The code for a new password, or null while nobody has asked for one. */
+    val resetCode: String?
+        get() = access.resetCode?.text
+
     /** Stops the server before the database, and lets go of the folder last. */
     override fun close() {
         stopServer()
@@ -54,7 +58,9 @@ private constructor(
                 val pairing = Pairing(database.deviceDao(), clock)
                 val guard = DashboardGuard(access, config.addresses)
                 val devices = DashboardDevices(about, guard, pairing, config::linkHosts)
-                val dashboard = Dashboard(about, access, guard, pairing, devices)
+                val links = LinkLog(config)
+                val reset = PasswordReset(config.dataFolder, access, guard, links)
+                val dashboard = Dashboard(about, access, guard, pairing, devices, reset)
                 val server =
                     hubServer(identity, config.host, config.port) {
                         hubModule(about, dashboard, DeviceApi(pairing))
@@ -72,12 +78,9 @@ private constructor(
                 val port = server.engine.resolvedConnectors().first().port
                 log.info("Headroom Hub $hubVersion is ready on port $port.")
                 log.info("SHA-256 fingerprint of its certificate: ${identity.fingerprint}")
-                access.setupCode?.let {
-                    log.info(
-                        "To set up the hub, open https://<its local address>:$port in a browser. " +
-                            "Setup code, valid for ${SetupCode.lifetime}: ${it.text}",
-                    )
-                }
+                links.port = port
+                access.setupCode?.let { links.write(LogLink.Setup, it) }
+                reset.look()
                 return Hub(identity, port, access, { server.stop() }, database, lock)
             } catch (@Suppress("TooGenericExceptionCaught") error: Throwable) {
                 // Whatever went wrong, the folder must be free for the next start.

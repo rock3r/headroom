@@ -10,7 +10,7 @@ private val random = SecureRandom()
 
 internal fun randomBytes(count: Int): ByteArray = ByteArray(count).also(random::nextBytes)
 
-internal fun randomDigits(count: Int): String =
-    (1..count).joinToString("") { random.nextInt(DIGITS).toString() }
+internal fun randomDigits(count: Int): String = randomText(count, "0123456789")
 
-private const val DIGITS = 10
+internal fun randomText(count: Int, alphabet: String): String =
+    (1..count).joinToString("") { alphabet[random.nextInt(alphabet.length)].toString() }

@@ -25,6 +25,10 @@ internal class Sessions(private val clock: InstantSource) {
         ends.remove(id)
     }
 
+    fun endAll() {
+        ends.clear()
+    }
+
     companion object {
         val lifetime = 12.hours
         private const val ID_BYTES = 32

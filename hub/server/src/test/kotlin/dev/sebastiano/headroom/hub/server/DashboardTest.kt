@@ -18,15 +18,17 @@ class DashboardTest {
         val browser = HubClient(hub.port)
         assertContains(browser.get("/").body(), "Setup code")
 
-        val wrong = browser.post("/setup", setupForm(code = "0".repeat(32)))
+        val wrong = browser.post("/setup", setupForm(code = "0000-0000"))
         assertEquals(403, wrong.statusCode())
         assertNull(wrong.sessionCookie())
 
         val right = browser.post("/setup", setupForm(hub.code()))
         assertEquals(303, right.statusCode())
-        val page = browser.get("/", "Cookie" to assertNotNull(right.sessionCookie())).body()
-        assertContains(page.withoutTags(), hub.identity.fingerprint)
-        assertContains(page, "Sign out")
+        val cookie = "Cookie" to assertNotNull(right.sessionCookie())
+        assertContains(browser.get("/", cookie).body(), "Sign out")
+        val about = browser.get("/about", cookie).body()
+        assertContains(about.withoutTags(), hub.identity.fingerprint)
+        assertContains(about, hub.identity.hubId)
         assertNull(hub.setupCode)
     }
 
@@ -41,12 +43,38 @@ class DashboardTest {
     }
 
     @Test
-    fun `setup refuses a short password and two different ones`() = withHub { hub ->
+    fun `setup says which field is empty or too short`() = withHub { hub ->
         val browser = HubClient(hub.port)
-        val form = setupForm(hub.code())
-        assertEquals(400, browser.post("/setup", setupForm(hub.code(), "short")).statusCode())
-        assertEquals(400, browser.post("/setup", form + ("repeat" to "different")).statusCode())
-        assertEquals(303, browser.post("/setup", form).statusCode())
+        val noCode = browser.post("/setup", setupForm(" "))
+        assertEquals(400, noCode.statusCode())
+        assertContains(noCode.body(), "Type the setup code.")
+        val short = browser.post("/setup", setupForm(hub.code(), "short"))
+        assertEquals(400, short.statusCode())
+        assertContains(short.body(), "Use at least 12 characters.")
+        assertEquals(303, browser.post("/setup", setupForm(hub.code())).statusCode())
+    }
+
+    @Test
+    fun `wrong setup codes make the next one wait even when it is right`() = withHub { hub ->
+        val browser = HubClient(hub.port)
+        repeat(5) {
+            assertEquals(403, browser.post("/setup", setupForm("0000-0000")).statusCode())
+        }
+        val next = browser.post("/setup", setupForm(hub.code()))
+        assertEquals(429, next.statusCode())
+        assertContains(next.body(), "Too many wrong codes.")
+        assertNotNull(hub.setupCode)
+    }
+
+    @Test
+    fun `the page of the setup link leaves the code to the browser`() = withHub { hub ->
+        val browser = HubClient(hub.port)
+        val page = browser.get("/setup")
+        assertEquals(200, page.statusCode())
+        assertContains(page.body(), "Setup code")
+        assertFalse(hub.code() in page.body())
+        browser.setUp(hub)
+        assertEquals(303, browser.get("/setup").statusCode())
     }
 
     @Test
@@ -116,6 +144,22 @@ class DashboardTest {
     }
 
     @Test
+    fun `a space in a password is not a plus`() = withHub { hub ->
+        val browser = HubClient(hub.port)
+        browser.setUp(hub)
+        assertEquals(403, browser.signIn(PASSWORD.replace(' ', '+')).statusCode())
+        assertEquals(303, browser.signIn(PASSWORD).statusCode())
+    }
+
+    @Test
+    fun `an empty password is not a wrong one`() = withHub { hub ->
+        val browser = HubClient(hub.port)
+        browser.setUp(hub)
+        repeat(6) { assertEquals(400, browser.signIn("").statusCode()) }
+        assertEquals(303, browser.signIn(PASSWORD).statusCode())
+    }
+
+    @Test
     fun `sign-out ends the session on the server`() = withHub { hub ->
         val browser = HubClient(hub.port)
         val cookie = browser.setUp(hub)
@@ -130,8 +174,9 @@ class DashboardTest {
     fun `only a session cookie opens the dashboard`() = withHub { hub ->
         val browser = HubClient(hub.port)
         val session = browser.setUp(hub).substringAfter('=')
-        val page = browser.get("/", "Authorization" to "Bearer $session").body()
-        assertFalse(hub.identity.fingerprint in page.withoutTags())
+        val bearer = "Authorization" to "Bearer $session"
+        assertFalse("Sign out" in browser.get("/", bearer).body())
+        assertEquals(303, browser.get("/about", bearer).statusCode())
     }
 
     @Test
@@ -158,11 +203,9 @@ class DashboardTest {
         assertContains(short, "value=\"$typed\"")
         assertContains(short, "aria-invalid")
         assertFalse("short-one" in short)
-        val other = setupForm(typed) + ("repeat" to "something else")
-        val different = browser.post("/setup", other).body()
-        assertContains(different, "value=\"$typed\"")
-        assertFalse("something else" in different)
-        assertFalse(PASSWORD in different)
+        val wrongCode = browser.post("/setup", setupForm(typed)).body()
+        assertContains(wrongCode, "value=\"$typed\"")
+        assertFalse(PASSWORD in wrongCode)
     }
 
     @Test
@@ -201,7 +244,7 @@ class DashboardTest {
             val unknown = browser.get("/nothing/here")
             assertEquals(404, unknown.statusCode())
             assertContains(unknown.body(), "This page does not exist")
-            listOf("/setup", "/sign-in", "/sign-out").forEach {
+            listOf("/sign-in", "/sign-out").forEach {
                 val answer = browser.get(it)
                 assertEquals(303, answer.statusCode(), it)
                 assertEquals("/", answer.headers().firstValue("Location").get(), it)

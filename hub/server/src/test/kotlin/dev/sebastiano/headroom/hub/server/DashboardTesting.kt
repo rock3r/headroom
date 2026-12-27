@@ -26,7 +26,7 @@ internal const val PASSWORD = "a good password"
 internal fun Hub.code(): String = assertNotNull(setupCode)
 
 internal fun setupForm(code: String, password: String = PASSWORD) =
-    mapOf("code" to code, "password" to password, "repeat" to password)
+    mapOf("code" to code, "password" to password)
 
 internal fun HubClient.setUp(hub: Hub): String =
     assertNotNull(post("/setup", setupForm(hub.code())).sessionCookie())

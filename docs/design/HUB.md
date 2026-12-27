@@ -173,10 +173,12 @@ The Mac keeps the token in the Keychain. The hub stores only its hash.
 
 ### Dashboard
 
-The dashboard is a set of pages made on the server, with little JavaScript. It uses the same port and certificate as the API. It has the colours, shapes and font of the apps, and follows the light or dark setting of the browser. Every page works without JavaScript. The one script shows and hides a password, copies a pairing link, shows that the hub is busy, counts down times, and loads a page again when something about a device has changed. The browser loads everything from the hub itself.
-A browser warns about the hub's own certificate. The hub prints the fingerprint in its log, so the user can compare it before typing a password.
+The dashboard is a set of pages made on the server, with little JavaScript. It uses the same port and certificate as the API. It has the colours, shapes and font of the apps, and follows the light or dark setting of the browser. Every page works without JavaScript. The one script sends the forms and shows a mistake in place, fills in the code from the log's link, shows and hides a password, copies text, shows that the hub is busy, counts down times, and loads a page again when something about a device has changed. The browser loads everything from the hub itself.
+A browser warns about the hub's own certificate. The hub prints the fingerprint in its log, so the user can compare it with the one that the browser shows. The setup page tells how. It does not show the fingerprint itself, because a false hub could show the right one too.
 
-- **First setup:** the hub prints a random 128-bit setup code in its log. It is valid for 30 minutes and works once. A restart makes a new one, until setup is done.
+- **First setup:** the hub writes a link with a setup code to its log, one line for each local address. The code is valid for 30 minutes and works once. A restart makes a new one, until setup is done. The code is after the `#` in the link, so the browser does not send it. The page puts it in the form and removes it from the address bar.
+- **Codes in the log:** a code has 8 letters and digits, because the user may have to type it. That is 40 bits, so wrong codes have the same waiting times as wrong passwords.
+- **Forgotten password:** the owner makes an empty file with the name `reset-password` in the hub's data folder. The sign-in page links to a page that shows the full command. The hub then deletes the file and writes a link with a new code to its log. This needs access to the hub's computer, and a browser alone can do nothing. The new password ends all sessions. The devices, the accounts and the hub's identity stay. The page with the command shows the path of the data folder to everyone who can open the hub.
 - **Local network only:** during setup, the hub refuses public source addresses, public addresses in the `Host` header, and requests with proxy headers. Of the names in `Host`, it accepts only those that belong to a local network or to Tailscale, such as `hub.local`. This stops mistakes. It is not proof: a container can see only the address of its own network, and an attacker can write any `Host`. The Compose file that we provide therefore opens the port only on the address that the user enters, and the guide says not to forward it. We tested this with Docker 26.1 and Podman 5.4: the port answered on that address, and was refused on the others. The code is the real protection.
 - **Password:** stored with PBKDF2-HMAC-SHA256, 600,000 rounds, and encrypted with the master key. It has at least 12 characters. After five wrong passwords in a row, an address must wait 2 seconds. Each further one doubles the wait, up to 15 minutes. Other addresses do not wait, so nobody can keep the owner out from another device.
 - **Session:** a new random ID at each sign-in, in a cookie with `HttpOnly`, `Secure` and `SameSite=Strict`. It ends after 12 hours, at sign-out, or when the hub restarts. Requests that change something also need a matching `Origin`. A device token never opens the dashboard.
@@ -205,7 +207,7 @@ The last column follows from where the keys are stored. The epic promises protec
 - When the key is lost, the sign-ins are lost too. The history is not encrypted and stays.
 - The hub warns when the key file is in the data folder.
 
-The log uses a list of fields that may be written, and leaves out all others. It never contains the bodies or query strings of pairing, move and sign-in requests. The one secret that is printed on purpose is the setup code.
+The log uses a list of fields that may be written, and leaves out all others. It never contains the bodies or query strings of pairing, move and sign-in requests. The only secrets that are printed on purpose are the codes for the first setup and for a new password.
 
 ## Data
 
