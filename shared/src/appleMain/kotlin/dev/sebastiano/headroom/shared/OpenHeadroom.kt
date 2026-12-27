@@ -5,6 +5,8 @@ import dev.sebastiano.headroom.data.account.AccountQuotaFetcher
 import dev.sebastiano.headroom.data.account.SyncedResetProvider
 import dev.sebastiano.headroom.data.openHeadroomStorage
 import dev.sebastiano.headroom.data.prefs.FileResetAttemptStore
+import dev.sebastiano.headroom.hub.client.HubController
+import dev.sebastiano.headroom.hub.client.NetworkHubConnector
 import dev.sebastiano.headroom.model.AppSettings
 import dev.sebastiano.headroom.model.QuotaDisplay
 import dev.sebastiano.headroom.model.ResetAttempts
@@ -74,6 +76,7 @@ private fun openHeadroom(
             quotaFetchers = fetchers,
             startZCode = { AuthSignInSteps(authMethods).startZCode() },
             startCursor = { AuthSignInSteps(authMethods).startCursor() },
+            openHub = { HubController(NetworkHubConnector(), SecureHubMemory(secrets), it) },
             onClose = storage::close,
         )
     return Headroom(parts, scope)

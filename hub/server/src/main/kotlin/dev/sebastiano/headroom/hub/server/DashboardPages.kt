@@ -109,14 +109,24 @@ internal fun HTML.signInPage(
         }
     }
 
-internal fun HTML.dashboardPage(about: HubAbout) =
-    page("Accounts and devices", signedIn = true) {
-        section {
-            h1 { +"Accounts and devices" }
-            div("empty") {
-                h2 { +"Nothing here yet" }
-                p { +"This version of the hub cannot have accounts or devices yet." }
+/** @param added the device that the user has just approved, or null. */
+internal fun HTML.dashboardPage(
+    about: HubAbout,
+    devices: List<DeviceEntity>,
+    added: DeviceEntity?,
+) =
+    page("Your hub", signedIn = true) {
+        h1 { +"Your hub" }
+        if (added != null) {
+            div("notice good") {
+                role = "status"
+                +"${added.name} is connected."
             }
+        }
+        devicesSection(devices)
+        section {
+            h2 { +"Accounts" }
+            div("empty") { p { +"This version of the hub cannot have accounts yet." } }
         }
         section {
             h2 { +"About this hub" }
@@ -147,7 +157,7 @@ internal fun HTML.refusedPage(heading: String, reason: String, canGoBack: Boolea
         if (canGoBack) p { a(href = "/") { +"Go to the hub's dashboard" } }
     }
 
-private fun HTML.page(
+internal fun HTML.page(
     heading: String,
     narrow: Boolean = false,
     signedIn: Boolean = false,
@@ -157,7 +167,12 @@ private fun HTML.page(
     lang = "en"
     head {
         title("${if (hasProblem) "Problem: " else ""}$heading – Headroom Hub")
-        meta(name = "viewport", content = "width=device-width, initial-scale=1")
+        meta(name = "viewport", content = "width=device-width, initial-scale=1, viewport-fit=cover")
+        for ((scheme, colour) in listOf("light" to "#f8fafe", "dark" to "#0d0f14")) {
+            meta(name = "theme-color", content = colour) {
+                attributes["media"] = "(prefers-color-scheme: $scheme)"
+            }
+        }
         link(rel = "icon", href = "/icon.svg", type = "image/svg+xml")
         link(rel = "stylesheet", href = "/style.css")
         script(src = "/dashboard.js") { defer = true }

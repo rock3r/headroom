@@ -15,6 +15,8 @@ final class AppModel {
     var redeemStep: any RedeemUi = RedeemUiIdle.shared
     var zCodeStep: any ServiceSignInUi = ServiceSignInUiIdle.shared
     var cursorStep: any ServiceSignInUi = ServiceSignInUiIdle.shared
+    /// Where this Mac stands with a hub. Nil until someone looks, as that reads the Keychain.
+    var hubState: (any HubState)?
     /// The account that Cursor is being connected to.
     var cursorAccountId: String?
     let providers: [ProviderUi]
@@ -31,11 +33,13 @@ final class AppModel {
     @ObservationIgnored let headroom: Headroom
     /// The accounts as they would be at a moment to come. The renderer replaces it.
     @ObservationIgnored var project: (Date) -> ProjectionUi
+    @ObservationIgnored private let isLive: Bool
     @ObservationIgnored private var watches: [Watch] = []
 
     /// With `live` off nothing arrives from HeadroomKit, and the state stays as it is set.
     init(headroom: Headroom, live: Bool = true) {
         self.headroom = headroom
+        isLive = live
         providers = headroom.providers
         project = { headroom.horizon.project(atEpochSeconds: Int64($0.timeIntervalSince1970)) }
         guard live else { return }
@@ -101,6 +105,12 @@ final class AppModel {
 
     /// Shows how much is left rather than how much is used, as the user chose.
     var showsLeft: Bool { (settings?.quotaDisplay ?? overview?.display) == "left" }
+
+    /// The hub, with its state kept up to date from now on.
+    func openHub() -> HeadroomHub {
+        if hubState == nil, isLive { watch(headroom.hub.watch) { $0.hubState = $1 } }
+        return headroom.hub
+    }
 
     func provider(id: String) -> ProviderUi? { providers.first { $0.id == id } }
 

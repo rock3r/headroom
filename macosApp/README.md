@@ -63,6 +63,18 @@ It does not read or change your accounts, your Keychain or your preferences.
 It sends no requests, opens no web pages, shows no notifications, installs no updates and does not change the login items.
 The panel opens at launch and stays open until you close it, and no window takes the keyboard from the app you use.
 It also comes back when you close the last window.
+
+It makes one exception for [Headroom Hub](../docs/design/HUB.md): it can pair with a hub that runs on this Mac.
+A hub at any other address looks as if it were off.
+To see what the Hub page says when something goes wrong, add `--hub=` and a name:
+
+```bash
+macosApp/build/Build/Products/Debug/Headroom.app/Contents/MacOS/Headroom --critique --hub=pairing-link-expired
+```
+
+Names that start with `pairing-` show why a pairing ended, and names that start with `connected-` show the state of a paired hub.
+A wrong name stops the launch and prints all of them. These moments contact no hub. The answers come from `SampleHub` in `:shared`.
+
 `LaunchMode` reads the argument, and `Surroundings` holds everything that differs.
 
 ## How it fits together
@@ -102,3 +114,5 @@ It also comes back when you close the last window.
 
 `headroom://` links open the app: `headroom://account/<id>` shows an account in the panel, and `headroom://signin/<id>` signs one in again.
 Notifications use the same links.
+In debug builds, a pairing link of a hub (`headroom://hub?…`) opens the Hub page, which asks before it contacts anything.
+Released builds do not have the Hub page yet, because a hub cannot have accounts yet.

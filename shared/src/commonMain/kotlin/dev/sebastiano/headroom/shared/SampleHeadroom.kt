@@ -5,6 +5,7 @@ import dev.sebastiano.headroom.auth.AuthMethods
 import dev.sebastiano.headroom.auth.CredentialKind
 import dev.sebastiano.headroom.auth.TokenSet
 import dev.sebastiano.headroom.auth.TokenStore
+import dev.sebastiano.headroom.hub.client.HubController
 import dev.sebastiano.headroom.model.AlertPreferences
 import dev.sebastiano.headroom.model.Provider
 import dev.sebastiano.headroom.model.SettingsRepository
@@ -16,6 +17,7 @@ import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.datetime.TimeZone
@@ -31,6 +33,7 @@ internal fun sampleParts(
     clock: () -> Instant = Clock.System::now,
     zone: () -> TimeZone = TimeZone::currentSystemDefault,
     compute: CoroutineDispatcher = Dispatchers.Default,
+    openHub: (CoroutineScope) -> HubController = { error("No hub here") },
     onClose: () -> Unit = {},
 ): HeadroomParts {
     val accounts = SampleAccounts(SampleResets(clock()), clock, zone)
@@ -46,6 +49,7 @@ internal fun sampleParts(
         clock = clock,
         zone = zone,
         compute = compute,
+        openHub = openHub,
         onClose = onClose,
     )
 }

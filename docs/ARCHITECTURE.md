@@ -10,7 +10,8 @@
 | `:core:storage` | Kotlin Multiplatform (Android, JVM, iOS, macOS) | Room database (accounts, snapshots, history, reset events), DataStore settings, account fetching and sign-in bookkeeping |
 | `:core:data` | Android library | Encrypted token store, sync worker, reset alarms, notifications, the Android wiring (`DataGraph`) |
 | `:shared` | Kotlin Multiplatform (JVM, iOS, macOS) | The `HeadroomKit` framework for the iOS and macOS apps: wiring, Keychain-backed token store, Swift-friendly view models |
-| `:hub:protocol` | Kotlin Multiplatform (JVM, iOS, macOS) | Messages and version rules that the apps and [Headroom Hub](design/HUB.md) share. It uses no other module |
+| `:hub:protocol` | Kotlin Multiplatform (JVM, iOS, macOS) | Messages, the pairing link and version rules that the apps and [Headroom Hub](design/HUB.md) share. It uses no other module |
+| `:hub:client` | Kotlin Multiplatform (JVM, iOS, macOS) | How an app pairs with a hub, checks it and leaves it. It accepts only the certificate from the pairing link. `:shared` uses it for the Hub page of the Mac app |
 | `:hub:server` | JVM | The [Headroom Hub](design/HUB.md) server: HTTPS with its own certificate, encrypted secrets, one Room database and a dashboard. It is not released yet |
 | `:core:designsystem` | Android library, Compose | Theme, quota indicators, provider avatars, shapes and motion specs |
 | `:third-party:compose-charts` | Android library, Compose (vendored) | Declarative Compose charts (`charts-core` and `charts-compose` from `c5inco/compose-charts`) for the account detail usage history chart |

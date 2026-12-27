@@ -3,6 +3,8 @@ package dev.sebastiano.headroom.shared
 import dev.sebastiano.headroom.auth.TokenStore
 import dev.sebastiano.headroom.data.AccountsRepository
 import dev.sebastiano.headroom.data.account.SignInManager
+import dev.sebastiano.headroom.hub.client.HubController
+import dev.sebastiano.headroom.hub.client.NetworkHubConnector
 import dev.sebastiano.headroom.model.AlertPreferences
 import dev.sebastiano.headroom.model.NoResets
 import dev.sebastiano.headroom.model.Provider
@@ -48,6 +50,9 @@ internal class HeadroomParts(
     val zone: () -> TimeZone = TimeZone::currentSystemDefault,
     /** Where the stats and history chart maths runs: off the main thread. */
     val compute: CoroutineDispatcher = Dispatchers.Default,
+    val openHub: (CoroutineScope) -> HubController = {
+        HubController(NetworkHubConnector(), ForgetfulHubMemory(), it)
+    },
     val onClose: () -> Unit = {},
 )
 
@@ -117,6 +122,9 @@ internal constructor(parts: HeadroomParts, private val scope: CoroutineScope) {
         )
 
     public val horizon: HeadroomHorizon = HeadroomHorizon(sources, scope, clock)
+
+    /** The user's own hub. The first use reads the safe storage, so not before the user asks. */
+    public val hub: HeadroomHub by lazy { HeadroomHub(parts.openHub(scope), scope) }
 
     public val notifications: HeadroomNotifications =
         HeadroomNotifications(sources, parts.settings, parts.alerts, clock, parts.zone)

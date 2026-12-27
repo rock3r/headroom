@@ -11,11 +11,14 @@ kotlin {
         target.binaries.framework {
             baseName = "HeadroomKit"
             isStatic = true
+            // For the states of a hub, which the apps show as they are.
+            export(projects.hub.client)
         }
     }
 
     sourceSets {
         commonMain.dependencies {
+            api(projects.hub.client)
             implementation(projects.core.model)
             implementation(projects.core.auth)
             implementation(projects.core.quota)

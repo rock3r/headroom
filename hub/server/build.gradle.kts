@@ -21,6 +21,8 @@ dependencies {
     implementation(libs.androidx.sqlite.bundled)
     runtimeOnly(libs.slf4j.simple)
     ksp(libs.androidx.room.compiler)
+    // The app's side, for a pairing over a real connection.
+    testImplementation(projects.hub.client)
 }
 
 // The hub is released together with the apps, so it has the version of the Android app.

@@ -60,7 +60,7 @@ struct UpdatesTests {
     }
 
     @Test func aCritiqueOnlyPretendsToCheck() throws {
-        let updates = try #require(LaunchMode.critique.surroundings.updates())
+        let updates = try #require(LaunchMode.critique(hubMoment: nil).surroundings.updates())
         #expect(updates.waiting == nil)
         #expect(updates.lastChecked == nil)
         updates.check()

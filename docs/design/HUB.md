@@ -1,6 +1,6 @@
 # Headroom Hub: design of milestone 1
 
-**Status:** in progress, 2026-12-27. Steps 1 and 2 of the [order of work](#order-of-work) are done, and step 3 has started.
+**Status:** in progress, 2026-12-27. Steps 1 to 4 of the [order of work](#order-of-work) are done. The Hub page is not in released Mac apps yet, because a hub cannot have accounts before step 5.
 The product decisions are in the epic, [rock3r/headroom#122](https://github.com/rock3r/headroom/issues/122). This document says how to build its first milestone.
 
 Milestone 1 is a hub on Linux that owns the accounts, reads the quotas and uses the resets, and a Mac app that connects to it over the local network or Tailscale.
@@ -153,7 +153,7 @@ If the hub's certificate changes, every device must pair again.
 
 Any web page can open a `headroom://` link, and another app can register the same link type. So a link alone must not be enough to connect, on either side.
 
-1. The user selects **Add device** in the dashboard. The hub makes a random 128-bit code. It works once, for 10 minutes. Only its hash is stored.
+1. The user selects **Add device** in the dashboard. The hub makes a random 128-bit code. It works once, for 10 minutes. The hub keeps it in memory only, so a restart ends it.
 2. The dashboard shows a link with the hub's ID, addresses, code and certificate fingerprint. It also shows the text to paste.
 3. The app shows the hub's address and asks for confirmation. It contacts nothing before that.
 4. The app sends the code, a device name and a random value. The hub creates a **pending** device, and returns a device token of 256 random bits. A pending device can only ask if it is approved, or cancel. It cannot read anything. After 10 minutes without approval the hub deletes it.
@@ -167,7 +167,7 @@ The Mac keeps the token in the Keychain. The hub stores only its hash.
 
 ### Dashboard
 
-The dashboard is a set of pages made on the server, with little JavaScript. It uses the same port and certificate as the API. It has the colours, shapes and font of the apps, and follows the light or dark setting of the browser. Every page works without JavaScript. The one script shows and hides a password, shows that the hub is busy, and counts down the time until the next sign-in. The browser loads everything from the hub itself.
+The dashboard is a set of pages made on the server, with little JavaScript. It uses the same port and certificate as the API. It has the colours, shapes and font of the apps, and follows the light or dark setting of the browser. Every page works without JavaScript. The one script shows and hides a password, copies a pairing link, shows that the hub is busy, counts down times, and loads a page again when a device has answered. The browser loads everything from the hub itself.
 A browser warns about the hub's own certificate. The hub prints the fingerprint in its log, so the user can compare it before typing a password.
 
 - **First setup:** the hub prints a random 128-bit setup code in its log. It is valid for 30 minutes and works once. A restart makes a new one, until setup is done.
@@ -512,8 +512,8 @@ The certificate check also runs from the Mac app's real network code. CI runs th
 
 1. **Answer the [open points](#open-points)** with small tests. Done.
 2. **Safer resets in the apps:** prepare, save, send, the three clear results, and complete saved attempts. This is shared code, so today's apps get it too. Done.
-3. `:hub:protocol`, the server with its database, secrets, certificate, first setup and a basic dashboard.
-4. Pairing, leaving, `:hub:client`, and the Hub page in the Mac app.
+3. `:hub:protocol`, the server with its database, secrets, certificate, first setup and a basic dashboard. Done.
+4. Pairing, leaving, `:hub:client`, and the Hub page in the Mac app. Done.
 5. Provider sign-in through the hub, syncing and live state.
 6. Resets and automatic use. **From here the owner can use the hub**, with a container built from source.
 7. Moving accounts.

@@ -18,10 +18,9 @@ import java.security.KeyStore
 /** The HTTPS server, not started. It has no HTTP port. With port 0 the system chooses one. */
 internal fun hubServer(
     identity: HubIdentity,
-    hubVersion: String,
-    dashboard: Dashboard,
     host: String,
     port: Int,
+    module: Application.() -> Unit,
 ): EmbeddedServer<NettyApplicationEngine, NettyApplicationEngine.Configuration> {
     val alias = "hub"
     // Java wants a password for a key store. This one is only in memory.
@@ -42,17 +41,17 @@ internal fun hubServer(
             }
         },
     ) {
-        hubModule(identity.hubId, hubVersion, dashboard)
+        module()
     }
 }
 
-internal fun Application.hubModule(hubId: String, hubVersion: String, dashboard: Dashboard) {
+internal fun Application.hubModule(about: HubAbout, dashboard: Dashboard, devices: DeviceApi) {
     val hello =
         HubJson.encodeToString(
             HubHello(
                 product = HubProtocol.PRODUCT,
-                hubId = hubId,
-                hubVersion = hubVersion,
+                hubId = about.hubId,
+                hubVersion = about.version,
                 protocol = HubProtocol.VERSION,
                 // Updates come with the hub's packages, in step 8 of the design.
                 canUpdate = false,
@@ -60,6 +59,7 @@ internal fun Application.hubModule(hubId: String, hubVersion: String, dashboard:
         )
     routing {
         get(HubProtocol.HELLO_PATH) { call.respondText(hello, ContentType.Application.Json) }
+        devices.install(this)
         dashboard.install(this)
     }
 }

@@ -16,7 +16,23 @@ internal data class HubConfig(
     val port: Int,
     val addresses: Set<String> = emptySet(),
 ) {
+    /**
+     * Where an app may find the hub, with the user's own addresses first. IPv6 is left out, because
+     * those addresses change often.
+     */
+    fun linkHosts(): List<String> {
+        val own =
+            if (host == ANY) machineAddresses().filter { ':' !in it && isReachable(it) }.sorted()
+            else listOf(host)
+        return addresses.map(::hostName) + own
+    }
+
+    private fun isReachable(host: String): Boolean =
+        host != "localhost" && !host.startsWith("127.") && !host.startsWith("169.254.")
+
     companion object {
+        private const val ANY = "0.0.0.0"
+
         const val DATA = "HEADROOM_HUB_DATA"
         const val KEY_FILE = "HEADROOM_HUB_KEY_FILE"
         const val HOST = "HEADROOM_HUB_HOST"
@@ -41,7 +57,7 @@ internal data class HubConfig(
                     Path.of(
                         key ?: throw HubStartException("Set $KEY_FILE to the master key's file."),
                     ),
-                host = value(HOST) ?: "0.0.0.0",
+                host = value(HOST) ?: ANY,
                 port =
                     if (port == null) DEFAULT_PORT
                     else

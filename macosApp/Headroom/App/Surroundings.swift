@@ -19,7 +19,8 @@ struct Surroundings {
     var opensPages = true
     /// Whether Headroom syncs, notifies and uses resets while its panel is closed.
     var runsServices = true
-    var opensPanelAtLaunch = false
+    /// Where Headroom goes by itself when it starts.
+    var opensAtLaunch: AppDelegate.Destination?
     /// Headroom never takes the focus, and its panel stays open until someone closes it.
     var staysInBackground = false
     /// Runs once the app is up.

@@ -46,12 +46,14 @@ internal interface HubDao {
 }
 
 @Database(
-    entities = [HubValueEntity::class, SecretEntity::class],
+    entities = [HubValueEntity::class, SecretEntity::class, DeviceEntity::class],
     version = 1,
     exportSchema = false,
 )
 internal abstract class HubDatabase : RoomDatabase() {
     abstract fun hubDao(): HubDao
+
+    abstract fun deviceDao(): DeviceDao
 
     companion object {
         const val NAME = "hub.db"

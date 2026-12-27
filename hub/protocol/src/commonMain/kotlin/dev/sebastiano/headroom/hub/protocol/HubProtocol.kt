@@ -28,9 +28,12 @@ public object HubProtocol {
 @Serializable public data class ProtocolVersion(val major: Int, val minor: Int)
 
 /**
- * The JSON of every message: both sides ignore what they do not know, and leave out what is null.
+ * The JSON of every message: both sides ignore what they do not know, and leave out what is null. A
+ * value that a later version added to a list becomes the default one.
  */
 public val HubJson: Json = Json {
     ignoreUnknownKeys = true
     explicitNulls = false
+    coerceInputValues = true
+    encodeDefaults = true
 }

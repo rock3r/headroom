@@ -5,5 +5,8 @@ plugins {
 
 kotlin {
     macosArm64()
-    sourceSets.commonMain.dependencies { api(libs.kotlinx.serialization.json) }
+    sourceSets.commonMain.dependencies {
+        api(libs.kotlinx.serialization.json)
+        implementation(libs.okio)
+    }
 }

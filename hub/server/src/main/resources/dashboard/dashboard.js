@@ -1,4 +1,5 @@
-// The pages work without this script. It shows a password, the hub's work and the time to wait.
+// The pages work without this script. It shows a password, the hub's work and the time to wait,
+// copies the pairing link, and loads a page again when the hub has news for it.
 "use strict";
 
 for (const form of document.querySelectorAll("form")) {
@@ -74,4 +75,61 @@ if (wait) {
     setTimeout(tick, 250);
   };
   tick();
+}
+
+const link = document.querySelector("#link");
+if (link) {
+  const copy = document.createElement("button");
+  copy.type = "button";
+  copy.className = "secondary copy";
+  copy.textContent = "Copy link";
+  const status = document.createElement("span");
+  status.className = "unseen";
+  status.setAttribute("role", "status");
+  let timer = 0;
+  copy.addEventListener("click", async () => {
+    let copied = true;
+    try {
+      await navigator.clipboard.writeText(link.value);
+    } catch {
+      link.select();
+      copied = document.execCommand("copy");
+    }
+    copy.textContent = copied ? "Copied" : "Press Ctrl or Command and C";
+    status.textContent = copied ? "Copied" : "The link is selected. Copy it with the keyboard.";
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      copy.textContent = "Copy link";
+      status.textContent = "";
+    }, 2000);
+  });
+  link.addEventListener("focus", () => link.select());
+  link.parentElement.after(copy, status);
+}
+
+const left = document.querySelector("[data-left]");
+if (left) {
+  const end = performance.now() + Number(left.dataset.left) * 1000;
+  setInterval(() => {
+    const minutes = Math.max(1, Math.ceil((end - performance.now()) / 60_000));
+    left.textContent = minutes === 1 ? "1 minute" : `${minutes} minutes`;
+  }, 1000);
+}
+
+const watch = document.querySelector("[data-watch]");
+if (watch) {
+  const text = watch.textContent;
+  const ask = async () => {
+    try {
+      const answer = await fetch(watch.dataset.watch, { cache: "no-store" });
+      const state = await answer.text();
+      // Without a session the hub answers with its first page, and this page must go too.
+      if (state !== watch.dataset.state) return location.reload();
+      if (text) watch.textContent = text;
+    } catch {
+      if (text) watch.textContent = "The hub does not answer. Trying again";
+    }
+    setTimeout(ask, 1500);
+  };
+  setTimeout(ask, 1500);
 }

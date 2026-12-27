@@ -1,0 +1,73 @@
+package dev.sebastiano.headroom.hub.server
+
+import dev.sebastiano.headroom.hub.protocol.HubDevice
+import dev.sebastiano.headroom.hub.protocol.HubDevicePaths
+import dev.sebastiano.headroom.hub.protocol.HubJson
+import dev.sebastiano.headroom.hub.protocol.PairAnswer
+import dev.sebastiano.headroom.hub.protocol.PairRefused
+import dev.sebastiano.headroom.hub.protocol.PairRequest
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.server.application.ApplicationCall
+import io.ktor.server.request.header
+import io.ktor.server.response.header
+import io.ktor.server.response.respond
+import io.ktor.server.response.respondText
+import io.ktor.server.routing.Route
+import io.ktor.server.routing.delete
+import io.ktor.server.routing.get
+import io.ktor.server.routing.post
+import kotlinx.serialization.SerializationException
+
+/** What the apps call. It uses no cookies, so a browser cannot do anything here for its user. */
+internal class DeviceApi(private val pairing: Pairing) {
+    fun install(route: Route) {
+        with(route) {
+            post(HubDevicePaths.PAIR) { call.pair() }
+            get(HubDevicePaths.DEVICE) {
+                call.withDevice { call.json(HubDevice(it.name, approved = it.number == null)) }
+            }
+            delete(HubDevicePaths.DEVICE) {
+                call.withDevice {
+                    pairing.remove(it.id)
+                    call.respond(HttpStatusCode.NoContent)
+                }
+            }
+        }
+    }
+
+    private suspend fun ApplicationCall.pair() {
+        val body = receiveUpTo(MAX_REQUEST_BYTES)
+        val request =
+            try {
+                body?.let { HubJson.decodeFromString<PairRequest>(it.decodeToString()) }
+            } catch (_: SerializationException) {
+                null
+            }
+        when (val result = request?.let { pairing.pair(it) } ?: PairResult.Invalid) {
+            is PairResult.Done ->
+                json(PairAnswer(result.token, Pairing.lifetime.inWholeSeconds.toInt()))
+            is PairResult.Refused -> json(PairRefused(result.reason), HttpStatusCode.Forbidden)
+            PairResult.Invalid -> respond(HttpStatusCode.BadRequest)
+        }
+    }
+
+    private suspend fun ApplicationCall.withDevice(answer: suspend (DeviceEntity) -> Unit) {
+        val token = request.header(HttpHeaders.Authorization)?.removePrefix("Bearer ")
+        val device = token?.let { pairing.signedIn(it) }
+        if (device == null) respond(HttpStatusCode.Unauthorized) else answer(device)
+    }
+
+    private suspend inline fun <reified T> ApplicationCall.json(
+        value: T,
+        status: HttpStatusCode = HttpStatusCode.OK,
+    ) {
+        response.header(HttpHeaders.CacheControl, "no-store")
+        respondText(HubJson.encodeToString(value), ContentType.Application.Json, status)
+    }
+
+    private companion object {
+        const val MAX_REQUEST_BYTES = 4_096L
+    }
+}
