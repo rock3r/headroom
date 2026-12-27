@@ -9,9 +9,7 @@ import java.time.Instant
 import java.time.InstantSource
 import java.util.UUID
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Duration.Companion.seconds
 import kotlin.time.toJavaDuration
 import kotlin.time.toKotlinDuration
 import kotlinx.coroutines.sync.Mutex
@@ -46,6 +44,8 @@ internal sealed interface PairResult {
  */
 internal class Pairing(private val dao: DeviceDao, private val clock: InstantSource) {
     private class Code(val text: String, var end: Instant, var deviceId: String? = null)
+
+    val known: KnownDevices = KnownDevices(dao, clock)
 
     /** The newest one is the last. The others stay, to tell an old code from a wrong one. */
     private val codes = ArrayDeque<Code>()
@@ -86,7 +86,7 @@ internal class Pairing(private val dao: DeviceDao, private val clock: InstantSou
             DeviceEntity(
                 id = UUID.randomUUID().toString(),
                 name = freeName(cleanDeviceName(request.deviceName), devicesNow()),
-                tokenHash = hash(token),
+                tokenHash = hashOf(token),
                 number = randomDigits(PAIRING_DIGITS),
                 addedAt = clock.millis(),
                 seenAt = clock.millis(),
@@ -102,7 +102,7 @@ internal class Pairing(private val dao: DeviceDao, private val clock: InstantSou
      * last wrong one removes it. Returns null when the hub does not know the device any more.
      */
     suspend fun confirm(token: String, typed: String): NumberAnswer? = turn.withLock {
-        val device = signedIn(token) ?: return null
+        val device = known.signedIn(token) ?: return null
         val triesLeft = MAX_TRIES - device.wrongNumbers
         // An app asks again when it did not get the answer to the right number.
         val number = device.number ?: return NumberAnswer(correct = true, triesLeft)
@@ -114,25 +114,12 @@ internal class Pairing(private val dao: DeviceDao, private val clock: InstantSou
         NumberAnswer(correct = false, triesLeft - 1)
     }
 
-    /** The device with this token, or null when the hub does not know it any more. */
-    suspend fun signedIn(token: String): DeviceEntity? =
-        dao.byTokenHash(hash(token))?.takeUnless(::isTooLate)?.also { device ->
-            // Not at each request, to spare the disk.
-            if (age(device.seenAt) >= seenStep) dao.markSeen(device.id, clock.millis())
-        }
-
-    /** The device with this ID, waiting or paired. */
-    suspend fun device(id: String): DeviceEntity? = dao.byId(id)?.takeUnless(::isTooLate)
-
     suspend fun devices(): List<DeviceEntity> = turn.withLock { devicesNow() }
 
     private suspend fun devicesNow(): List<DeviceEntity> {
         dao.deleteWaitingSince((clock.instant() - time).toEpochMilli())
         return dao.all()
     }
-
-    /** How long ago that was, for a [time] in milliseconds since 1970. */
-    fun age(time: Long): Duration = (clock.millis() - time).coerceAtLeast(0).milliseconds
 
     suspend fun remove(id: String) = turn.withLock { dao.delete(id) }
 
@@ -143,17 +130,11 @@ internal class Pairing(private val dao: DeviceDao, private val clock: InstantSou
         if (id == null) {
             return if (left.isPositive()) Invitation.Open(code.text, left) else Invitation.Expired
         }
-        return device(id)?.let(Invitation::Used) ?: Invitation.Gone
+        return known.device(id)?.let(Invitation::Used) ?: Invitation.Gone
     }
 
     private suspend fun waiting(): DeviceEntity? =
         (state() as? Invitation.Used)?.device?.takeIf { it.number != null }
-
-    private fun isTooLate(device: DeviceEntity): Boolean =
-        device.number != null && Instant.ofEpochMilli(device.addedAt) + time <= clock.instant()
-
-    private fun hash(token: String): String =
-        MessageDigest.getInstance("SHA-256").digest(token.encodeToByteArray()).toHexString()
 
     companion object {
         /** For using a code, and then again for typing the number. */
@@ -163,7 +144,6 @@ internal class Pairing(private val dao: DeviceDao, private val clock: InstantSou
         private const val TOKEN_BYTES = 32
         private const val MAX_CODES = 20
         const val MAX_TRIES = 3
-        private val seenStep = 30.seconds
     }
 }
 

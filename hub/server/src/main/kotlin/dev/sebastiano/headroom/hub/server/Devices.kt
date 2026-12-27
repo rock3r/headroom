@@ -6,6 +6,7 @@ import androidx.room3.Index
 import androidx.room3.Insert
 import androidx.room3.PrimaryKey
 import androidx.room3.Query
+import kotlinx.coroutines.flow.Flow
 
 /**
  * An app that has used a pairing code.
@@ -38,6 +39,10 @@ internal interface DeviceDao {
 
     @Query("SELECT * FROM devices WHERE tokenHash = :hash")
     suspend fun byTokenHash(hash: String): DeviceEntity?
+
+    /** Null when there is no such device, or when it still waits for the user. */
+    @Query("SELECT id FROM devices WHERE id = :id AND number IS NULL")
+    fun observePaired(id: String): Flow<String?>
 
     @Insert suspend fun insert(device: DeviceEntity)
 

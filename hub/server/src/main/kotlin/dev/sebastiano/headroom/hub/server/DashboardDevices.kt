@@ -25,11 +25,11 @@ internal class DashboardDevices(
             get("$ADD/state") { guard.signedIn(call) { call.state(pairing.invitation().key) } }
             get(NUMBER) { guard.signedIn(call) { call.showNumber(call.id()) } }
             get("$NUMBER/state") {
-                guard.signedIn(call) { call.state(pairing.device(call.id()).numberKey) }
+                guard.signedIn(call) { call.state(pairing.known.device(call.id()).numberKey) }
             }
             get(REMOVE) {
                 guard.signedIn(call) {
-                    val device = pairing.device(call.id())?.takeIf { it.number == null }
+                    val device = pairing.known.device(call.id())?.takeIf { it.number == null }
                     if (device == null) call.goTo() else call.page { removePage(device) }
                 }
             }
@@ -76,20 +76,20 @@ internal class DashboardDevices(
     }
 
     private suspend fun ApplicationCall.showNumber(id: String) {
-        val device = pairing.device(id)
+        val device = pairing.known.device(id)
         val number = device?.number
         when {
             device == null -> page { invitationOverPage(Invitation.Gone) }
             number == null -> goTo("/?added=${device.id}")
             else -> {
-                val left = Pairing.lifetime - pairing.age(device.addedAt)
+                val left = Pairing.lifetime - pairing.known.age(device.addedAt)
                 page { numberPage(device, number, left) }
             }
         }
     }
 
     suspend fun list(): DeviceList =
-        DeviceList(pairing.devices(), pairing.invitation() as? Invitation.Open, pairing::age)
+        DeviceList(pairing.devices(), pairing.invitation() as? Invitation.Open, pairing.known::age)
 
     private fun ApplicationCall.id(): String = request.queryParameters["id"].orEmpty()
 

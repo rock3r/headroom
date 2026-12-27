@@ -52,7 +52,9 @@ private constructor(
                 val database = HubDatabase.open(config.dataFolder)
                 opened += AutoCloseable { database.close() }
                 val identity = HubIdentityStore(database.hubDao(), box).loadOrCreate()
-                val accounts = HubAccounts(database, box, providers, clock.asClock())
+                val settings = HubSettings.load(database.hubDao())
+                val accounts =
+                    HubAccounts(database, box, providers, settings.values, clock.asClock())
                 opened += AutoCloseable { runBlocking { accounts.stop() } }
                 val signIns = ProviderSignIns(providers, accounts, clock)
                 opened += AutoCloseable { runBlocking { signIns.stop() } }
@@ -60,6 +62,9 @@ private constructor(
                 val access = DashboardAccess(setup, setup.load(), clock)
                 val about = HubAbout(identity.hubId, hubVersion, identity.fingerprint)
                 val pairing = Pairing(database.deviceDao(), clock)
+                val firstNumber = firstStateNumber(database.hubDao(), clock)
+                val feed = LiveFeed(accounts, settings.values, pairing.known, firstNumber)
+                val live = LiveApi(pairing.known, accounts, settings, feed)
                 val guard = DashboardGuard(access, config.addresses)
                 val devices = DashboardDevices(about, guard, pairing, config::linkHosts)
                 val links = LinkLog(config)
@@ -69,9 +74,14 @@ private constructor(
                 val dashboard = Dashboard(about, access, guard, accounts, devices, parts)
                 val server =
                     hubServer(identity, config.host, config.port) {
-                        hubModule(about, dashboard, DeviceApi(pairing))
+                        hubModule(
+                            about,
+                            dashboard,
+                            listOf(DeviceApi(pairing)::install, live::install),
+                        )
                     }
                 opened += AutoCloseable { server.stop() }
+                opened += feed
                 try {
                     server.start(wait = false)
                 } catch (error: IOException) {

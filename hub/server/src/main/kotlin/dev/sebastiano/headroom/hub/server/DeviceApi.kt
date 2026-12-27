@@ -56,31 +56,29 @@ internal class DeviceApi(private val pairing: Pairing) {
         if (answer == null) respond(HttpStatusCode.Unauthorized) else json(answer)
     }
 
-    /** Null when the body is too long or is something else. */
-    private suspend inline fun <reified T> ApplicationCall.receiveJson(): T? =
-        try {
-            receiveUpTo(MAX_REQUEST_BYTES)?.let { HubJson.decodeFromString<T>(it.decodeToString()) }
-        } catch (_: SerializationException) {
-            null
-        }
-
-    private fun ApplicationCall.token(): String? =
-        request.header(HttpHeaders.Authorization)?.removePrefix("Bearer ")
-
     private suspend fun ApplicationCall.withDevice(answer: suspend (DeviceEntity) -> Unit) {
-        val device = token()?.let { pairing.signedIn(it) }
+        val device = token()?.let { pairing.known.signedIn(it) }
         if (device == null) respond(HttpStatusCode.Unauthorized) else answer(device)
     }
-
-    private suspend inline fun <reified T> ApplicationCall.json(
-        value: T,
-        status: HttpStatusCode = HttpStatusCode.OK,
-    ) {
-        response.header(HttpHeaders.CacheControl, "no-store")
-        respondText(HubJson.encodeToString(value), ContentType.Application.Json, status)
-    }
-
-    private companion object {
-        const val MAX_REQUEST_BYTES = 4_096L
-    }
 }
+
+internal suspend inline fun <reified T> ApplicationCall.json(
+    value: T,
+    status: HttpStatusCode = HttpStatusCode.OK,
+) {
+    response.header(HttpHeaders.CacheControl, "no-store")
+    respondText(HubJson.encodeToString(value), ContentType.Application.Json, status)
+}
+
+/** Null when the body is too long or is something else. */
+internal suspend inline fun <reified T> ApplicationCall.receiveJson(): T? =
+    try {
+        receiveUpTo(MAX_REQUEST_BYTES)?.let { HubJson.decodeFromString<T>(it.decodeToString()) }
+    } catch (_: SerializationException) {
+        null
+    }
+
+internal fun ApplicationCall.token(): String? =
+    request.header(HttpHeaders.Authorization)?.removePrefix("Bearer ")
+
+internal const val MAX_REQUEST_BYTES = 4_096L

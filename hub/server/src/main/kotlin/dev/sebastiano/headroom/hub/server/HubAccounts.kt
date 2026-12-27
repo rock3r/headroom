@@ -9,8 +9,8 @@ import dev.sebastiano.headroom.auth.ZCodeCredential
 import dev.sebastiano.headroom.data.AccountsRepository
 import dev.sebastiano.headroom.data.account.AccountQuotaFetcher
 import dev.sebastiano.headroom.data.db.roomAccounts
+import dev.sebastiano.headroom.hub.protocol.LiveSettings
 import dev.sebastiano.headroom.model.AccountState
-import dev.sebastiano.headroom.model.AppSettings
 import dev.sebastiano.headroom.model.Provider
 import dev.sebastiano.headroom.model.QuotaSnapshot
 import dev.sebastiano.headroom.quota.QuotaFetchers
@@ -24,7 +24,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.job
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
@@ -57,9 +63,10 @@ internal class ProviderAccess(
  * One account, as the dashboard shows it.
  *
  * @property isUnsure see [CredentialEntity.unsure].
- * @property wasInterrupted see [HubTokenStore.wasInterrupted].
+ * @property wasInterrupted whether the provider refuses the sign-in, and the hub stopped while it
+ *   renewed that one.
  */
-internal class HubAccount(
+internal data class HubAccount(
     val state: AccountState,
     val isUnsure: Boolean = false,
     val wasInterrupted: Boolean = false,
@@ -70,6 +77,7 @@ internal class HubAccounts(
     database: HubDatabase,
     box: SecretBox,
     providers: ProviderAccess,
+    settings: StateFlow<LiveSettings>,
     clock: Clock = Clock.System,
     context: CoroutineContext = Dispatchers.Default,
 ) {
@@ -102,23 +110,58 @@ internal class HubAccounts(
             fetch = AccountQuotaFetcher(credentials, providers.fetchers, providers.resets)::fetch,
             clock = clock::now,
             scope = work,
+            retention = { settings.value.retention },
         )
 
     private val signIns = database.signInDao()
     private val identity = AccountIdentity(box)
 
-    private val sync = HubSync(repository, flowOf(AppSettings().syncFrequency.period), clock)
+    private val sync = HubSync(repository, settings.map { it.syncPeriod }, clock)
 
     fun start() {
         sync.start(work)
     }
 
-    suspend fun list(): List<HubAccount> {
-        val unsure = signIns.unsureIds().toSet()
-        return repository.current().map {
-            HubAccount(it, it.account.id in unsure, tokens.wasInterrupted(it.account.id))
+    /** All accounts, now and after each change. */
+    val all: Flow<List<HubAccount>> =
+        combine(
+                // Before the first look into the database, the repository has no accounts.
+                repository.accounts.filter { it.isNotEmpty() || repository.current().isEmpty() },
+                signIns.observeMarks(),
+                ::withMarks,
+            )
+            .distinctUntilChanged()
+
+    suspend fun list(): List<HubAccount> =
+        withMarks(repository.current(), signIns.observeMarks().first())
+
+    private fun withMarks(states: List<AccountState>, marks: List<CredentialMarks>) =
+        states.map { state ->
+            val mark = marks.find { it.id == state.account.id }
+            // During a refresh the mark is there too, and then it says nothing.
+            val wasInterrupted = mark?.refreshing == true && state.isSignInExpired
+            HubAccount(state, mark?.unsure == true, wasInterrupted)
         }
+
+    /** Syncs one account, or all. Returns false when there is no such account. */
+    suspend fun refreshSoon(accountId: String?): Boolean {
+        if (accountId != null && !has(accountId)) return false
+        work.launch { repository.refresh(accountId) }
+        return true
     }
+
+    /**
+     * Gives the account the user's own name, or takes it away. Returns false when there is no such
+     * account.
+     */
+    suspend fun rename(accountId: String, nickname: String?): Boolean {
+        if (!has(accountId)) return false
+        if (nickname != null) repository.renameAccount(accountId, nickname.take(MAX_NAME))
+        return true
+    }
+
+    private suspend fun has(accountId: String) =
+        repository.current().any { it.account.id == accountId }
 
     /**
      * Saves a finished sign-in with its account, or nothing. After that it reads the quota, unless
@@ -173,5 +216,6 @@ internal class HubAccounts(
     private companion object {
         /** Less than the ten seconds that a container gets before its system ends it. */
         val REFRESH_WAIT = 8.seconds
+        const val MAX_NAME = 100
     }
 }

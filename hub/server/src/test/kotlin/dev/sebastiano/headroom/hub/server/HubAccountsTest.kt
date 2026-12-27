@@ -1,11 +1,13 @@
 package dev.sebastiano.headroom.hub.server
 
 import dev.sebastiano.headroom.auth.AuthException
+import dev.sebastiano.headroom.hub.protocol.LiveSettings
 import dev.sebastiano.headroom.model.Account
 import dev.sebastiano.headroom.model.Provider
 import dev.sebastiano.headroom.model.QuotaErrorKind
 import dev.sebastiano.headroom.model.QuotaResult
 import java.nio.file.Path
+import kotlin.coroutines.CoroutineContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -20,7 +22,10 @@ import kotlin.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
@@ -51,6 +56,28 @@ class HubAccountsTest {
         addAccount()
         pass(1.seconds)
         assertEquals(listOf(3.minutes), syncTimes())
+    }
+
+    @Test
+    fun `nobody sees a hub without accounts while it reads them`() = hub {
+        addAccount()
+        // This one does not read the accounts before somebody asks for them.
+        val restarted = open(StandardTestDispatcher(scope.testScheduler))
+        assertEquals(ACCOUNT, restarted.all.first().single().state.account.id)
+        restarted.stop()
+    }
+
+    @Test
+    fun `the time between syncs can change while the hub runs`() = hub {
+        addAccount()
+        accounts.start()
+        pass(1.minutes)
+        settings.value = settings.value.copy(syncMinutes = 60)
+        pass(59.minutes)
+        assertEquals(listOf(0.minutes, 60.minutes), syncTimes())
+        settings.value = settings.value.copy(syncMinutes = 0)
+        pass(300.minutes)
+        assertEquals(2, syncTimes().size)
     }
 
     @Test
@@ -140,19 +167,21 @@ class HubAccountsTest {
 
     private class Fixture(val scope: TestScope, private val database: HubDatabase) {
         val claude = FakeClaude(::now)
+        val settings = MutableStateFlow(LiveSettings(syncMinutes = 15, keepLongHistory = true))
         val accounts = open()
 
         fun now(): Instant = START + scope.currentTime.milliseconds
 
-        fun open() =
+        fun open(context: CoroutineContext = UnconfinedTestDispatcher(scope.testScheduler)) =
             HubAccounts(
                 database,
                 SecretBox(ByteArray(MASTER_KEY_BYTES)),
                 claude.access,
+                settings,
                 object : Clock {
                     override fun now(): Instant = this@Fixture.now()
                 },
-                UnconfinedTestDispatcher(scope.testScheduler),
+                context,
             )
 
         suspend fun addAccount(expired: Boolean = false) {
