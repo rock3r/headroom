@@ -34,6 +34,8 @@ internal fun hubServer(
     return embeddedServer(
         Netty,
         configure = {
+            // HTTP/2 has no `Host` header, and the dashboard must check which address was used.
+            enableHttp2 = false
             sslConnector(keyStore, alias, { password }, { password }) {
                 this.host = host
                 this.port = port

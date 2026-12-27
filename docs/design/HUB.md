@@ -175,7 +175,7 @@ A browser warns about the hub's own certificate. The hub prints the fingerprint 
 - **Password:** stored with PBKDF2-HMAC-SHA256, 600,000 rounds, and encrypted with the master key. It has at least 12 characters. After five wrong passwords in a row, an address must wait 2 seconds. Each further one doubles the wait, up to 15 minutes. Other addresses do not wait, so nobody can keep the owner out from another device.
 - **Session:** a new random ID at each sign-in, in a cookie with `HttpOnly`, `Secure` and `SameSite=Strict`. It ends after 12 hours, at sign-out, or when the hub restarts. Requests that change something also need a matching `Origin`. A device token never opens the dashboard.
 - **Content:** names of accounts and devices come from outside. The pages escape all values, and the content security policy allows no inline scripts.
-- After setup, the dashboard accepts only the hub's own addresses in the `Host` header. This stops DNS rebinding attacks. These are the addresses of the machine, the one that the first setup used, and the ones in `HEADROOM_HUB_ADDRESSES`. The API does not need this check, because it uses no cookies.
+- After setup, the dashboard accepts only the hub's own addresses in the `Host` header. This stops DNS rebinding attacks. These are the addresses of the machine, the one that the first setup used, and the ones in `HEADROOM_HUB_ADDRESSES`. The API does not need this check, because it uses no cookies. The server uses only HTTP/1.1, because HTTP/2 has no `Host` header.
 
 ## Secrets
 

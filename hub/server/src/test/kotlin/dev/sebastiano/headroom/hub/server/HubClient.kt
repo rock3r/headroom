@@ -11,8 +11,12 @@ import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLEngine
 import javax.net.ssl.X509ExtendedTrustManager
 
-/** Calls a hub on this machine as a browser does, with the address that [host] says. */
-internal class HubClient(private val port: Int, private val host: String = "127.0.0.1:$port") {
+/**
+ * Calls a hub on this machine as a browser does. With a [host], it says that it wanted that
+ * address. Without one it adds no `Host` header by itself, because over HTTP/2 a browser does not
+ * either.
+ */
+internal class HubClient(private val port: Int, private val host: String? = null) {
     private val trust = RecordingTrustManager()
     private val http =
         HttpClient.newBuilder()
@@ -29,7 +33,7 @@ internal class HubClient(private val port: Int, private val host: String = "127.
         path: String,
         form: Map<String, String>,
         headers: Map<String, String> = emptyMap(),
-        origin: String? = "https://$host",
+        origin: String? = "https://${host ?: "127.0.0.1:$port"}",
     ): HttpResponse<String> {
         val body =
             form.entries.joinToString("&") { (name, value) ->
@@ -48,7 +52,8 @@ internal class HubClient(private val port: Int, private val host: String = "127.
         method: HttpRequest.Builder.() -> Unit,
     ): HttpResponse<String> {
         val request = HttpRequest.newBuilder(URI("https://127.0.0.1:$port$path")).apply(method)
-        (mapOf("Host" to host) + headers).forEach(request::setHeader)
+        host?.let { request.setHeader("Host", it) }
+        headers.forEach(request::setHeader)
         return http.send(request.build(), HttpResponse.BodyHandlers.ofString())
     }
 }

@@ -98,7 +98,8 @@ internal class Dashboard(
             if (!origin.equals("https://${request.header(HttpHeaders.Host)}", ignoreCase = true)) {
                 return@checked refuse("This request came from another page.")
             }
-            // HTTP/2 does not always say how long a form is, so this counts what really arrives.
+            // A request does not always say how long its form is, so this counts what really
+            // arrives.
             val form = receiveChannel().readRemaining(MAX_FORM_BYTES + 1).readByteArray()
             if (form.size > MAX_FORM_BYTES) {
                 page(HttpStatusCode.PayloadTooLarge) { refusedPage("The form is too large.") }
