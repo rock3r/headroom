@@ -9,7 +9,7 @@ import androidx.room3.PrimaryKey
 import androidx.room3.Relation
 
 @Entity(tableName = "accounts")
-internal data class AccountEntity(
+public data class AccountEntity(
     @PrimaryKey val id: String,
     val provider: String,
     val label: String,
@@ -55,7 +55,7 @@ internal data class AccountEntity(
             ),
         ],
 )
-internal data class WindowEntity(
+public data class WindowEntity(
     val accountId: String,
     val windowId: String,
     val position: Int,
@@ -93,7 +93,7 @@ internal data class WindowEntity(
         ],
     indices = [Index("atEpochMs")],
 )
-internal data class UsagePointEntity(
+public data class UsagePointEntity(
     val accountId: String,
     val windowId: String,
     val atEpochMs: Long,
@@ -121,7 +121,7 @@ internal data class UsagePointEntity(
     indices =
         [Index("accountId"), Index("atEpochMs"), Index(value = ["attemptKey"], unique = true)],
 )
-internal data class ResetEventEntity(
+public data class ResetEventEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val accountId: String,
     val provider: String,
@@ -140,7 +140,7 @@ internal data class ResetEventEntity(
     val settled: Boolean,
 )
 
-internal data class AccountWithWindows(
+public data class AccountWithWindows(
     @Embedded val account: AccountEntity,
     @Relation(parentColumns = ["id"], entityColumns = ["accountId"])
     val windows: List<WindowEntity>,

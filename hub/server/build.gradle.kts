@@ -11,6 +11,10 @@ application {
 }
 
 dependencies {
+    implementation(projects.core.auth)
+    implementation(projects.core.model)
+    implementation(projects.core.quota)
+    implementation(projects.core.storage)
     implementation(projects.hub.protocol)
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.ktor.server.core)

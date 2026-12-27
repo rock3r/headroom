@@ -4,6 +4,8 @@ import dev.sebastiano.headroom.model.Provider
 import kotlin.time.Clock
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -20,11 +22,15 @@ public fun interface TokenRefresher {
  * Hands out credentials that work now. When a credential has expired it refreshes it once, saves
  * the rotated tokens, and returns them. Calls for the same account wait for each other, so a
  * single-use refresh token is only spent once per process.
+ *
+ * With a [refreshScope], the work runs there: a refresh that has started ends and saves its tokens
+ * although its caller was cancelled. Without one, it ends with its caller.
  */
 public class CredentialProvider(
     private val store: TokenStore,
     private val refreshers: Map<Provider, TokenRefresher>,
     private val clock: Clock = Clock.System,
+    private val refreshScope: CoroutineScope? = null,
 ) {
     private val mutexes = mutableMapOf<String, Mutex>()
     private val mutexesLock = SynchronizedObject()
@@ -41,6 +47,11 @@ public class CredentialProvider(
      * @throws AuthException when the refresh fails; see [TokenRefresher.refresh].
      */
     public suspend fun validCredential(accountId: String): StoredCredential =
+        // The lock belongs to the work, not to the caller, so nobody starts a second refresh while
+        // one goes on without its caller.
+        refreshScope?.async { validUnderLock(accountId) }?.await() ?: validUnderLock(accountId)
+
+    private suspend fun validUnderLock(accountId: String): StoredCredential =
         synchronized(mutexesLock) { mutexes.getOrPut(accountId) { Mutex() } }
             .withLock {
                 val current = store.load(accountId) ?: throw AuthException.NotSignedIn(accountId)

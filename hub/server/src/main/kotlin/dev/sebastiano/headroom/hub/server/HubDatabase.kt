@@ -11,6 +11,12 @@ import androidx.room3.RoomDatabase
 import androidx.room3.Transaction
 import androidx.room3.Upsert
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import dev.sebastiano.headroom.data.db.AccountEntity
+import dev.sebastiano.headroom.data.db.AccountOrderDao
+import dev.sebastiano.headroom.data.db.QuotaDao
+import dev.sebastiano.headroom.data.db.ResetEventEntity
+import dev.sebastiano.headroom.data.db.UsagePointEntity
+import dev.sebastiano.headroom.data.db.WindowEntity
 import java.nio.file.Path
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.Dispatchers
@@ -57,8 +63,25 @@ internal interface HubDao {
     }
 }
 
+/** The apps' queries. Room makes the code for them here, because this is another database. */
+@Dao internal interface HubQuotaDao : QuotaDao
+
+/** Like [HubQuotaDao]. */
+@Dao internal interface HubAccountOrderDao : AccountOrderDao
+
+/** The hub's own tables, and those that the apps have for accounts and their history. */
 @Database(
-    entities = [HubValueEntity::class, SecretEntity::class, DeviceEntity::class],
+    entities =
+        [
+            HubValueEntity::class,
+            SecretEntity::class,
+            DeviceEntity::class,
+            CredentialEntity::class,
+            AccountEntity::class,
+            WindowEntity::class,
+            UsagePointEntity::class,
+            ResetEventEntity::class,
+        ],
     version = 1,
     exportSchema = false,
 )
@@ -66,6 +89,12 @@ internal abstract class HubDatabase : RoomDatabase() {
     abstract fun hubDao(): HubDao
 
     abstract fun deviceDao(): DeviceDao
+
+    abstract fun credentialDao(): CredentialDao
+
+    abstract fun quotaDao(): HubQuotaDao
+
+    abstract fun accountOrderDao(): HubAccountOrderDao
 
     companion object {
         const val NAME = "hub.db"

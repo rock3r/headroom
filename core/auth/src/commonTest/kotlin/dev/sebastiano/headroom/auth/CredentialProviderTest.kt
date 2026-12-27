@@ -4,13 +4,16 @@ import dev.sebastiano.headroom.model.Provider
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.yield
 
 class CredentialProviderTest {
@@ -182,5 +185,32 @@ class CredentialProviderTest {
         }
 
         assertFailsWith<AuthException.NotSignedIn> { credentials.validAccessToken("acc") }
+    }
+
+    @Test
+    fun `a refresh in its own scope ends and saves although its caller has gone`() = runTest {
+        saved(credential(expiresAt = now))
+        val answer = CompletableDeferred<Unit>()
+        var calls = 0
+        val refresher = TokenRefresher { old ->
+            calls++
+            answer.await()
+            rotating.refresh(old)
+        }
+        val credentials =
+            CredentialProvider(
+                store,
+                mapOf(Provider.Claude to refresher),
+                clock,
+                refreshScope = backgroundScope,
+            )
+
+        assertNull(withTimeoutOrNull(5.seconds) { credentials.validAccessToken("acc") })
+        val next = async { credentials.validAccessToken("acc") }
+        answer.complete(Unit)
+
+        assertEquals("access-2", next.await())
+        assertEquals("refresh-2", store.load("acc")?.refreshToken)
+        assertEquals(1, calls)
     }
 }

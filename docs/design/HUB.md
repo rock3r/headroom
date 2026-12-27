@@ -234,7 +234,8 @@ Some providers replace the refresh token each time it is used. If the new token 
 - One component on the hub refreshes sign-ins, with one lock per credential. ZCode and Cursor sign-ins use it too.
 - A refresh that has started always runs to its end and saves the result, also when the caller has gone or stopped waiting.
 - Before the request, the hub saves that a refresh has started. After a restart it can then tell a refresh that was interrupted from a sign-in that the provider ended.
-- If the hub stops between the provider's answer and the save, the new token is gone. No design can fully prevent this. The hub then shows that the account needs a new sign-in.
+- If the hub stops between the provider's answer and the save, the new token is gone. No design can fully prevent this. After the restart, the hub tries the old token once more, because the provider may never have got the request. If the provider refuses it, the hub shows that the account needs a new sign-in, and why.
+- A hub that is told to stop waits up to 8 seconds for refreshes that have started.
 
 ## Syncing
 
