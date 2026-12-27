@@ -53,6 +53,7 @@ import kotlin.time.Instant
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -116,6 +117,21 @@ class HubModeTest {
         )
         assertEquals(emptyList(), own.refreshes)
         assertEquals(listOf("mine"), own.accounts.value.map { it.account.id })
+    }
+
+    @Test
+    fun `an account is not busy while the hub does not answer`() = runTest {
+        val app = headroom(this)
+        app.connect(this)
+        send(state(account("theirs").copy(isRefreshing = true)))
+        assertTrue(app.overview(this).accounts.single().isRefreshing)
+
+        hub.isAway = true
+        hub.states.emit(HubAnswer.Unreachable)
+        advanceTimeBy(5.seconds)
+        val shown = app.overview(this).accounts.single()
+        assertEquals("theirs", shown.id)
+        assertFalse(shown.isRefreshing)
     }
 
     @Test
@@ -326,15 +342,18 @@ private class FakeHub : HubConnector {
     val requests = mutableListOf<HubRequest>()
     val histories = mutableListOf<String>()
     var history = LiveHistory(emptyList())
+    var isAway = false
 
     override fun connect(address: HubAddress, fingerprint: String): HubConnection =
         object : HubConnection {
             override val address = address
 
             override suspend fun hello() =
-                HubAnswer.Ok(
-                    HubHello(HubProtocol.PRODUCT, "hub-1", "1.8.0", HubProtocol.VERSION, false),
-                )
+                if (isAway) HubAnswer.Unreachable
+                else
+                    HubAnswer.Ok(
+                        HubHello(HubProtocol.PRODUCT, "hub-1", "1.8.0", HubProtocol.VERSION, false),
+                    )
 
             override suspend fun pair(request: PairRequest) =
                 HubAnswer.Ok(PairAnswer("the token", "Studio", secondsToConfirm = 600))
@@ -347,7 +366,10 @@ private class FakeHub : HubConnector {
 
             override suspend fun leave(token: String) = HubAnswer.Ok(Unit)
 
-            override fun live(token: String): Flow<HubAnswer<LiveState>> = states
+            override fun live(token: String): Flow<HubAnswer<LiveState>> = states.transformWhile {
+                emit(it)
+                it is HubAnswer.Ok
+            }
 
             override suspend fun send(token: String, request: HubRequest): HubAnswer<Boolean> {
                 requests += request

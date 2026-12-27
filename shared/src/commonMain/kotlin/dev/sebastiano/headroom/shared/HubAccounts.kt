@@ -82,7 +82,12 @@ internal class HubAccounts(private val live: HubLive, scope: CoroutineScope) : A
     override suspend fun relabelAccount(accountId: String, label: String): Unit = Unit
 
     private fun accountsOf(view: HubView?): List<AccountState> =
-        view?.state?.accounts.orEmpty().mapNotNull { it.toState() }
+        view?.state?.accounts.orEmpty().mapNotNull { account ->
+            // Nobody would say when a sync ends that ran as the hub went away.
+            account.toState()?.let {
+                it.copy(isRefreshing = it.isRefreshing && view?.isLive == true)
+            }
+        }
 }
 
 /** The app's [own] settings, with those that belong to the hub while there is one. */
