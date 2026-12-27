@@ -2,6 +2,7 @@ package dev.sebastiano.headroom.auth
 
 import dev.sebastiano.headroom.model.Provider
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
@@ -30,6 +31,27 @@ class AuthMethodsTest {
             kinds,
         )
         Provider.entries.forEach { assertEquals(it, methods.forProvider(it).provider) }
+    }
+
+    @Test
+    fun `only Grok signs in another way when the browser is on another computer`() {
+        val different =
+            Provider.entries.filter {
+                methods.remote(it)::class != methods.forProvider(it)::class
+            }
+        assertEquals(listOf(Provider.Grok), different)
+        val grok = assertIs<AuthMethod.DeviceCode>(methods.remote(Provider.Grok))
+        assertEquals(Provider.Grok, grok.flow.provider)
+    }
+
+    @Test
+    fun `a sign-in on another computer uses only the ports of its provider`() {
+        val codex = assertIs<AuthMethod.Browser>(methods.remote(Provider.Codex)).flow
+        assertContains(codex.authorize().authorizeUrl, "localhost%3A1455%2F")
+        assertFailsWith<AuthException.SignInFailed> { codex.authorize(port = 1456) }
+        val claude = assertIs<AuthMethod.Browser>(methods.remote(Provider.Claude)).flow
+        assertContains(claude.authorize(port = 5000).authorizeUrl, "localhost%3A5000%2F")
+        assertFailsWith<AuthException.SignInFailed> { claude.authorize(port = 80) }
     }
 
     @Test
