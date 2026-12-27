@@ -19,6 +19,7 @@ import java.security.KeyStore
 internal fun hubServer(
     identity: HubIdentity,
     hubVersion: String,
+    dashboard: Dashboard,
     host: String,
     port: Int,
 ): EmbeddedServer<NettyApplicationEngine, NettyApplicationEngine.Configuration> {
@@ -33,17 +34,19 @@ internal fun hubServer(
     return embeddedServer(
         Netty,
         configure = {
+            // HTTP/2 has no `Host` header, and the dashboard must check which address was used.
+            enableHttp2 = false
             sslConnector(keyStore, alias, { password }, { password }) {
                 this.host = host
                 this.port = port
             }
         },
     ) {
-        hubModule(identity.hubId, hubVersion)
+        hubModule(identity.hubId, hubVersion, dashboard)
     }
 }
 
-internal fun Application.hubModule(hubId: String, hubVersion: String) {
+internal fun Application.hubModule(hubId: String, hubVersion: String, dashboard: Dashboard) {
     val hello =
         HubJson.encodeToString(
             HubHello(
@@ -57,5 +60,6 @@ internal fun Application.hubModule(hubId: String, hubVersion: String) {
         )
     routing {
         get(HubProtocol.HELLO_PATH) { call.respondText(hello, ContentType.Application.Json) }
+        dashboard.install(this)
     }
 }

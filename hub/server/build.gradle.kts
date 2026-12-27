@@ -4,13 +4,18 @@ plugins {
     application
 }
 
-application { mainClass = "dev.sebastiano.headroom.hub.server.MainKt" }
+application {
+    mainClass = "dev.sebastiano.headroom.hub.server.MainKt"
+    // SQLite is a native library. Newer Java versions warn about it, and will refuse it later.
+    applicationDefaultJvmArgs = listOf("--enable-native-access=ALL-UNNAMED")
+}
 
 dependencies {
     implementation(projects.hub.protocol)
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.ktor.server.core)
     implementation(libs.ktor.server.netty)
+    implementation(libs.ktor.server.html.builder)
     implementation(libs.ktor.network.tls.certificates)
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.sqlite.bundled)
@@ -30,3 +35,6 @@ tasks.processResources {
     inputs.property("hubVersion", version)
     filesMatching("hub.properties") { expand("hubVersion" to version.get()) }
 }
+
+// The tests call the hub with other addresses than its real one.
+tasks.test { systemProperty("jdk.httpclient.allowRestrictedHeaders", "host") }

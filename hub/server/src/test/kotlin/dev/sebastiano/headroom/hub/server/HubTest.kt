@@ -7,19 +7,10 @@ import dev.sebastiano.headroom.hub.protocol.HubJson
 import dev.sebastiano.headroom.hub.protocol.HubProtocol
 import java.net.InetAddress
 import java.net.ServerSocket
-import java.net.Socket
-import java.net.URI
-import java.net.http.HttpClient
-import java.net.http.HttpRequest
-import java.net.http.HttpResponse
 import java.nio.file.Files
 import java.nio.file.Path
-import java.security.cert.X509Certificate
 import java.util.Base64
 import java.util.concurrent.TimeUnit
-import javax.net.ssl.SSLContext
-import javax.net.ssl.SSLEngine
-import javax.net.ssl.X509ExtendedTrustManager
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -38,7 +29,8 @@ class HubTest {
     @Test
     fun `answers hello over https with its own certificate`() = runTest {
         Hub.start(config(), hubVersion = "1.8.0").use { hub ->
-            val (certificate, response) = get(hub.port, HubProtocol.HELLO_PATH)
+            val client = HubClient(hub.port)
+            val response = client.get(HubProtocol.HELLO_PATH)
             val hello = HubJson.decodeFromString<HubHello>(response.body())
             assertEquals(
                 HelloCheck.Compatible,
@@ -46,7 +38,7 @@ class HubTest {
             )
             assertEquals("1.8.0", hello.hubVersion)
             assertFalse(hello.canUpdate)
-            assertEquals(hub.identity.certificate, certificate)
+            assertEquals(hub.identity.certificate, client.certificate)
         }
     }
 
@@ -153,52 +145,11 @@ class HubTest {
         return HubConfig(data, file, host = "127.0.0.1", port = 0)
     }
 
-    private fun get(port: Int, path: String): Pair<X509Certificate, HttpResponse<String>> {
-        val trust = RecordingTrustManager()
-        val ssl = SSLContext.getInstance("TLS").apply { init(null, arrayOf(trust), null) }
-        HttpClient.newBuilder().sslContext(ssl).build().use { client ->
-            val request = HttpRequest.newBuilder(URI("https://127.0.0.1:$port$path")).build()
-            val response = client.send(request, HttpResponse.BodyHandlers.ofString())
-            return trust.seen.single() to response
-        }
-    }
-
     private companion object {
         /** SQLite's number for `synchronous=FULL`. */
         const val FULL = 2L
     }
 }
 
-private fun ByteArray.contains(part: List<Byte>): Boolean =
+internal fun ByteArray.contains(part: List<Byte>): Boolean =
     toList().windowed(part.size).any { it == part }
-
-/** Accepts any server, and remembers its certificate. */
-private class RecordingTrustManager : X509ExtendedTrustManager() {
-    val seen = mutableSetOf<X509Certificate>()
-
-    override fun checkServerTrusted(
-        chain: Array<X509Certificate>,
-        type: String,
-        engine: SSLEngine,
-    ) {
-        seen += chain.single()
-    }
-
-    override fun checkServerTrusted(chain: Array<X509Certificate>, type: String, socket: Socket) =
-        error("Not used")
-
-    override fun checkServerTrusted(chain: Array<X509Certificate>, type: String) = error("Not used")
-
-    override fun checkClientTrusted(
-        chain: Array<X509Certificate>,
-        type: String,
-        engine: SSLEngine,
-    ) = error("Not used")
-
-    override fun checkClientTrusted(chain: Array<X509Certificate>, type: String, socket: Socket) =
-        error("Not used")
-
-    override fun checkClientTrusted(chain: Array<X509Certificate>, type: String) = error("Not used")
-
-    override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
-}

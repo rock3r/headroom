@@ -7,18 +7,21 @@ import java.nio.file.Path
  *
  * @property dataFolder has the database. Nobody else may use it.
  * @property keyFile has the master key. The host provides it; the hub never makes one.
+ * @property addresses are more names and addresses that a browser may use for the hub.
  */
 internal data class HubConfig(
     val dataFolder: Path,
     val keyFile: Path,
     val host: String,
     val port: Int,
+    val addresses: Set<String> = emptySet(),
 ) {
     companion object {
         const val DATA = "HEADROOM_HUB_DATA"
         const val KEY_FILE = "HEADROOM_HUB_KEY_FILE"
         const val HOST = "HEADROOM_HUB_HOST"
         const val PORT = "HEADROOM_HUB_PORT"
+        const val ADDRESSES = "HEADROOM_HUB_ADDRESSES"
 
         /** The name of the credential in the systemd unit. */
         const val CREDENTIAL = "headroom-hub-key"
@@ -44,6 +47,12 @@ internal data class HubConfig(
                     else
                         port.toIntOrNull()?.takeIf { it in 1..MAX_PORT }
                             ?: throw HubStartException("$PORT is not a port number."),
+                addresses =
+                    value(ADDRESSES)
+                        .orEmpty()
+                        .split(',')
+                        .map { it.trim().lowercase() }
+                        .filterTo(mutableSetOf()) { it.isNotEmpty() },
             )
         }
     }
