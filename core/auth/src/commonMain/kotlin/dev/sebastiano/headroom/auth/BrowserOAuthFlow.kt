@@ -66,36 +66,57 @@ internal constructor(
             val pkce = Pkce.generate(random)
             val state = spec.newState(random)
             val server = LoopbackServer.start(spec.loopback, state, returnUrl, ioDispatcher)
-            BrowserSignIn(spec, pkce, state, server, returnUrl, ioDispatcher, bringAppToFront)
+            val authorization = BrowserAuthorization(spec, pkce, state, server.port)
+            BrowserSignIn(authorization, server, returnUrl, ioDispatcher, bringAppToFront)
         }
+
+    /**
+     * Prepares a sign-in whose browser is on another computer than this code, as with Headroom Hub.
+     * Nothing listens here: whoever has the browser brings the result back as text.
+     *
+     * @param port where the computer with the browser listens. Null when nothing does: the user
+     *   then copies the address of the page that the browser cannot open.
+     * @throws AuthException.SignInFailed when the provider does not redirect to [port].
+     */
+    public fun authorize(port: Int? = null): BrowserAuthorization {
+        val ports = spec.loopback.ports.takeUnless { it == ANY_PORT } ?: UNPRIVILEGED_PORTS
+        if (port != null && port !in ports) {
+            throw AuthException.SignInFailed("This sign-in cannot use port $port")
+        }
+        val pkce = Pkce.generate(random)
+        return BrowserAuthorization(spec, pkce, spec.newState(random), port ?: ports.first)
+    }
+
+    private companion object {
+        val ANY_PORT = 0..0
+        val UNPRIVILEGED_PORTS = 1024..65535
+    }
 }
 
 /** One browser sign-in in progress. The first of the loopback redirect and a pasted code wins. */
 public class BrowserSignIn
 internal constructor(
-    private val spec: BrowserOAuthSpec,
-    private val pkce: Pkce,
-    private val state: String,
+    private val authorization: BrowserAuthorization,
     private val server: LoopbackServer,
     private val returnUrl: String?,
     private val ioDispatcher: CoroutineDispatcher,
     private val bringAppToFront: () -> Unit = {},
 ) : AutoCloseable {
-    private val pasted = CompletableDeferred<Pasted>()
-    private val loopbackRedirectUri = spec.loopbackRedirectUri(server.port)
+    private val pasted = CompletableDeferred<BrowserAuthorization.Code>()
 
     public val provider: Provider
-        get() = spec.provider
+        get() = authorization.provider
 
     /** Open this in a Custom Tab. The provider redirects back to the loopback listener. */
-    public val authorizeUrl: String = spec.authorizeUrl(loopbackRedirectUri, pkce, state)
+    public val authorizeUrl: String
+        get() = authorization.authorizeUrl
 
     /**
      * A second URL whose final page shows a code for the user to paste, or null when the provider
      * has none. Offer it when the redirect cannot reach the app.
      */
-    public val manualAuthorizeUrl: String? =
-        spec.manualRedirectUri?.let { spec.authorizeUrl(it, pkce, state) }
+    public val manualAuthorizeUrl: String?
+        get() = authorization.manualAuthorizeUrl
 
     /**
      * Hands over a code the user pasted: `code#state`, the full redirect URL, or a bare code.
@@ -104,36 +125,7 @@ internal constructor(
      *   keeps waiting, so the user can try again.
      */
     public fun submitPastedCode(input: String) {
-        val parsed = PastedCode.parse(input)
-        when {
-            parsed.error != null ->
-                throw AuthException.SignInFailed("Sign-in was canceled or failed: ${parsed.error}")
-            parsed.code == null -> throw AuthException.SignInFailed("No authorization code found")
-            parsed.state == null && spec.pasteRequiresState ->
-                throw AuthException.SignInFailed("Paste the whole code, including the part after #")
-            parsed.state != null && parsed.state != state ->
-                throw AuthException.SignInFailed("Invalid state parameter")
-        }
-        pasted.complete(Pasted(checkNotNull(parsed.code), redirectUriFor(parsed)))
-    }
-
-    /**
-     * The redirect URI the pasted code was issued for. A pasted loopback callback URL came from
-     * [authorizeUrl]; anything else came from the manual page, when there is one.
-     */
-    private fun redirectUriFor(parsed: PastedCode): String {
-        val fromLoopback = parsed.url?.let(::isLoopbackCallback) ?: false
-        return if (fromLoopback) loopbackRedirectUri
-        else spec.manualRedirectUri ?: loopbackRedirectUri
-    }
-
-    private fun isLoopbackCallback(url: String): Boolean {
-        val uri = WebUri.parseOrNull(url) ?: return false
-        val path = uri.path.ifEmpty { "/" }
-        return uri.scheme == "http" &&
-            uri.host in LOOPBACK_HOSTS &&
-            uri.port == server.port &&
-            path == spec.loopback.path
+        pasted.complete(authorization.read(input))
     }
 
     /**
@@ -157,13 +149,7 @@ internal constructor(
                 onCodeReceived()
                 when (arrival) {
                     is Arrival.Redirect -> exchangeAndAnswer(arrival.callback)
-                    is Arrival.Pasted ->
-                        spec.exchange(
-                            arrival.pasted.code,
-                            arrival.pasted.redirectUri,
-                            pkce,
-                            state,
-                        )
+                    is Arrival.Pasted -> authorization.exchange(arrival.code)
                 }
             }
         } finally {
@@ -183,7 +169,7 @@ internal constructor(
                 bringAppToFront()
             }
             return try {
-                spec.exchange(callback.code, loopbackRedirectUri, pkce, state)
+                authorization.exchangeRedirect(callback.code)
             } catch (_: AuthException.Network) {
                 retryExchange(callback.code)
             }
@@ -192,7 +178,7 @@ internal constructor(
         // This sign-in owns the held browser connection; release it even when cancelled.
         callback.use {
             try {
-                val tokens = spec.exchange(callback.code, loopbackRedirectUri, pkce, state)
+                val tokens = authorization.exchangeRedirect(callback.code)
                 answer(callback, CallbackPage.success(returnUrl))
                 return tokens
             } catch (_: AuthException.Network) {
@@ -212,7 +198,7 @@ internal constructor(
         repeat(OFFLINE_RETRIES) {
             delay(OFFLINE_RETRY_DELAY)
             try {
-                return spec.exchange(code, loopbackRedirectUri, pkce, state)
+                return authorization.exchangeRedirect(code)
             } catch (offline: AuthException.Network) {
                 last = offline
             }
@@ -232,14 +218,10 @@ internal constructor(
     private sealed interface Arrival {
         class Redirect(val callback: LoopbackCallback) : Arrival
 
-        class Pasted(val pasted: BrowserSignIn.Pasted) : Arrival
+        class Pasted(val code: BrowserAuthorization.Code) : Arrival
     }
 
-    private class Pasted(val code: String, val redirectUri: String)
-
     private companion object {
-        val LOOPBACK_HOSTS = setOf("localhost", "127.0.0.1", "[::1]", "::1")
-
         /** Retries cover about 10 minutes, as long as providers keep a code valid. */
         val OFFLINE_RETRY_DELAY = 2.seconds
         const val OFFLINE_RETRIES = 300

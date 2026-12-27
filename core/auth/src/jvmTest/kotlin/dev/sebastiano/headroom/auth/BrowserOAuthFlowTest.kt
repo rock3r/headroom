@@ -435,6 +435,30 @@ class BrowserOAuthFlowTest {
     }
 
     @Test
+    fun `without a listener the address of the page is exchanged`() = runTest {
+        val spec = FakeSpec(manualRedirectUri = null)
+        val authorization = BrowserOAuthFlow(spec, io).authorize(port = 5000)
+
+        val page = "http://localhost:5000/callback?code=c&state=${authorization.state}"
+
+        assertEquals("access-c", authorization.exchangePasted(page).accessToken)
+        assertEquals(listOf("c" to "http://localhost:5000/callback"), spec.exchanges)
+    }
+
+    @Test
+    fun `without a listener the state must be there and right`() = runTest {
+        val spec = FakeSpec()
+        val authorization = BrowserOAuthFlow(spec, io).authorize()
+
+        listOf("c", "c#other", "http://localhost/callback?code=c", "?error=denied", "").forEach {
+            assertFailsWith<AuthException.SignInFailed>(it) { authorization.exchangePasted(it) }
+        }
+        assertTrue(spec.exchanges.isEmpty())
+        authorization.exchangePasted("c#${authorization.state}")
+        assertEquals(listOf("c" to "https://example.com/manual"), spec.exchanges)
+    }
+
+    @Test
     fun `pasted text is read as code and state, a URL, or a bare code`() {
         PastedCode.parse(" abc#xyz ").let {
             assertEquals("abc", it.code)
