@@ -56,6 +56,11 @@ struct CritiqueTests {
         #expect(LaunchMode.critique(hubMoment: nil).surroundings.defaults.object(forKey: key) == nil)
     }
 
+    @Test func theMacsOwnNameStaysOut() {
+        #expect(LaunchMode.critique(hubMoment: nil).surroundings.macName == "Studio")
+        #expect(LaunchMode.normal.surroundings.macName == Host.current().localizedName)
+    }
+
     @Test func dataGoesToANewTemporaryFolder() throws {
         let one = try Critique.newFolder()
         let two = try Critique.newFolder()

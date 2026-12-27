@@ -23,6 +23,7 @@ enum Critique {
             defaults: defaults,
             itemName: nil,
             pasteboard: .withUniqueName(),
+            macName: "Studio",
             loginItem: { LoginItem(service: .pretend()) },
             notifications: NotificationPermission(.pretend()),
             updates: { Updates(updater: PretendUpdater()) },

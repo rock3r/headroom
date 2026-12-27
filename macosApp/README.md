@@ -60,6 +60,7 @@ macosApp/build/Build/Products/Debug/Headroom.app/Contents/MacOS/Headroom --criti
 Debug builds take `--critique`, for a design review by a tool that works in the background.
 Headroom then shows made-up accounts, and each launch starts from the same state in a new temporary folder.
 It does not read or change your accounts, your Keychain or your preferences.
+It suggests a made-up name for this Mac.
 It sends no requests, opens no web pages, shows no notifications, installs no updates and does not change the login items.
 The panel opens at launch and stays open until you close it, and no window takes the keyboard from the app you use.
 It also comes back when you close the last window.

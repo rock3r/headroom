@@ -109,7 +109,9 @@ private struct HubStart: View {
 private struct HubConfirmation: View {
     let addresses: [String]
     let hub: HeadroomHub
-    @State private var name = Host.current().localizedName ?? "Mac"
+    @Environment(\.macName) private var macName
+    /// Nil until the user types.
+    @State private var typedName: String?
 
     var body: some View {
         HubStep(
@@ -121,7 +123,7 @@ private struct HubConfirmation: View {
                     ForEach(addresses, id: \.self) { Text(verbatim: $0).textSelection(.enabled) }
                 }
             }
-            TextField("Name of this Mac", text: $name)
+            TextField("Name of this Mac", text: Binding { typedName ?? macName } set: { typedName = $0 })
                 .onSubmit(connect)
         } buttons: {
             Button("Cancel", role: .cancel, action: hub.cancel)
@@ -131,7 +133,7 @@ private struct HubConfirmation: View {
         }
     }
 
-    private func connect() { hub.confirm(deviceName: name) }
+    private func connect() { hub.confirm(deviceName: typedName ?? macName) }
 }
 
 private struct HubSearch: View {
