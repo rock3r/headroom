@@ -51,8 +51,14 @@ private constructor(
                 val setup = SetupStore(database.hubDao(), box)
                 val access = DashboardAccess(setup, setup.load(), clock)
                 val about = HubAbout(identity.hubId, hubVersion, identity.fingerprint)
-                val dashboard = Dashboard(about, access, config.addresses)
-                val server = hubServer(identity, hubVersion, dashboard, config.host, config.port)
+                val pairing = Pairing(database.deviceDao(), clock)
+                val guard = DashboardGuard(access, config.addresses)
+                val devices = DashboardDevices(about, guard, pairing, config::linkHosts)
+                val dashboard = Dashboard(about, access, guard, pairing, devices)
+                val server =
+                    hubServer(identity, config.host, config.port) {
+                        hubModule(about, dashboard, DeviceApi(pairing))
+                    }
                 opened += AutoCloseable { server.stop() }
                 try {
                     server.start(wait = false)

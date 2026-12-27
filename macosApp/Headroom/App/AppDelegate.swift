@@ -64,7 +64,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         follow { [weak model] in Self.apply(theme: model?.settings?.theme) }
         introduce()
         surroundings.atLaunch()
-        if surroundings.opensPanelAtLaunch { go(to: .panel) }
+        if let destination = surroundings.opensAtLaunch { go(to: destination) }
 
         let links = waiting
         waiting = []
@@ -82,8 +82,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         case signIn(accountId: String)
         /// Back from the provider's page: the sign-in window, or the panel for a reset's sign-in.
         case signedIn
+        /// The Hub page. With a pairing link it asks there before Headroom contacts anything.
+        case hub(link: String?)
 
-        /// Follows `headroom://signed-in`, `headroom://account/<id>` and `headroom://signin/<id>`.
+        /// Follows `headroom://signed-in`, `headroom://account/<id>`, `headroom://signin/<id>` and
+        /// the pairing link of a hub, `headroom://hub?…`.
         init?(_ url: URL) {
             guard url.scheme == "headroom" else { return nil }
             let id = url.pathComponents.dropFirst().first
@@ -91,6 +94,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             case ("signed-in", _): self = .signedIn
             case let ("account", id?): self = .account(id)
             case let ("signin", id?): self = .signIn(accountId: id)
+            case ("hub", _) where SettingsTab.shown.contains(.hub): self = .hub(link: url.absoluteString)
             default: self = .panel
             }
         }
@@ -141,6 +145,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             Task { [model = parts.model] in await model.startOfferedReset(accountId: id) }
         case let .signIn(id):
             if let account = parts.model.account(id: id) { signIn(to: account) }
+        case let .hub(link):
+            closePanel()
+            if let link { parts.model.openHub().open(link: link) }
+            parts.windows.showSettings(.hub)
         case .signedIn:
             if !parts.windows.bringSignInForward() { parts.statusItem.open() }
         }

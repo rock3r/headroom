@@ -12,12 +12,23 @@ struct CritiqueTests {
 
     @Test func onlyTheArgumentTurnsItOn() {
         #expect(LaunchMode(arguments: ["/Applications/Headroom.app/Contents/MacOS/Headroom"]) == .normal)
-        #expect(LaunchMode(arguments: ["Headroom", "--critique"]) == .critique)
-        #expect(LaunchMode(arguments: ["Headroom", "-introduced", "NO", "--critique"]) == .critique)
+        #expect(LaunchMode(arguments: ["Headroom", "--critique"]) == .critique(hubMoment: nil))
+        #expect(LaunchMode(arguments: ["Headroom", "-introduced", "NO", "--critique"]) == .critique(hubMoment: nil))
         #expect(LaunchMode(arguments: ["Headroom", "critique"]) == .normal)
         #expect(LaunchMode(arguments: ["Headroom", "--critique=no"]) == .normal)
         // The path of the app is no argument.
         #expect(LaunchMode(arguments: ["--critique"]) == .normal)
+    }
+
+    @Test func aHubMomentOpensTheHubPage() async throws {
+        #expect(LaunchMode(arguments: ["Headroom", "--critique", "--hub=pairing-link-expired"]) == .critique(hubMoment: "pairing-link-expired"))
+        #expect(LaunchMode(arguments: ["Headroom", "--hub=pairing-link-expired"]) == .normal)
+        let surroundings = LaunchMode.critique(hubMoment: "pairing-link-expired").surroundings
+        #expect(surroundings.opensAtLaunch == .hub(link: nil))
+        let model = surroundings.openModel()
+        _ = model.openHub()
+        for _ in 0 ..< 50 where !(model.hubState is HubStateFailed) { try await Task.sleep(for: .milliseconds(100)) }
+        #expect((model.hubState as? HubStateFailed)?.reason == .linkexpired)
     }
 
     @Test func aNormalLaunchUsesTheUsersOwnThings() {
@@ -28,13 +39,13 @@ struct CritiqueTests {
         #expect(normal.runsServices)
         #expect(normal.opensPages)
         #expect(!normal.staysInBackground)
-        #expect(!normal.opensPanelAtLaunch)
+        #expect(normal.opensAtLaunch == nil)
     }
 
     // MARK: Isolation
 
     @Test func preferencesStayInTheTemporaryFolder() throws {
-        let first = LaunchMode.critique.surroundings
+        let first = LaunchMode.critique(hubMoment: nil).surroundings
         #expect(first.defaults !== UserDefaults.standard)
         #expect(first.itemName == nil)
         let key = "critique-test-\(UUID().uuidString)"
@@ -42,7 +53,12 @@ struct CritiqueTests {
         #expect(first.defaults.string(forKey: key) == "ring")
         #expect(UserDefaults.standard.object(forKey: key) == nil)
         // Every launch starts from the same state.
-        #expect(LaunchMode.critique.surroundings.defaults.object(forKey: key) == nil)
+        #expect(LaunchMode.critique(hubMoment: nil).surroundings.defaults.object(forKey: key) == nil)
+    }
+
+    @Test func theMacsOwnNameStaysOut() {
+        #expect(LaunchMode.critique(hubMoment: nil).surroundings.macName == "Studio")
+        #expect(LaunchMode.normal.surroundings.macName == Host.current().localizedName)
     }
 
     @Test func dataGoesToANewTemporaryFolder() throws {
@@ -56,7 +72,7 @@ struct CritiqueTests {
     }
 
     @Test func theDemoAccountsCanBeUsed() async throws {
-        let model = LaunchMode.critique.surroundings.openModel()
+        let model = LaunchMode.critique(hubMoment: nil).surroundings.openModel()
         for _ in 0 ..< 50 where model.overview == nil { try await Task.sleep(for: .milliseconds(100)) }
         #expect(!model.isDemo)
         #expect(model.accounts.map(\.id) == ["demo-claude", "demo-codex", "demo-grok", "demo-copilot"])
@@ -64,7 +80,7 @@ struct CritiqueTests {
     }
 
     @Test func nothingReachesTheSystem() async {
-        let critique = LaunchMode.critique.surroundings
+        let critique = LaunchMode.critique(hubMoment: nil).surroundings
         #expect(!critique.runsServices)
         #expect(!critique.opensPages)
         #expect(critique.pasteboard != .general)
@@ -105,7 +121,7 @@ struct CritiqueTests {
     @Test(arguments: 0 ..< 4)
     func onlyANormalPanelClosesWhenTheUserLeaves(_ index: Int) async throws {
         let (center, name) = Self.leavings[index]
-        for (mode, expected) in [(LaunchMode.critique, false), (.normal, true)] {
+        for (mode, expected) in [(LaunchMode.critique(hubMoment: nil), false), (.normal, true)] {
             let (panel, dismissals) = try opened(mode)
             defer { panel.close(animated: false) }
             let before = dismissals()
@@ -117,7 +133,7 @@ struct CritiqueTests {
 
     @Test func escapeAndCommandWStillCloseIt() throws {
         for key in [PanelKey.back, .close] {
-            let (panel, dismissals) = try opened(.critique)
+            let (panel, dismissals) = try opened(.critique(hubMoment: nil))
             defer { panel.close(animated: false) }
             #expect(panel.window.onKey(key))
             #expect(dismissals() == 1)
@@ -125,7 +141,7 @@ struct CritiqueTests {
     }
 
     @Test func copyTakesTheSelectedAccount() throws {
-        let surroundings = LaunchMode.critique.surroundings
+        let surroundings = LaunchMode.critique(hubMoment: nil).surroundings
         let model = Fixtures.model(Fixtures.typical())
         let state = PanelState(model: model)
         let panel = PanelController(state: state, model: model, surroundings: surroundings)
@@ -138,7 +154,7 @@ struct CritiqueTests {
     }
 
     @Test func itHearsWhenTheLastWindowCloses() async throws {
-        let surroundings = LaunchMode.critique.surroundings
+        let surroundings = LaunchMode.critique(hubMoment: nil).surroundings
         let windows = WindowCoordinator(model: Fixtures.model(Fixtures.typical()), updates: nil, surroundings: surroundings)
         var count = 0
         windows.onLastClose = { count += 1 }
@@ -153,7 +169,7 @@ struct CritiqueTests {
 
     /// A film of it covers only the place that the window had when the film began.
     @Test func itsWindowKeepsRoomForTheCardToGrow() async throws {
-        let (panel, _) = try opened(.critique)
+        let (panel, _) = try opened(.critique(hubMoment: nil))
         defer { panel.close(animated: false) }
         let atFirst = panel.window.frame
         try await Task.sleep(for: .milliseconds(900))
@@ -161,7 +177,7 @@ struct CritiqueTests {
     }
 
     @Test func itLeavesTheKeyboardToTheUser() throws {
-        let (panel, _) = try opened(.critique)
+        let (panel, _) = try opened(.critique(hubMoment: nil))
         defer { panel.close(animated: false) }
         #expect(panel.isOpen)
         #expect(!panel.window.isKeyWindow)

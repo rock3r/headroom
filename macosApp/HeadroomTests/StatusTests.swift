@@ -337,6 +337,7 @@ struct DestinationTests {
         #expect(try destination("headroom://signed-in") == .signedIn)
         #expect(try destination("headroom://account/abc") == .account("abc"))
         #expect(try destination("headroom://signin/abc") == .signIn(accountId: "abc"))
+        #expect(try destination("headroom://hub?id=a&at=10.0.0.1:8750") == .hub(link: "headroom://hub?id=a&at=10.0.0.1:8750"))
         #expect(try destination("headroom://resets") == .panel)
         #expect(try destination("https://example.com/account/abc") == nil)
     }

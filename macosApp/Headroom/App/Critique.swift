@@ -6,9 +6,10 @@ import UserNotifications
 /// Headroom for a design critique. The demo accounts are signed in, so every control is there and
 /// does what it says, but nothing leaves the app: no request, page, notification or login item, and
 /// none of the user's data, preferences or clipboard. Every launch starts from the same state.
+/// There is one exception: it can pair with a hub that runs on this Mac.
 @MainActor
 enum Critique {
-    static func surroundings() -> Surroundings {
+    static func surroundings(hubMoment: String? = nil) -> Surroundings {
         // Without its folder it must not fall back to anything that belongs to the user.
         guard let folder = try? newFolder(),
               let defaults = UserDefaults(suiteName: folder.appending(path: "preferences").path(percentEncoded: false))
@@ -16,18 +17,19 @@ enum Critique {
         return Surroundings(
             openModel: {
                 AppModel(headroom: OpenSampleHeadroomKt.openSampleHeadroom(
-                    directory: folder.path(percentEncoded: false), secrets: ForgetfulStore()
+                    directory: folder.path(percentEncoded: false), secrets: ForgetfulStore(), hubMoment: hubMoment
                 ))
             },
             defaults: defaults,
             itemName: nil,
             pasteboard: .withUniqueName(),
+            macName: "Studio",
             loginItem: { LoginItem(service: .pretend()) },
             notifications: NotificationPermission(.pretend()),
             updates: { Updates(updater: PretendUpdater()) },
             opensPages: false,
             runsServices: false,
-            opensPanelAtLaunch: true,
+            opensAtLaunch: hubMoment == nil ? .panel : .hub(link: nil),
             staysInBackground: true,
             atLaunch: { BackgroundFocus.shared.start() }
         )

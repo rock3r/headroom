@@ -13,6 +13,9 @@
 			</array>
 		</dict>
 	</array>
+	<!-- macOS shows this when Headroom first contacts a hub. -->
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Headroom connects to your own Headroom Hub.</string>
 	<!-- Updates. Sparkle reads the list of versions from the newest GitHub release. The list and
 	     every update must be signed with Headroom's own key. -->
 	<key>SUFeedURL</key>

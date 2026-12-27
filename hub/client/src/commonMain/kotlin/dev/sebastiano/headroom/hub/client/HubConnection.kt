@@ -1,0 +1,47 @@
+package dev.sebastiano.headroom.hub.client
+
+import dev.sebastiano.headroom.hub.protocol.HubAddress
+import dev.sebastiano.headroom.hub.protocol.HubDevice
+import dev.sebastiano.headroom.hub.protocol.HubHello
+import dev.sebastiano.headroom.hub.protocol.NumberAnswer
+import dev.sebastiano.headroom.hub.protocol.PairAnswer
+import dev.sebastiano.headroom.hub.protocol.PairRefusal
+import dev.sebastiano.headroom.hub.protocol.PairRequest
+
+/** Opens connections that accept only the certificate with this SHA-256 fingerprint. */
+public fun interface HubConnector {
+    public fun connect(address: HubAddress, fingerprint: String): HubConnection
+}
+
+/** One address of a hub. No call throws, except when its coroutine is cancelled. */
+public interface HubConnection : AutoCloseable {
+    public val address: HubAddress
+
+    public suspend fun hello(): HubAnswer<HubHello>
+
+    public suspend fun pair(request: PairRequest): HubAnswer<PairAnswer>
+
+    public suspend fun device(token: String): HubAnswer<HubDevice>
+
+    /** Sends the [number] that the user read in the dashboard. */
+    public suspend fun confirm(token: String, number: String): HubAnswer<NumberAnswer>
+
+    public suspend fun leave(token: String): HubAnswer<Unit>
+}
+
+public sealed interface HubAnswer<out T> {
+    public data class Ok<T>(val value: T) : HubAnswer<T>
+
+    public data object Unreachable : HubAnswer<Nothing>
+
+    public data object OtherCertificate : HubAnswer<Nothing>
+
+    /** The hub does not know this token. */
+    public data object UnknownDevice : HubAnswer<Nothing>
+
+    /** The hub did not take the code. */
+    public data class CodeRefused(val reason: PairRefusal) : HubAnswer<Nothing>
+
+    /** An answer that no hub gives. */
+    public data object NotAHub : HubAnswer<Nothing>
+}

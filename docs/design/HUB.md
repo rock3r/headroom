@@ -1,6 +1,6 @@
 # Headroom Hub: design of milestone 1
 
-**Status:** in progress, 2026-12-27. Steps 1 and 2 of the [order of work](#order-of-work) are done, and step 3 has started.
+**Status:** in progress, 2026-12-27. Steps 1 to 4 of the [order of work](#order-of-work) are done. The Hub page is not in released Mac apps yet, because a hub cannot have accounts before step 5.
 The product decisions are in the epic, [rock3r/headroom#122](https://github.com/rock3r/headroom/issues/122). This document says how to build its first milestone.
 
 Milestone 1 is a hub on Linux that owns the accounts, reads the quotas and uses the resets, and a Mac app that connects to it over the local network or Tailscale.
@@ -153,21 +153,27 @@ If the hub's certificate changes, every device must pair again.
 
 Any web page can open a `headroom://` link, and another app can register the same link type. So a link alone must not be enough to connect, on either side.
 
-1. The user selects **Add device** in the dashboard. The hub makes a random 128-bit code. It works once, for 10 minutes. Only its hash is stored.
+1. The user selects **Add device** in the dashboard. The hub makes a random 128-bit code. It works once, for 10 minutes. The hub keeps it in memory only, so a restart ends it.
 2. The dashboard shows a link with the hub's ID, addresses, code and certificate fingerprint. It also shows the text to paste.
 3. The app shows the hub's address and asks for confirmation. It contacts nothing before that.
-4. The app sends the code, a device name and a random value. The hub creates a **pending** device, and returns a device token of 256 random bits. A pending device can only ask if it is approved, or cancel. It cannot read anything. After 10 minutes without approval the hub deletes it.
-5. Both sides calculate the same six-digit number from the hub ID, the fingerprint, the code and the app's random value. The dashboard shows it next to the new device. The user types it into the app, and then selects **Approve** in the dashboard.
-6. Only now can the device read the state and use its capabilities, and only now does the app offer to move accounts.
+4. The app sends the code and a device name. The hub creates a device that waits, and returns a device token of 256 random bits. If the name is taken, the hub adds a number, such as "Studio 2". A waiting device can only send a number, ask if it is paired, or leave. It cannot read anything. After 10 minutes the hub deletes it.
+5. The hub chooses six random digits. Only the dashboard shows them, next to the name of the device. The hub never sends them to the app.
+6. The user types the digits into the app, and the app sends them to the hub. The right number connects the device, and both screens say so. There is no second step. After the third wrong number the hub deletes the device, and the link cannot be used again.
+7. Only now can the device read the state and use its capabilities, and only now does the app offer to move accounts.
 
-If an attacker sends a link to their own hub, the user's dashboard shows no new device and no number. If another app steals the link, the user's Mac cannot pair, so nothing on it asks for a number, and the user must not approve the device.
+If another app steals the link, it can use the code, but it does not know the digits. It has three tries, so its chance is 3 in a million for each link that the user makes. The user's own Mac then says that the link was used already. The dashboard says to select **Refuse** when the user's own Headroom does not ask for a number.
+If an attacker sends a link to their own hub, the user's dashboard shows no new device and no number.
 One risk stays: an attacker can show a link **and** a number, and persuade the user to type it. The app therefore says that the number must come from the user's own dashboard. Before a move it shows the hub's address again and says that it will receive all sign-ins.
+
+Until 27 December 2026, both sides calculated the number from the link and a random value from the app, and the user also had to select **Approve**. We changed this after a design review. An app that had only the link could calculate the same number, so the number proved nothing. We tested this with a script. The second step also confused people: the app said that the number was right while the Mac was not connected yet.
+
+**After pairing, both sides say what is true now.** The dashboard shows when the hub last heard from each device, and loads its list again when a device connects or leaves. The Mac asks the hub when the Hub page opens, when the app comes to the front, and every 15 seconds while the page is visible. If somebody removed the Mac in the dashboard, the page says so.
 
 The Mac keeps the token in the Keychain. The hub stores only its hash.
 
 ### Dashboard
 
-The dashboard is a set of pages made on the server, with little JavaScript. It uses the same port and certificate as the API. It has the colours, shapes and font of the apps, and follows the light or dark setting of the browser. Every page works without JavaScript. The one script shows and hides a password, shows that the hub is busy, and counts down the time until the next sign-in. The browser loads everything from the hub itself.
+The dashboard is a set of pages made on the server, with little JavaScript. It uses the same port and certificate as the API. It has the colours, shapes and font of the apps, and follows the light or dark setting of the browser. Every page works without JavaScript. The one script shows and hides a password, copies a pairing link, shows that the hub is busy, counts down times, and loads a page again when something about a device has changed. The browser loads everything from the hub itself.
 A browser warns about the hub's own certificate. The hub prints the fingerprint in its log, so the user can compare it before typing a password.
 
 - **First setup:** the hub prints a random 128-bit setup code in its log. It is valid for 30 minutes and works once. A restart makes a new one, until setup is done.
@@ -512,8 +518,8 @@ The certificate check also runs from the Mac app's real network code. CI runs th
 
 1. **Answer the [open points](#open-points)** with small tests. Done.
 2. **Safer resets in the apps:** prepare, save, send, the three clear results, and complete saved attempts. This is shared code, so today's apps get it too. Done.
-3. `:hub:protocol`, the server with its database, secrets, certificate, first setup and a basic dashboard.
-4. Pairing, leaving, `:hub:client`, and the Hub page in the Mac app.
+3. `:hub:protocol`, the server with its database, secrets, certificate, first setup and a basic dashboard. Done.
+4. Pairing, leaving, `:hub:client`, and the Hub page in the Mac app. Done.
 5. Provider sign-in through the hub, syncing and live state.
 6. Resets and automatic use. **From here the owner can use the hub**, with a container built from source.
 7. Moving accounts.

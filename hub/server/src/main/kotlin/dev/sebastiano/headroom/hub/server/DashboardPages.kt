@@ -1,5 +1,6 @@
 package dev.sebastiano.headroom.hub.server
 
+import kotlin.time.Duration
 import kotlinx.html.ButtonType
 import kotlinx.html.DD
 import kotlinx.html.DL
@@ -109,14 +110,34 @@ internal fun HTML.signInPage(
         }
     }
 
-internal fun HTML.dashboardPage(about: HubAbout) =
-    page("Accounts and devices", signedIn = true) {
-        section {
-            h1 { +"Accounts and devices" }
-            div("empty") {
-                h2 { +"Nothing here yet" }
-                p { +"This version of the hub cannot have accounts or devices yet." }
+/** What the hub's first page says once, after the user has done something. */
+internal enum class HomeNotice(val key: String, val text: String) {
+    Refused("refused", "The device was refused. It cannot use this hub."),
+    Removed("removed", "The device was removed. It cannot use this hub any more."),
+}
+
+/**
+ * @param notice what has just happened, or null.
+ * @param age how long ago a time was.
+ */
+internal fun HTML.dashboardPage(
+    about: HubAbout,
+    devices: List<DeviceEntity>,
+    notice: String?,
+    age: (Long) -> Duration,
+) =
+    page("Your hub", signedIn = true) {
+        h1 { +"Your hub" }
+        if (notice != null) {
+            div("notice good") {
+                role = "status"
+                +notice
             }
+        }
+        devicesSection(devices, age)
+        section {
+            h2 { +"Accounts" }
+            div("empty") { p { +"This version of the hub cannot have accounts yet." } }
         }
         section {
             h2 { +"About this hub" }
@@ -147,7 +168,7 @@ internal fun HTML.refusedPage(heading: String, reason: String, canGoBack: Boolea
         if (canGoBack) p { a(href = "/") { +"Go to the hub's dashboard" } }
     }
 
-private fun HTML.page(
+internal fun HTML.page(
     heading: String,
     narrow: Boolean = false,
     signedIn: Boolean = false,
@@ -157,7 +178,12 @@ private fun HTML.page(
     lang = "en"
     head {
         title("${if (hasProblem) "Problem: " else ""}$heading – Headroom Hub")
-        meta(name = "viewport", content = "width=device-width, initial-scale=1")
+        meta(name = "viewport", content = "width=device-width, initial-scale=1, viewport-fit=cover")
+        for ((scheme, colour) in listOf("light" to "#f8fafe", "dark" to "#0d0f14")) {
+            meta(name = "theme-color", content = colour) {
+                attributes["media"] = "(prefers-color-scheme: $scheme)"
+            }
+        }
         link(rel = "icon", href = "/icon.svg", type = "image/svg+xml")
         link(rel = "stylesheet", href = "/style.css")
         script(src = "/dashboard.js") { defer = true }

@@ -141,6 +141,30 @@ enum WindowScenes {
         scenes.append(Scene(name: "settings-resets", size: CGSize(width: 500, height: 560),
                             view: AnyView(framed(GeneralSettings(), model).defaultAppStorage(chosen ?? .standard))))
         scenes.append(Scene(name: "settings-accounts", size: CGSize(width: 500, height: 420), view: framed(AccountsSettings(onAdd: {}, onSignIn: { _ in }), model)))
+        let near = "192.168.1.20:8750"
+        var hub: [(String, any HubState)] = [
+            ("start", HubStateNotConnected(notice: nil)),
+            ("not-a-link", HubStateNotConnected(notice: .notalink)),
+            ("remove-in-dashboard", HubStateNotConnected(notice: .removeindashboard)),
+            ("confirm", HubStateConfirm(addresses: [near, "hub.local:8750"])),
+            ("contacting", HubStateContacting(address: near)),
+            ("number", HubStateEnterNumber(address: near, deviceName: "Studio", problem: nil, isChecking: false)),
+            ("number-checking", HubStateEnterNumber(address: near, deviceName: "Studio", problem: nil, isChecking: true)),
+            ("leaving", HubStateLeaving.shared),
+        ]
+        hub += NumberProblem.entries.map {
+            ("number-\($0.name)", HubStateEnterNumber(address: near, deviceName: "Studio", problem: $0, isChecking: false))
+        }
+        hub += HubFailure.entries.map { ("failed-\($0.name)", HubStateFailed(address: near, reason: $0)) }
+        hub += HubHealth.entries.map {
+            ("connected-\($0.name)", HubStateConnected(address: near, version: "1.8.0", health: $0, isChecking: false, notice: nil))
+        }
+        scenes += hub.map { name, state in
+            let model = Fixtures.model(Fixtures.typical())
+            model.hubState = state
+            let isTall = (state as? HubStateConnected)?.health.needsNewLink == true
+            return Scene(name: "hub-\(name)", size: CGSize(width: 500, height: isTall ? 560 : 330), view: framed(HubSettings(), model))
+        }
         return scenes
     }
 

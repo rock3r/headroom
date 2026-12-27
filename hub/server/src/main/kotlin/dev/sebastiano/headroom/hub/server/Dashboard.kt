@@ -3,43 +3,40 @@ package dev.sebastiano.headroom.hub.server
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
-import io.ktor.http.parseUrlEncodedParameters
 import io.ktor.server.application.ApplicationCall
-import io.ktor.server.html.respondHtml
-import io.ktor.server.request.header
-import io.ktor.server.request.receiveChannel
 import io.ktor.server.response.header
-import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
-import io.ktor.utils.io.readRemaining
-import kotlinx.html.HTML
-import kotlinx.io.readByteArray
 
 internal const val MIN_PASSWORD = 12
 
 /** What the dashboard says about the hub. */
-internal class HubAbout(val hubId: String, val version: String, val fingerprint: String)
+internal class HubAbout(val hubId: String, val version: String, val fingerprint: String) {
+    /** As the protocol writes it. */
+    val plainFingerprint: String = fingerprint.replace(":", "").lowercase()
+}
 
-/** The pages that a browser opens. [addresses] are the hub's own, as the user configured them. */
+/** The pages that a browser opens. */
 internal class Dashboard(
     private val about: HubAbout,
     private val access: DashboardAccess,
-    private val addresses: Set<String>,
+    private val guard: DashboardGuard,
+    private val pairing: Pairing,
+    private val devices: DashboardDevices,
 ) {
     fun install(route: Route) {
         with(route) {
-            get("/") { call.checked { call.showHome() } }
+            get("/") { guard.checked(call) { call.showHome() } }
             // The addresses of the forms, when somebody opens them again as a page.
             listOf("/setup", "/sign-in", "/sign-out").forEach { path ->
-                get(path) { call.checked { call.goHome() } }
+                get(path) { guard.checked(call) { call.goTo() } }
             }
             dashboardFiles.forEach { file ->
-                get("/${file.name}") { call.checked { file.sendTo(call) } }
+                get("/${file.name}") { guard.checked(call) { file.sendTo(call) } }
             }
             get("{path...}") {
-                call.checked {
+                guard.checked(call) {
                     call.refuse(
                         "This page does not exist",
                         "The hub has nothing at this address.",
@@ -47,23 +44,30 @@ internal class Dashboard(
                     )
                 }
             }
-            post("/setup") { call.checkedForm { call.setUp(it) } }
-            post("/sign-in") { call.checkedForm { call.signIn(it) } }
+            post("/setup") { guard.checkedForm(call) { call.setUp(it) } }
+            post("/sign-in") { guard.checkedForm(call) { call.signIn(it) } }
             post("/sign-out") {
-                call.checkedForm {
+                guard.checkedForm(call) {
                     call.session()?.let(access.sessions::end)
                     call.setCookie("", seconds = 0)
-                    call.goHome()
+                    call.goTo()
                 }
             }
+            devices.install(this)
         }
     }
 
     private suspend fun ApplicationCall.showHome() {
-        val session = session()
         when {
             access.setup == null -> page { setupPage() }
-            session != null && access.sessions.isOpen(session) -> page { dashboardPage(about) }
+            guard.isSignedIn(this) -> {
+                val all = pairing.devices()
+                val query = request.queryParameters
+                val added = all.find { it.id == query["added"] && it.number == null }
+                val notice = HomeNotice.entries.find { it.key in query }
+                val text = added?.let { "${it.name} is connected." } ?: notice?.text
+                page { dashboardPage(about, all, text, pairing::age) }
+            }
             else -> page { signInPage() }
         }
     }
@@ -85,7 +89,7 @@ internal class Dashboard(
         when (val result = access.setUp(code, password, host())) {
             is SetupResult.Done -> {
                 setCookie(result.session)
-                goHome()
+                goTo()
             }
             SetupResult.WrongCode -> {
                 val text = "This code is wrong or too old. To get a new one, restart the hub."
@@ -102,7 +106,7 @@ internal class Dashboard(
         when (val result = access.signIn(form["password"].orEmpty(), source())) {
             is SignInResult.Done -> {
                 setCookie(result.session)
-                goHome()
+                goTo()
             }
             SignInResult.WrongPassword ->
                 page(HttpStatusCode.Forbidden) { signInPage("This password is wrong.") }
@@ -112,121 +116,5 @@ internal class Dashboard(
                 page(HttpStatusCode.TooManyRequests) { signInPage(waitSeconds = seconds) }
             }
         }
-    }
-
-    /** Runs [answer] only for a form that one of the hub's own pages sent. */
-    private suspend fun ApplicationCall.checkedForm(answer: suspend (Parameters) -> Unit) =
-        checked {
-            val origin = request.header(HttpHeaders.Origin)
-            if (!origin.equals("https://${request.header(HttpHeaders.Host)}", ignoreCase = true)) {
-                return@checked refuse(
-                    "The hub did not do this",
-                    "The request came from another page. Try again from the dashboard.",
-                )
-            }
-            // A request does not always say how long its form is, so this counts what really
-            // arrives.
-            val form = receiveChannel().readRemaining(MAX_FORM_BYTES + 1).readByteArray()
-            if (form.size > MAX_FORM_BYTES) {
-                refuse(
-                    "This is too long",
-                    "The hub does not accept so much text. Try again with less.",
-                    HttpStatusCode.PayloadTooLarge,
-                )
-            } else {
-                answer(form.decodeToString().parseUrlEncodedParameters())
-            }
-        }
-
-    /** Runs [answer] only when the request came to an address where the dashboard may answer. */
-    private suspend fun ApplicationCall.checked(answer: suspend () -> Unit) {
-        safeHeaders.forEach { (name, value) -> response.header(name, value) }
-        val setup = access.setup
-        when {
-            setup != null && !isOwnAddress(setup) ->
-                refuse(
-                    "The hub does not know this address",
-                    "Open the hub with the address that you used for the setup. To allow this " +
-                        "one too, add it to ${HubConfig.ADDRESSES}.",
-                    canGoBack = false,
-                )
-            setup == null && !isLocal() ->
-                refuse(
-                    "Set up the hub in your local network",
-                    "The first setup does not work from the internet or through a proxy. Open " +
-                        "the hub with its local address.",
-                    canGoBack = false,
-                )
-            else -> answer()
-        }
-    }
-
-    private fun ApplicationCall.isOwnAddress(setup: SavedSetup): Boolean {
-        val host = host()
-        return (addresses + setup.address + machineAddresses()).any { isSameHost(it, host) }
-    }
-
-    private fun ApplicationCall.isLocal(): Boolean =
-        isLocalAddress(source()) &&
-            isLocalHost(host()) &&
-            request.headers.names().none { name ->
-                proxyHeaders.any { name.startsWith(it, ignoreCase = true) }
-            }
-
-    private suspend fun ApplicationCall.refuse(
-        heading: String,
-        reason: String,
-        status: HttpStatusCode = HttpStatusCode.Forbidden,
-        canGoBack: Boolean = true,
-    ) = page(status) { refusedPage(heading, reason, canGoBack) }
-
-    private suspend fun ApplicationCall.page(
-        status: HttpStatusCode = HttpStatusCode.OK,
-        content: HTML.() -> Unit,
-    ) {
-        response.header(HttpHeaders.CacheControl, "no-store")
-        respondHtml(status) { content() }
-    }
-
-    private suspend fun ApplicationCall.goHome() {
-        response.header(HttpHeaders.Location, "/")
-        respond(HttpStatusCode.SeeOther)
-    }
-
-    private fun ApplicationCall.setCookie(
-        session: String,
-        seconds: Long = Sessions.lifetime.inWholeSeconds,
-    ) =
-        response.header(
-            HttpHeaders.SetCookie,
-            "$COOKIE=$session; Path=/; Max-Age=$seconds; Secure; HttpOnly; SameSite=Strict",
-        )
-
-    private fun ApplicationCall.session(): String? = request.cookies[COOKIE]
-
-    private fun ApplicationCall.host(): String =
-        hostName(request.header(HttpHeaders.Host).orEmpty())
-
-    /** The address at the other end of the connection. No header can change it. */
-    private fun ApplicationCall.source(): String = request.local.remoteAddress
-
-    private companion object {
-        /** Browsers accept this prefix only for a secure cookie of exactly this host. */
-        const val COOKIE = "__Host-headroom-hub"
-        const val MAX_FORM_BYTES = 8_192L
-
-        val proxyHeaders =
-            listOf("Forwarded", "X-Forwarded-", "X-Real-IP", "Via", "CF-Connecting-IP")
-
-        val safeHeaders =
-            mapOf(
-                "Content-Security-Policy" to
-                    "default-src 'none'; style-src 'self'; script-src 'self'; font-src 'self'; " +
-                        "img-src 'self'; form-action 'self'; base-uri 'none'; " +
-                        "frame-ancestors 'none'",
-                "X-Content-Type-Options" to "nosniff",
-                // With `no-referrer`, browsers send no real `Origin` with a form.
-                "Referrer-Policy" to "same-origin",
-            )
     }
 }

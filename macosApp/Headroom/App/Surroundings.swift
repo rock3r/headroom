@@ -10,6 +10,8 @@ struct Surroundings {
     /// The name macOS keeps the menu bar item's place under, if it should keep it.
     var itemName: String? = "Headroom"
     var pasteboard = NSPasteboard.general
+    /// What a hub calls this Mac, until the user changes it.
+    var macName = Host.current().localizedName ?? "Mac"
     var loginItem: () -> LoginItem = { LoginItem() }
     /// One for all, so the panel and Settings never disagree.
     var notifications = NotificationPermission()
@@ -19,7 +21,8 @@ struct Surroundings {
     var opensPages = true
     /// Whether Headroom syncs, notifies and uses resets while its panel is closed.
     var runsServices = true
-    var opensPanelAtLaunch = false
+    /// Where Headroom goes by itself when it starts.
+    var opensAtLaunch: AppDelegate.Destination?
     /// Headroom never takes the focus, and its panel stays open until someone closes it.
     var staysInBackground = false
     /// Runs once the app is up.
@@ -34,6 +37,7 @@ struct SurroundingsEnvironment: ViewModifier {
         content
             .defaultAppStorage(surroundings.defaults)
             .environment(\.pasteboard, surroundings.pasteboard)
+            .environment(\.macName, surroundings.macName)
             .environment(surroundings.notifications)
             .environment(\.openURL, OpenURLAction { [opens = surroundings.opensPages] _ in opens ? .systemAction : .handled })
     }
@@ -42,6 +46,8 @@ struct SurroundingsEnvironment: ViewModifier {
 extension EnvironmentValues {
     /// Where Copy puts things.
     @Entry var pasteboard = NSPasteboard.general
+    /// The name to suggest for this Mac.
+    @Entry var macName = "Mac"
 }
 
 extension NSPasteboard {

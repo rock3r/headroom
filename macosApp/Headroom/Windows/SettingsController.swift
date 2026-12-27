@@ -3,7 +3,16 @@ import HeadroomKit
 import SwiftUI
 
 enum SettingsTab: Int, CaseIterable {
-    case general, menuBar, accounts, notifications
+    case general, menuBar, accounts, notifications, hub
+
+    /// The hub is not released yet, and the accounts cannot use it. Released apps do not show it.
+    static var shown: [SettingsTab] {
+        #if DEBUG
+        allCases
+        #else
+        allCases.filter { $0 != .hub }
+        #endif
+    }
 
     var title: String {
         switch self {
@@ -11,6 +20,7 @@ enum SettingsTab: Int, CaseIterable {
         case .menuBar: String(localized: "Menu Bar")
         case .accounts: String(localized: "Accounts")
         case .notifications: String(localized: "Notifications")
+        case .hub: String(localized: "Hub")
         }
     }
 
@@ -20,6 +30,7 @@ enum SettingsTab: Int, CaseIterable {
         case .menuBar: "menubar.rectangle"
         case .accounts: "person.2"
         case .notifications: "bell.badge"
+        case .hub: "server.rack"
         }
     }
 }
@@ -36,7 +47,7 @@ final class SettingsController {
     ) {
         tabs.tabStyle = .toolbar
         tabs.transitionOptions = []
-        for tab in SettingsTab.allCases {
+        for tab in SettingsTab.shown {
             let page = page(tab, model: model, updates: updates, surroundings: surroundings, addAccount: addAccount, signIn: signIn)
             page.title = tab.title
             let item = NSTabViewItem(viewController: page)
@@ -69,6 +80,7 @@ final class SettingsController {
             case .menuBar: MenuBarSettings()
             case .accounts: AccountsSettings(onAdd: addAccount, onSignIn: signIn)
             case .notifications: NotificationSettings()
+            case .hub: HubSettings()
             }
         }
         .frame(width: SettingsTabs.width)

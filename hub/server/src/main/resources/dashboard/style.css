@@ -22,6 +22,7 @@
   --secondary-hover: #c9d7ef;
   --on-secondary: #232e42;
   --error: #cc2827;
+  --on-error: #fff;
   --error-container: #ffd0c9;
   --on-error-container: #55110f;
   --ease-out: cubic-bezier(.23, 1, .32, 1);
@@ -42,6 +43,7 @@
     --secondary-hover: #414a5c;
     --on-secondary: #d3dff3;
     --error: #fa887d;
+    --on-error: #4a0c0a;
     --error-container: #7c2621;
     --on-error-container: #ffd9d3;
   }
@@ -50,7 +52,7 @@
 *, ::before, ::after { box-sizing: border-box; }
 ::selection { background: var(--primary); color: var(--on-primary); }
 
-html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scrollbar-color: var(--outline) transparent; }
+html { -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scrollbar-color: var(--outline) transparent; }
 
 body {
   margin: 0;
@@ -83,7 +85,7 @@ main {
   padding: 1.5rem max(1.25rem, env(safe-area-inset-left)) 4rem;
 }
 
-h1, h2 { margin: 0; text-wrap: balance; font-variation-settings: "ROND" 100; }
+h1, h2 { margin: 0; overflow-wrap: anywhere; text-wrap: balance; font-variation-settings: "ROND" 100; }
 h1 { font-size: 2rem; line-height: 1.2; font-weight: 800; font-stretch: 112%; letter-spacing: -.01em; }
 h2 { font-size: 1.25rem; line-height: 1.3; font-weight: 700; font-stretch: 104%; }
 p { margin: 0; max-width: 65ch; text-wrap: pretty; }
@@ -94,8 +96,9 @@ code { font: 500 .9375rem/1.6 ui-monospace, "SF Mono", "Cascadia Mono", Menlo, m
 
 /* A page with one short form or message, near the middle of the window. */
 .narrow main { max-width: 26.5rem; margin: auto; padding-top: 1rem; padding-bottom: 8rem; }
-.narrow form { margin-top: 1.75rem; }
+.narrow main > form { margin-top: 1.75rem; }
 .narrow h1 + p { margin-top: .75rem; }
+.name { font-weight: 620; font-variation-settings: "ROND" 50; overflow-wrap: anywhere; }
 
 .notice {
   margin-top: 1.25rem;
@@ -104,6 +107,10 @@ code { font: 500 .9375rem/1.6 ui-monospace, "SF Mono", "Cascadia Mono", Menlo, m
   background: var(--error-container);
   color: var(--on-error-container);
 }
+
+.notice.good { background: var(--secondary); color: var(--on-secondary); }
+.notice.calm { background: var(--container); color: var(--text); }
+.notice { overflow-wrap: anywhere; }
 
 .setup { display: grid; gap: 2.5rem; margin-top: 2rem; }
 
@@ -136,9 +143,10 @@ input:focus-visible { outline-offset: 0; border-color: var(--primary); }
 input[aria-invalid] { border-color: var(--error); box-shadow: inset 0 0 0 1px var(--error); }
 input[aria-invalid]:focus-visible { outline-color: var(--error); }
 .box:has(.reveal) input { padding-right: 5rem; }
-.code input { font: 500 .9375rem/1.6 ui-monospace, "SF Mono", "Cascadia Mono", Menlo, monospace; }
+#link { text-overflow: ellipsis; }
+.code input, #link { font: 500 .9375rem/1.6 ui-monospace, "SF Mono", "Cascadia Mono", Menlo, monospace; }
 
-button {
+button, .button {
   min-height: 3rem;
   padding: .625rem 1.5rem;
   font: inherit;
@@ -148,11 +156,20 @@ button {
   border-radius: 999px;
   cursor: pointer;
   touch-action: manipulation;
+  text-align: center;
+  text-decoration: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
   transition: transform 160ms var(--ease-out), background-color 160ms ease;
 }
 
-.primary { background: var(--primary); color: var(--on-primary); min-height: 3.25rem; }
+.primary { background: var(--primary); color: var(--on-primary); }
 .secondary { background: var(--secondary); color: var(--on-secondary); }
+.danger { background: var(--error); color: var(--on-error); }
+.button { display: inline-flex; align-items: center; justify-content: center; }
+button.primary, button.danger, .buttons button, .buttons .button { min-height: 3.25rem; }
+header button { padding-inline: 1.25rem; white-space: nowrap; }
 .primary:disabled { cursor: default; }
 .primary.blocked { background: var(--container); color: var(--quiet); }
 
@@ -169,12 +186,13 @@ button {
 
 @media (hover: hover) and (pointer: fine) {
   .primary:not(:disabled):hover { background: var(--primary-hover); }
+  .danger:not(:disabled):hover { filter: brightness(.93); }
   .secondary:hover { background: var(--secondary-hover); }
   .reveal:hover { background: var(--container); }
 }
 
-/* The ring of the icon, while the hub works on the password. It waits, so a fast answer shows none. */
-.busy::before {
+/* The ring of the icon, while the hub works or waits. On a button it comes late, so a fast answer shows none. */
+.busy::before, .waiting::before {
   content: "";
   display: inline-block;
   width: 1.125em;
@@ -191,15 +209,60 @@ button {
 @keyframes turn { to { transform: rotate(1turn); } }
 
 section + section { margin-top: 3rem; }
-section > h2 { margin-bottom: .875rem; }
+section > h2, main > h2 { margin-bottom: .875rem; }
+
+.heading > form { flex-shrink: 0; }
+.heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: .875rem; }
+h1 + section, .notice + section { margin-top: 2rem; }
+.buttons { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-top: 1.25rem; }
+main > .buttons { margin-top: 1.75rem; }
+h3 { margin: 0; font-size: 1rem; line-height: 1.4; font-weight: 680; font-variation-settings: "ROND" 50; overflow-wrap: anywhere; }
+
+.devices { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; border-radius: 1.5rem; overflow: hidden; }
+.devices li {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1rem;
+  padding: 1rem 1.25rem; background: var(--container);
+}
+.devices li > div { flex: 1 1 8rem; min-width: 0; }
+.devices .hint { margin-top: .125rem; }
+
+/* Two ways to the same end: one next to the other when there is room. */
+.ways { display: grid; gap: 2.5rem; margin-top: 2rem; }
+.ways section { margin: 0; display: grid; gap: .5rem; align-content: start; justify-items: start; }
+.ways section > h2 { margin: 0; }
+.ways section > div { width: 100%; margin-top: .5rem; }
+.ways p { color: var(--quiet); }
+.ways .button, .ways .box { margin-top: .75rem; }
+.ways .copy { margin-top: .75rem; }
+.status { display: grid; justify-items: start; gap: .25rem; margin-top: 2.5rem; padding: 1.25rem; border-radius: 1.5rem; background: var(--container); }
+.status form { margin-top: .75rem; }
+.waiting { font-weight: 620; }
+
+.offline { margin-top: .75rem; color: var(--quiet); }
+.offline:empty { display: none; }
+.name { margin-top: .5rem; font-size: 1.25rem; font-weight: 620; overflow-wrap: anywhere; }
+.task { margin-top: 1.5rem; }
+.number {
+  display: flex; gap: .35em; justify-content: center; margin-top: .75rem; padding: 1rem;
+  border-radius: 1.5rem; background: var(--container);
+  font-size: clamp(2.5rem, 14vw, 3.5rem); line-height: 1.2; font-weight: 700; font-stretch: 112%;
+  font-variant-numeric: tabular-nums; letter-spacing: .04em; user-select: all;
+}
+.number + .problem { margin-top: .75rem; }
+.status + .hint { margin-top: 1.25rem; }
+
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* The rows of the apps' lists: one group, with a thin gap between the rows. */
 .rows { margin: 0; display: grid; gap: 2px; border-radius: 1.5rem; overflow: hidden; }
 .rows > div { padding: 1rem 1.25rem; background: var(--container); }
 .rows dt { font-weight: 680; font-variation-settings: "ROND" 50; }
 .rows dd { margin: 0; color: var(--quiet); }
-.empty { margin-top: 1.5rem; padding: 2rem 1.25rem; border-radius: 1.5rem; background: var(--container); }
-.empty p { margin-top: .375rem; color: var(--quiet); }
+.empty { padding: 1.5rem 1.25rem; border-radius: 1.5rem; background: var(--container); }
+.empty p { color: var(--quiet); }
+.empty h3 { font-size: 1.125rem; }
+.empty h3 + p { margin-top: .375rem; }
+.empty form { margin-top: 1.25rem; justify-items: start; }
 
 /* A pair of the fingerprint never breaks, so it is easy to compare. */
 .fingerprint span { display: inline-block; }
@@ -209,15 +272,17 @@ section > h2 { margin-bottom: .875rem; }
   header { padding-inline: 2rem; }
   main { padding: 2.5rem 2rem 5rem; }
   .setup { grid-template-columns: minmax(0, 1fr) minmax(0, 26rem); gap: 4rem; margin-top: 2.5rem; }
+  .ways { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4rem; }
+  .devices li { padding: 1.125rem 1.5rem; }
   .rows > div { display: grid; grid-template-columns: 14rem 1fr; gap: 1.5rem; padding: 1.125rem 1.5rem; }
-  .empty { padding: 2.5rem 1.5rem; }
+  .empty { padding: 2rem 1.5rem; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  button:not(:disabled):active { transform: scale(.97); }
+  button:not(:disabled):active, .button:active { transform: scale(.97); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .busy::before { animation: pulse 1.6s ease-in-out infinite alternate; }
+  .busy::before, .waiting::before { animation: pulse 1.6s ease-in-out infinite alternate; }
   @keyframes pulse { to { opacity: .35; } }
 }

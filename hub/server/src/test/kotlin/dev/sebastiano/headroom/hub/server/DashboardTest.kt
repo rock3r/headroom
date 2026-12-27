@@ -1,16 +1,13 @@
 package dev.sebastiano.headroom.hub.server
 
-import java.net.http.HttpResponse
 import java.nio.file.Files
 import java.nio.file.Path
-import java.util.Base64
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
-import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.io.TempDir
 
 class DashboardTest {
@@ -234,32 +231,5 @@ class DashboardTest {
         }
     }
 
-    private fun withHub(test: (Hub) -> Unit) {
-        val key = temp.resolve("key")
-        Files.writeString(
-            key,
-            Base64.getEncoder().encodeToString(ByteArray(MASTER_KEY_BYTES) { 1 }),
-        )
-        val config =
-            HubConfig(temp.resolve("data"), key, "127.0.0.1", 0, addresses = setOf("added.example"))
-        runBlocking { Hub.start(config) }.use(test)
-    }
+    private fun withHub(test: (Hub) -> Unit) = withHub(temp, test = test)
 }
-
-private const val PASSWORD = "a good password"
-
-private fun Hub.code(): String = assertNotNull(setupCode)
-
-private fun setupForm(code: String, password: String = PASSWORD) =
-    mapOf("code" to code, "password" to password, "repeat" to password)
-
-private fun HubClient.setUp(hub: Hub): String =
-    assertNotNull(post("/setup", setupForm(hub.code())).sessionCookie())
-
-private fun HubClient.signIn(password: String) = post("/sign-in", mapOf("password" to password))
-
-private fun String.withoutTags() = replace(Regex("<[^>]*>"), "")
-
-/** The cookie as a browser sends it back, or null when there is none. */
-private fun HttpResponse<String>.sessionCookie(): String? =
-    headers().firstValue("Set-Cookie").orElse(null)?.substringBefore(';')
