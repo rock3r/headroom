@@ -128,6 +128,7 @@ If the app does not know an account's provider, it shows the account's name and 
 ### The hub's certificate
 
 At first start the hub makes a P-256 key and a self-signed certificate. The app accepts exactly the certificate whose SHA-256 fingerprint was in the pairing link. It does not check the name or the dates, and it follows no redirects.
+The certificate is valid for 825 days, because macOS refuses a longer one in a browser. After that, a browser also warns about the date. The app goes on as before.
 
 We tested this on macOS with a small signed app bundle, `URLSession` and no exceptions in `Info.plist`:
 
@@ -192,6 +193,7 @@ The last column follows from where the keys are stored. The epic promises protec
 
 - `systemd-creds` exists since systemd 250. On an older system the install script stops, and offers no weaker way.
 - The hub does not need root to read the key. We tested `LoadCredentialEncrypted=` with systemd 257, with `User=` and with `DynamicUser=yes`. The service could read the key but not change it. With a wrong credential name, the service did not start. The test machine had no TPM2.
+- The key is one line of Base64 in a file. `openssl rand -base64 32` makes one.
 - Without a master key, the hub does not start. It never makes one by itself.
 - The hub stores a check value. With the wrong key it stops, and changes nothing.
 - When the key is lost, the sign-ins are lost too. The history is not encrypted and stays.
@@ -204,7 +206,7 @@ The log uses a list of fields that may be written, and leaves out all others. It
 The hub uses **one** SQLite database. It has the existing tables for accounts, snapshots, history and reset events, and the hub's own tables for devices, credentials, attempts, automatic use, moves, notices and settings.
 One transaction can then cover a used reset and its history event, or a whole move. The hub's tables are defined in `:hub:server`, so the apps' database does not get them.
 
-- SQLite runs with `synchronous=FULL`, so a saved attempt also survives a power failure.
+- SQLite runs with `synchronous=FULL`, so a saved attempt also survives a power failure. Room does this only without write-ahead logging, so the hub does not use that.
 - A lock file stops a second hub process from using the same folder.
 - The credential table implements the `TokenStore` contract. It keeps the last revision number after a delete, because revisions may only grow.
 

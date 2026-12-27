@@ -1,0 +1,32 @@
+plugins {
+    alias(libs.plugins.headroom.jvm.library)
+    alias(libs.plugins.ksp)
+    application
+}
+
+application { mainClass = "dev.sebastiano.headroom.hub.server.MainKt" }
+
+dependencies {
+    implementation(projects.hub.protocol)
+    implementation(libs.kotlinx.coroutines.core)
+    implementation(libs.ktor.server.core)
+    implementation(libs.ktor.server.netty)
+    implementation(libs.ktor.network.tls.certificates)
+    implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.sqlite.bundled)
+    runtimeOnly(libs.slf4j.simple)
+    ksp(libs.androidx.room.compiler)
+}
+
+// The hub is released together with the apps, so it has the version of the Android app.
+val hubVersion =
+    providers
+        .fileContents(rootProject.layout.projectDirectory.file("app/build.gradle.kts"))
+        .asText
+        .map { Regex("""versionName = "([^"]+)"""").find(it)!!.groupValues[1] }
+
+tasks.processResources {
+    val version = hubVersion
+    inputs.property("hubVersion", version)
+    filesMatching("hub.properties") { expand("hubVersion" to version.get()) }
+}
