@@ -369,9 +369,11 @@ private struct HubConnected: View {
         } message: {
             Text("To use the hub again, you must connect this Mac again.")
         }
-        .task(id: state.health) {
-            obstacle = nil
-            if state.health == .unreachable, looksAtNetwork { obstacle = await HubObstacle.find(to: state.address) }
+        // Also after a check with the same result: the user may have removed the obstacle, and the hub may still be off.
+        .task(id: [state.health, state.checkedAt] as [NSObject?]) {
+            guard state.health == .unreachable, looksAtNetwork else { return obstacle = nil }
+            let found = await HubObstacle.find(to: state.address)
+            if !Task.isCancelled { obstacle = found }
         }
         if state.notice == .alreadyconnected {
             warning("This Mac has a hub already. Leave it before you use another link.")
