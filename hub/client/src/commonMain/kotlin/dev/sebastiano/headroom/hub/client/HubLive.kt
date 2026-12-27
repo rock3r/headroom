@@ -49,6 +49,9 @@ public class HubLive(
     private val wakes = MutableStateFlow(0)
     private val mutableView = MutableStateFlow(firstView())
 
+    /** Where the state in the [view] comes from. */
+    private var shownHubId = paired.hub.value?.hubId
+
     /** Null while there is no hub. */
     public val view: StateFlow<HubView?> = mutableView.asStateFlow()
 
@@ -63,7 +66,7 @@ public class HubLive(
                         keeper.clear()
                         mutableView.value = null
                     } else {
-                        if (mutableView.value == null) mutableView.value = HubView(null, false)
+                        startWith(hub.hubId)
                         follow()
                     }
                 }
@@ -95,6 +98,14 @@ public class HubLive(
                 is Found.Nothing -> null
             }
         }
+
+    /** A new hub can take the place of an old one. Nothing of the old one may stay. */
+    private fun startWith(hubId: String) {
+        if (mutableView.value != null && shownHubId == hubId) return
+        shownHubId = hubId
+        keeper.clear()
+        mutableView.value = HubView(null, isLive = false)
+    }
 
     private suspend fun follow() {
         var pause = shortestPause

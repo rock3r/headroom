@@ -62,7 +62,7 @@ internal class FakeMemory : HubMemory {
 
 /** A hub without a network. An address that is not in [hellos] does not answer. */
 internal class FakeHub : HubConnector {
-    val hello = HubHello(HubProtocol.PRODUCT, "hub-1", "1.8.0", HubProtocol.VERSION, false)
+    var hello = HubHello(HubProtocol.PRODUCT, "hub-1", "1.8.0", HubProtocol.VERSION, false)
     var hellos: Map<String, HubAnswer<HubHello>> = mapOf(NEAR to HubAnswer.Ok(hello))
     var silent: String? = null
         set(value) {

@@ -2,6 +2,7 @@ package dev.sebastiano.headroom.hub.client
 
 import dev.sebastiano.headroom.hub.protocol.LiveSettings
 import dev.sebastiano.headroom.hub.protocol.LiveState
+import dev.sebastiano.headroom.hub.protocol.PairingLink
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -114,6 +115,26 @@ class HubLiveTest {
     }
 
     @Test
+    fun `a new hub in the place of an old one starts with nothing`() = runTest {
+        val app = App(this).paired().receives(state(5))
+        hub.knowsDevice = false
+        hub.states.emit(HubAnswer.Unreachable)
+        pass(5)
+        assertEquals(HubHealth.Removed, app.health)
+
+        hub.knowsDevice = true
+        hub.hello = hub.hello.copy(hubId = "hub-2")
+        hub.hellos = mapOf(NEAR to HubAnswer.Ok(hub.hello))
+        app.paired(link.copy(hubId = "hub-2"))
+        assertEquals(HubView(null, isLive = false), app.live.view.value)
+        assertNull(keeper.text)
+
+        app.receives(state(1))
+        pass(5)
+        assertEquals(HubView(state(1), isLive = true), app.live.view.value)
+    }
+
+    @Test
     fun `leaving forgets the state here too`() = runTest {
         val app = App(this).paired().receives(state(1))
         assertNotNull(keeper.text)
@@ -155,8 +176,8 @@ class HubLiveTest {
         val health
             get() = (controller.state.value as HubState.Connected).health
 
-        fun paired(): App {
-            controller.open(link.text)
+        fun paired(with: PairingLink = link): App {
+            controller.open(with.text)
             controller.confirm("Studio")
             scope.pass(1)
             controller.enter(NUMBER)
