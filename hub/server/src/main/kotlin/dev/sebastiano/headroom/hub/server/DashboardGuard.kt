@@ -61,6 +61,14 @@ internal class DashboardGuard(
             }
         }
 
+    /** Like [checked], but leads to the hub's first page without an open session. */
+    suspend fun signedIn(call: ApplicationCall, answer: suspend () -> Unit) =
+        checked(call) { if (isSignedIn(call)) answer() else call.goTo() }
+
+    /** Like [checkedForm], but leads to the hub's first page without an open session. */
+    suspend fun signedInForm(call: ApplicationCall, answer: suspend (Parameters) -> Unit) =
+        checkedForm(call) { if (isSignedIn(call)) answer(it) else call.goTo() }
+
     /** True with an open session. Without one, the hub's first page asks for the password. */
     fun isSignedIn(call: ApplicationCall): Boolean =
         access.setup != null && call.session()?.let(access.sessions::isOpen) ?: false

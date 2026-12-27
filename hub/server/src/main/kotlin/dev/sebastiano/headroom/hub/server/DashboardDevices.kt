@@ -2,13 +2,8 @@ package dev.sebastiano.headroom.hub.server
 
 import dev.sebastiano.headroom.hub.protocol.HubAddress
 import dev.sebastiano.headroom.hub.protocol.PairingLink
-import io.ktor.http.HttpHeaders
-import io.ktor.http.Parameters
 import io.ktor.server.application.ApplicationCall
-import io.ktor.server.response.header
-import io.ktor.server.response.respondText
 import io.ktor.server.routing.Route
-import io.ktor.server.routing.RoutingContext
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 
@@ -25,27 +20,30 @@ internal class DashboardDevices(
 ) {
     fun install(route: Route) {
         with(route) {
-            get(ADD) { signedIn { call.showInvitation() } }
+            get(ADD) { guard.signedIn(call) { call.showInvitation() } }
             // The page asks this again and again, and loads itself again when the answer changes.
-            get("$ADD/state") { signedIn { call.state(pairing.invitation().key) } }
-            get(NUMBER) { signedIn { call.showNumber(call.id()) } }
-            get("$NUMBER/state") { signedIn { call.state(pairing.device(call.id()).numberKey) } }
-            get("$LIST/state") { signedIn { call.state(listState()) } }
+            get("$ADD/state") { guard.signedIn(call) { call.state(pairing.invitation().key) } }
+            get(NUMBER) { guard.signedIn(call) { call.showNumber(call.id()) } }
+            get("$NUMBER/state") {
+                guard.signedIn(call) { call.state(pairing.device(call.id()).numberKey) }
+            }
             get(REMOVE) {
-                signedIn {
+                guard.signedIn(call) {
                     val device = pairing.device(call.id())?.takeIf { it.number == null }
                     if (device == null) call.goTo() else call.page { removePage(device) }
                 }
             }
-            listOf("$ADD/cancel", REFUSE).forEach { get(it) { signedIn { call.goTo() } } }
+            listOf("$ADD/cancel", REFUSE).forEach {
+                get(it) { guard.signedIn(call) { call.goTo() } }
+            }
             post(ADD) {
-                signedInForm {
+                guard.signedInForm(call) {
                     pairing.invite()
                     call.goTo(ADD)
                 }
             }
             post("$ADD/cancel") {
-                signedInForm {
+                guard.signedInForm(call) {
                     pairing.cancelInvitation()
                     call.goTo()
                 }
@@ -53,7 +51,7 @@ internal class DashboardDevices(
             listOf(REFUSE to HomeNotice.Refused, REMOVE to HomeNotice.Removed).forEach {
                 (path, notice) ->
                 post(path) {
-                    signedInForm {
+                    guard.signedInForm(call) {
                         pairing.remove(it["id"].orEmpty())
                         call.goTo("/?${notice.key}")
                     }
@@ -90,18 +88,8 @@ internal class DashboardDevices(
         }
     }
 
-    /** The key of the list, and then how many seconds ago the hub heard from each device. */
-    private suspend fun listState(): String {
-        val devices = pairing.devices()
-        val isWaiting = pairing.invitation() is Invitation.Open
-        val ages = devices.map { "${it.id} ${pairing.age(it.seenAt).inWholeSeconds}" }
-        return (listOf(devices.listKey(isWaiting)) + ages).joinToString("\n")
-    }
-
-    private suspend fun ApplicationCall.state(text: String) {
-        response.header(HttpHeaders.CacheControl, "no-store")
-        respondText(text)
-    }
+    suspend fun list(): DeviceList =
+        DeviceList(pairing.devices(), pairing.invitation() as? Invitation.Open, pairing::age)
 
     private fun ApplicationCall.id(): String = request.queryParameters["id"].orEmpty()
 
@@ -114,20 +102,11 @@ internal class DashboardDevices(
             .take(MAX_ADDRESSES)
             .map { HubAddress(it, port()) }
 
-    private suspend fun RoutingContext.signedIn(
-        answer: suspend () -> Unit,
-    ) = guard.checked(call) { if (guard.isSignedIn(call)) answer() else call.goTo() }
-
-    private suspend fun RoutingContext.signedInForm(
-        answer: suspend (Parameters) -> Unit,
-    ) = guard.checkedForm(call) { if (guard.isSignedIn(call)) answer(it) else call.goTo() }
-
     companion object {
         const val ADD = "/add-device"
         const val REMOVE = "/remove-device"
         const val NUMBER = "/connect-device"
         const val REFUSE = "/refuse-device"
-        const val LIST = "/devices"
         private const val MAX_ADDRESSES = 5
     }
 }

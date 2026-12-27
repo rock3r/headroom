@@ -2,6 +2,7 @@ package dev.sebastiano.headroom.hub.server
 
 import androidx.room3.Dao
 import androidx.room3.Entity
+import androidx.room3.Index
 import androidx.room3.PrimaryKey
 import androidx.room3.Query
 import androidx.room3.Transaction
@@ -19,13 +20,19 @@ import java.io.IOException
  * @property revision only grows. The row stays after a sign-out, so that it can.
  * @property sealed the tokens, encrypted by [SecretBox]. Null after a sign-out.
  * @property refreshing whether a refresh has started, and its result is not saved.
+ * @property identity says which subscription this is: see [AccountIdentity]. Null when nobody
+ *   knows.
+ * @property unsure whether the user could not say that this is no account that the hub already had.
+ *   The hub then uses no resets for it.
  */
-@Entity(tableName = "credentials")
+@Entity(tableName = "credentials", indices = [Index(value = ["identity"], unique = true)])
 internal class CredentialEntity(
     @PrimaryKey val id: String,
     val revision: Long,
     val sealed: ByteArray?,
     val refreshing: Boolean = false,
+    val identity: String? = null,
+    val unsure: Boolean = false,
 )
 
 @Dao
@@ -35,7 +42,10 @@ internal interface CredentialDao {
 
     @Upsert suspend fun upsert(credential: CredentialEntity)
 
-    @Query("UPDATE credentials SET sealed = NULL, refreshing = 0 WHERE id = :id")
+    @Query(
+        "UPDATE credentials SET sealed = NULL, refreshing = 0, identity = NULL, unsure = 0 " +
+            "WHERE id = :id",
+    )
     suspend fun clear(id: String)
 
     @Query(
@@ -49,7 +59,9 @@ internal interface CredentialDao {
         val saved = byId(id)
         if (saved?.takeIf { it.sealed != null }?.revision != expected) return null
         val revision = (saved?.revision ?: 0) + 1
-        upsert(CredentialEntity(id, revision, seal(revision)))
+        val identity = saved?.identity
+        val unsure = saved?.unsure ?: false
+        upsert(CredentialEntity(id, revision, seal(revision), false, identity, unsure))
         return revision
     }
 
@@ -78,11 +90,14 @@ internal class HubTokenStore(private val dao: CredentialDao, private val box: Se
         credential: StoredCredential,
         expectedRevision: Long?,
     ): StoredCredential? = storage {
-        dao.replace(credential.accountId, expectedRevision) { revision ->
-                val text = CredentialCodec.encode(credential.copy(revision = revision))
-                box.seal(SecretType.Credential, credential.accountId, text.encodeToByteArray())
-            }
+        dao.replace(credential.accountId, expectedRevision) { seal(credential, it) }
             ?.let { credential.copy(revision = it) }
+    }
+
+    /** Encrypts [credential] as its [revision]. */
+    fun seal(credential: StoredCredential, revision: Long): ByteArray {
+        val text = CredentialCodec.encode(credential.copy(revision = revision))
+        return box.seal(SecretType.Credential, credential.accountId, text.encodeToByteArray())
     }
 
     override suspend fun delete(accountId: String) {

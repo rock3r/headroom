@@ -1,5 +1,6 @@
 package dev.sebastiano.headroom.hub.server
 
+import dev.sebastiano.headroom.auth.AuthMethods
 import dev.sebastiano.headroom.auth.CredentialKind
 import dev.sebastiano.headroom.auth.StoredCredential
 import dev.sebastiano.headroom.auth.TokenRefresher
@@ -74,6 +75,7 @@ internal class FakeClaude(private val now: () -> Instant) : QuotaFetcher, TokenR
     val access: ProviderAccess
         get() =
             ProviderAccess(
+                AuthMethods(http = { error("No sign-in in this test") }),
                 mapOf(Provider.Claude to this),
                 QuotaFetchers(listOf(this)),
                 ResetClients.None,

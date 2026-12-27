@@ -109,7 +109,7 @@ class PasswordResetTest {
     private fun HubClient.reset(code: String) =
         post("/reset-password", mapOf("code" to code, "password" to NEW))
 
-    private fun withHub(test: (Hub) -> Unit) = withHub(temp, clock, test)
+    private fun withHub(test: (Hub) -> Unit) = withHub(temp, clock, test = test)
 
     private companion object {
         const val NEW = "another good password"

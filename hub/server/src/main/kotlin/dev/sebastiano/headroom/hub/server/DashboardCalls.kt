@@ -8,6 +8,7 @@ import io.ktor.server.request.header
 import io.ktor.server.request.receiveChannel
 import io.ktor.server.response.header
 import io.ktor.server.response.respond
+import io.ktor.server.response.respondText
 import io.ktor.utils.io.readRemaining
 import kotlinx.html.HTML
 import kotlinx.io.readByteArray
@@ -41,6 +42,12 @@ internal suspend fun ApplicationCall.refuse(
 internal suspend fun ApplicationCall.goTo(path: String = "/") {
     response.header(HttpHeaders.Location, path)
     respond(HttpStatusCode.SeeOther)
+}
+
+/** For the script of a page that waits for something. */
+internal suspend fun ApplicationCall.state(text: String) {
+    response.header(HttpHeaders.CacheControl, "no-store")
+    respondText(text)
 }
 
 internal fun ApplicationCall.setCookie(

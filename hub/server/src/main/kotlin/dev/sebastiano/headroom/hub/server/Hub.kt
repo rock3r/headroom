@@ -3,6 +3,8 @@ package dev.sebastiano.headroom.hub.server
 import java.io.IOException
 import java.time.InstantSource
 import java.util.Properties
+import kotlin.time.Clock
+import kotlin.time.Instant
 import kotlinx.coroutines.runBlocking
 import org.slf4j.LoggerFactory
 
@@ -50,8 +52,10 @@ private constructor(
                 val database = HubDatabase.open(config.dataFolder)
                 opened += AutoCloseable { database.close() }
                 val identity = HubIdentityStore(database.hubDao(), box).loadOrCreate()
-                val accounts = HubAccounts(database, box, providers)
+                val accounts = HubAccounts(database, box, providers, clock.asClock())
                 opened += AutoCloseable { runBlocking { accounts.stop() } }
+                val signIns = ProviderSignIns(providers, accounts, clock)
+                opened += AutoCloseable { runBlocking { signIns.stop() } }
                 val setup = SetupStore(database.hubDao(), box)
                 val access = DashboardAccess(setup, setup.load(), clock)
                 val about = HubAbout(identity.hubId, hubVersion, identity.fingerprint)
@@ -60,7 +64,9 @@ private constructor(
                 val devices = DashboardDevices(about, guard, pairing, config::linkHosts)
                 val links = LinkLog(config)
                 val reset = PasswordReset(config.dataFolder, access, guard, links)
-                val dashboard = Dashboard(about, access, guard, pairing, devices, reset)
+                val accountPages = DashboardAccounts(access, guard, accounts, signIns)
+                val parts = listOf(accountPages::install, reset::install)
+                val dashboard = Dashboard(about, access, guard, accounts, devices, parts)
                 val server =
                     hubServer(identity, config.host, config.port) {
                         hubModule(about, dashboard, DeviceApi(pairing))
@@ -91,6 +97,11 @@ private constructor(
         }
     }
 }
+
+private fun InstantSource.asClock(): Clock =
+    object : Clock {
+        override fun now(): Instant = Instant.fromEpochMilliseconds(millis())
+    }
 
 internal fun readHubVersion(): String {
     val properties = Properties()
