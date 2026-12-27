@@ -1,6 +1,7 @@
 package dev.sebastiano.headroom.hub.server
 
 import java.io.IOException
+import java.time.InstantSource
 import java.util.Properties
 import org.slf4j.LoggerFactory
 
@@ -11,10 +12,15 @@ internal class Hub
 private constructor(
     val identity: HubIdentity,
     val port: Int,
+    private val access: DashboardAccess,
     private val stopServer: () -> Unit,
     private val database: HubDatabase,
     private val lock: FolderLock,
 ) : AutoCloseable {
+    /** The code for the first setup, or null when that is done. */
+    val setupCode: String?
+        get() = access.setupCode?.text
+
     /** Stops the server before the database, and lets go of the folder last. */
     override fun close() {
         stopServer()
@@ -23,7 +29,11 @@ private constructor(
     }
 
     companion object {
-        suspend fun start(config: HubConfig, hubVersion: String = readHubVersion()): Hub {
+        suspend fun start(
+            config: HubConfig,
+            hubVersion: String = readHubVersion(),
+            clock: InstantSource = InstantSource.system(),
+        ): Hub {
             // Before anything is written, so a hub without a key leaves no trace.
             val box = SecretBox(readMasterKey(config.keyFile))
             val opened = mutableListOf<AutoCloseable>()
@@ -38,7 +48,11 @@ private constructor(
                 val database = HubDatabase.open(config.dataFolder)
                 opened += AutoCloseable { database.close() }
                 val identity = HubIdentityStore(database.hubDao(), box).loadOrCreate()
-                val server = hubServer(identity, hubVersion, config.host, config.port)
+                val setup = SetupStore(database.hubDao(), box)
+                val access = DashboardAccess(setup, setup.load(), clock)
+                val about = HubAbout(identity.hubId, hubVersion, identity.fingerprint)
+                val dashboard = Dashboard(about, access, config.addresses)
+                val server = hubServer(identity, hubVersion, dashboard, config.host, config.port)
                 opened += AutoCloseable { server.stop() }
                 try {
                     server.start(wait = false)
@@ -52,7 +66,13 @@ private constructor(
                 val port = server.engine.resolvedConnectors().first().port
                 log.info("Headroom Hub $hubVersion is ready on port $port.")
                 log.info("SHA-256 fingerprint of its certificate: ${identity.fingerprint}")
-                return Hub(identity, port, { server.stop() }, database, lock)
+                access.setupCode?.let {
+                    log.info(
+                        "To set up the hub, open https://<its local address>:$port in a browser. " +
+                            "Setup code, valid for ${SetupCode.lifetime}: ${it.text}",
+                    )
+                }
+                return Hub(identity, port, access, { server.stop() }, database, lock)
             } catch (@Suppress("TooGenericExceptionCaught") error: Throwable) {
                 // Whatever went wrong, the folder must be free for the next start.
                 opened.asReversed().forEach { it.close() }

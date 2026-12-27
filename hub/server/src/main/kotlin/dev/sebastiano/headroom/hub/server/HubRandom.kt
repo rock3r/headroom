@@ -6,4 +6,6 @@ import java.security.SecureRandom
  * The one place where the hub makes a [SecureRandom]. Lint's TrulyRandom check, about Android 4.3
  * and older, is ignored for this file only, in `lint.xml`.
  */
-internal fun secureRandom(): SecureRandom = SecureRandom()
+private val random = SecureRandom()
+
+internal fun randomBytes(count: Int): ByteArray = ByteArray(count).also(random::nextBytes)

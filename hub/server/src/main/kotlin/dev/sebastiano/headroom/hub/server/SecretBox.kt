@@ -10,6 +10,7 @@ internal enum class SecretType(val key: String) {
     /** A known value that proves that the hub has the right master key. */
     KeyCheck("key-check"),
     CertificateKey("certificate-key"),
+    Password("password"),
 }
 
 /**
@@ -17,7 +18,6 @@ internal enum class SecretType(val key: String) {
  * ID, so a value that somebody moves to another record does not open.
  */
 internal class SecretBox(masterKey: ByteArray) {
-    private val random = secureRandom()
     private val key = SecretKeySpec(masterKey, "AES")
 
     init {
@@ -26,7 +26,7 @@ internal class SecretBox(masterKey: ByteArray) {
 
     /** Returns a new random nonce, followed by the encrypted [plain]. */
     fun seal(type: SecretType, id: String, plain: ByteArray): ByteArray {
-        val nonce = ByteArray(NONCE_BYTES).also(random::nextBytes)
+        val nonce = randomBytes(NONCE_BYTES)
         return nonce + cipher(Cipher.ENCRYPT_MODE, nonce, type, id).doFinal(plain)
     }
 

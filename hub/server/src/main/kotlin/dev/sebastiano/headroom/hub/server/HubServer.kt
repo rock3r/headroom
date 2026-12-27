@@ -19,6 +19,7 @@ import java.security.KeyStore
 internal fun hubServer(
     identity: HubIdentity,
     hubVersion: String,
+    dashboard: Dashboard,
     host: String,
     port: Int,
 ): EmbeddedServer<NettyApplicationEngine, NettyApplicationEngine.Configuration> {
@@ -39,11 +40,11 @@ internal fun hubServer(
             }
         },
     ) {
-        hubModule(identity.hubId, hubVersion)
+        hubModule(identity.hubId, hubVersion, dashboard)
     }
 }
 
-internal fun Application.hubModule(hubId: String, hubVersion: String) {
+internal fun Application.hubModule(hubId: String, hubVersion: String, dashboard: Dashboard) {
     val hello =
         HubJson.encodeToString(
             HubHello(
@@ -57,5 +58,6 @@ internal fun Application.hubModule(hubId: String, hubVersion: String) {
         )
     routing {
         get(HubProtocol.HELLO_PATH) { call.respondText(hello, ContentType.Application.Json) }
+        dashboard.install(this)
     }
 }

@@ -15,9 +15,19 @@ class HubConfigTest {
                     "HEADROOM_HUB_KEY_FILE" to "/run/key",
                     "HEADROOM_HUB_HOST" to "192.168.1.2",
                     "HEADROOM_HUB_PORT" to "9000",
+                    "HEADROOM_HUB_ADDRESSES" to "Hub.example, 192.168.1.9 ,",
                 ),
             )
-        assertEquals(HubConfig(Path.of("/data"), Path.of("/run/key"), "192.168.1.2", 9000), config)
+        assertEquals(
+            HubConfig(
+                dataFolder = Path.of("/data"),
+                keyFile = Path.of("/run/key"),
+                host = "192.168.1.2",
+                port = 9000,
+                addresses = setOf("hub.example", "192.168.1.9"),
+            ),
+            config,
+        )
     }
 
     @Test
