@@ -1,0 +1,78 @@
+import Foundation
+@testable import HeadroomApp
+import HeadroomKit
+import Testing
+
+@MainActor
+struct HubTests {
+    private let failures = HubFailure.entries.map { HubTrouble.failure($0, hubVersion: "1.0.0", obstacle: nil, canUpdate: true) }
+
+    @Test func aStrangerIsNeitherAskedAgainNorOpened() {
+        for obstacle in [HubObstacle?.none, .offline, .denied] {
+            for reason in [HubFailure.othercertificate, .otherhub] {
+                let trouble = HubTrouble.failure(reason, hubVersion: nil, obstacle: obstacle, canUpdate: true)
+                #expect(trouble.tone == .danger)
+                #expect(trouble.main == .newLink)
+                #expect(trouble.quiet == nil)
+            }
+            for health in [HubHealth.othercertificate, .otherhub] {
+                let trouble = HubTrouble.health(health, hubVersion: "1.0.0", obstacle: obstacle, canUpdate: true)
+                #expect(trouble?.tone == .danger)
+                #expect(trouble?.main == .newLink)
+                #expect(trouble?.quiet == .leave)
+            }
+        }
+    }
+
+    @Test func onlyALinkThatCanStillWorkIsTriedAgain() {
+        for (reason, trouble) in zip(HubFailure.entries, failures) {
+            #expect([trouble.main, trouble.quiet].contains(.tryAgain) == reason.canTryAgain, "\(reason)")
+        }
+    }
+
+    @Test func anOldHeadroomOffersItsUpdate() {
+        #expect(HubTrouble.failure(.apptooold, hubVersion: nil, obstacle: nil, canUpdate: true).main == .update)
+        #expect(HubTrouble.failure(.apptooold, hubVersion: nil, obstacle: nil, canUpdate: false).main == .tryAgain)
+    }
+
+    @Test func aHubThatDoesNotAnswerNamesWhatIsInTheWay() {
+        let denied = HubTrouble.failure(.unreachable, hubVersion: nil, obstacle: .denied, canUpdate: true)
+        #expect(denied.main == .openLocalNetwork)
+        #expect(denied.quiet == .tryAgain)
+        #expect(HubTrouble.failure(.unreachable, hubVersion: nil, obstacle: .offline, canUpdate: true).symbol == "wifi.slash")
+    }
+
+    @Test func aHubThatIsFineIsNoTrouble() {
+        for health in [HubHealth.fine, .unknown] {
+            #expect(HubTrouble.health(health, hubVersion: "1.0.0", obstacle: nil, canUpdate: true) == nil)
+        }
+        #expect(HubTrouble.health(.removed, hubVersion: "1.0.0", obstacle: nil, canUpdate: true)?.quiet == .forget)
+    }
+
+    @Test func theNumberLooksAsInTheDashboard() {
+        #expect(HubDigits.shown("742", count: 6) == "742")
+        #expect(HubDigits.shown("7422", count: 6) == "742 2")
+        #expect(HubDigits.shown("742 208", count: 6) == "742 208")
+        #expect(HubDigits.shown("742-2089", count: 6) == "742 208")
+        #expect(HubDigits.only("742 208") == "742208")
+    }
+
+    @Test func timesReadAsWords() {
+        #expect(HubTexts.left(seconds: 540) == "9 minutes left")
+        #expect(HubTexts.left(seconds: 61) == "2 minutes left")
+        #expect(HubTexts.left(seconds: 60) == "60 seconds left")
+        #expect(HubTexts.left(seconds: 1) == "1 second left")
+        let now = Date.now
+        #expect(HubTexts.checked(nil, now: now) == "Not checked yet")
+        #expect(HubTexts.checked(now, now: now) == "Checked just now")
+        #expect(HubTexts.checked(now - 180, now: now) == "Checked 3 min ago")
+    }
+
+    @Test func anAddressLeadsToTheHub() throws {
+        #expect(HubTexts.dashboard("[fd00::1]:8750")?.absoluteString == "https://[fd00::1]:8750/")
+        let (host, port) = try #require(HubObstacle.endpoint("[fd00::1]:8750"))
+        #expect("\(host)" == "fd00::1")
+        #expect(port == 8750)
+        #expect(HubObstacle.endpoint("hub.local") == nil)
+    }
+}

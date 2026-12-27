@@ -28,6 +28,7 @@ enum Critique {
             notifications: NotificationPermission(.pretend()),
             updates: { Updates(updater: PretendUpdater()) },
             opensPages: false,
+            looksAtNetwork: false,
             runsServices: false,
             opensAtLaunch: hubMoment == nil ? .panel : .hub(link: nil),
             staysInBackground: true,

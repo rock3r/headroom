@@ -19,6 +19,8 @@ struct Surroundings {
     var updates: () -> Updates? = { Updates.live() }
     /// Whether links and sign-in pages open in the browser.
     var opensPages = true
+    /// Whether Headroom may find out why a hub does not answer.
+    var looksAtNetwork = true
     /// Whether Headroom syncs, notifies and uses resets while its panel is closed.
     var runsServices = true
     /// Where Headroom goes by itself when it starts.
@@ -38,6 +40,7 @@ struct SurroundingsEnvironment: ViewModifier {
             .defaultAppStorage(surroundings.defaults)
             .environment(\.pasteboard, surroundings.pasteboard)
             .environment(\.macName, surroundings.macName)
+            .environment(\.looksAtNetwork, surroundings.looksAtNetwork)
             .environment(surroundings.notifications)
             .environment(\.openURL, OpenURLAction { [opens = surroundings.opensPages] _ in opens ? .systemAction : .handled })
     }
@@ -48,6 +51,7 @@ extension EnvironmentValues {
     @Entry var pasteboard = NSPasteboard.general
     /// The name to suggest for this Mac.
     @Entry var macName = "Mac"
+    @Entry var looksAtNetwork = false
 }
 
 extension NSPasteboard {

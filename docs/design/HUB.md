@@ -169,6 +169,13 @@ Until 27 December 2026, both sides calculated the number from the link and a ran
 
 **After pairing, both sides say what is true now.** The dashboard shows when the hub last heard from each device, and loads its list again when a device connects or leaves. The Mac asks the hub when the Hub page opens, when the app comes to the front, and every 15 seconds while the page is visible. If somebody removed the Mac in the dashboard, the page says so.
 
+**When something goes wrong,** the Hub page always shows one card: what happened, the hub's address, one main button, and at most one other button.
+
+- **Another certificate or another hub** is a warning. The card offers a new link. It does not offer to try again or to open the dashboard, because that page could belong to an attacker.
+- **No answer:** the app also looks at this Mac. It says when there is no network. It opens System Settings when macOS does not let the app reach the local network.
+- **A link that no longer works** leads to the dashboard, where the user makes a new one.
+- **A Mac that was removed** keeps its old connection until a new link works, or until the user selects **Forget This Hub**.
+
 The Mac keeps the token in the Keychain. The hub stores only its hash.
 
 ### Dashboard
@@ -528,6 +535,12 @@ The certificate check also runs from the Mac app's real network code. CI runs th
 After step 6 there is no move yet. The owner turns off automatic resets on every Mac, and finishes or closes each open attempt there. The app shows when nothing is open. The owner then signs in to each account on the hub, and removes the accounts from the Macs. Only then does the owner turn on automatic use on the hub. A new sign-in does not make a second subscription, so a Mac that still uses resets by itself would compete with the hub.
 Leaving the hub is part of step 4, because the owner needs it from the first day.
 This solves the problem of two Macs that use the same reset, before the most difficult part is built.
+
+The design review of December 2026 had three more ideas that need later steps:
+
+- **The hub's state in the Mac's panel.** This comes with step 5, when the panel shows quotas from the hub.
+- **One link that sets up a new hub and connects the Mac.** We look at this again in step 7, with the move of accounts.
+- **A notice about a new version of the hub.** This is part of step 8.
 
 Nobody else gets the hub before step 8 is done, because an early hub cannot update itself. It says so with `canUpdate: false`.
 

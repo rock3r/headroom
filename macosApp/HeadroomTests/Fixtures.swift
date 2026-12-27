@@ -27,7 +27,7 @@ enum Fixtures {
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let headroom = OpenHeadroomKt.openMacHeadroom(directory: directory.path(percentEncoded: false), secrets: ForgetfulStore())
         let model = AppModel(headroom: headroom, live: false)
-        model.hubState = HubStateNotConnected(notice: nil)
+        model.hubState = HubStateNotConnected(notice: nil, address: nil)
         let events = events(accounts, now: now)
         // The account that is running out does so whatever its numbers are.
         let runningOut = outlook.flatMap { $0.kind == "runningOut" ? $0 : nil }

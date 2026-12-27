@@ -13,7 +13,8 @@ internal sealed interface Found {
     /** The caller closes the [connection]. */
     class Hub(val connection: HubConnection, val version: String) : Found
 
-    class Nothing(val reason: HubFailure) : Found
+    /** @property version of a hub that is too old, or null. */
+    class Nothing(val reason: HubFailure, val version: String? = null) : Found
 }
 
 /**
@@ -28,6 +29,7 @@ internal suspend fun HubConnector.find(
     val connections = addresses.map { connect(it, fingerprint) }
     val failures = arrayOfNulls<HubFailure>(connections.size)
     var right: Found.Hub? = null
+    var oldVersion: String? = null
     try {
         channelFlow {
             connections.forEachIndexed { index, connection ->
@@ -37,6 +39,9 @@ internal suspend fun HubConnector.find(
             .onEach { (index, answer) ->
                 val failure = failureOf(answer, hubId)
                 failures[index] = failure
+                if (failure == HubFailure.HubTooOld && answer is HubAnswer.Ok) {
+                    oldVersion = answer.value.hubVersion
+                }
                 if (failure == null && answer is HubAnswer.Ok) {
                     right = Found.Hub(connections[index], answer.value.hubVersion)
                 }
@@ -47,7 +52,8 @@ internal suspend fun HubConnector.find(
     }
     // Something else can answer at one of the addresses. That says more than silence does.
     val known = failures.filterNotNull().filter { it != HubFailure.Unreachable }
-    return right ?: Found.Nothing(known.firstOrNull() ?: HubFailure.Unreachable)
+    val reason = known.firstOrNull() ?: HubFailure.Unreachable
+    return right ?: Found.Nothing(reason, oldVersion.takeIf { reason == HubFailure.HubTooOld })
 }
 
 private fun failureOf(answer: HubAnswer<HubHello>, hubId: String): HubFailure? =
