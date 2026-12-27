@@ -68,6 +68,7 @@ public class AuthMethods(
 ) {
     private val claude = ClaudeOAuth(http, clock)
     private val grok = GrokOAuth(http, clock)
+    private val grokDevice = GrokDeviceAuth(http, grok)
     private val cursor = CursorAuth(http, clock)
     private val jetBrains = JetBrainsOAuth(http, clock)
     private val codex = CodexOAuth(http, clock)
@@ -130,6 +131,14 @@ public class AuthMethods(
             Provider.ZAi,
             Provider.OpenCodeGo -> AuthMethod.ApiKey(provider)
         }
+
+    /**
+     * Like [forProvider], for a sign-in whose browser may be on another computer. Grok then uses a
+     * device code. For [AuthMethod.Browser], use [BrowserOAuthFlow.authorize].
+     */
+    public fun remote(provider: Provider): AuthMethod =
+        if (provider == Provider.Grok) AuthMethod.DeviceCode(DeviceCodeFlow(grokDevice, clock))
+        else forProvider(provider)
 
     /** A [CredentialProvider] over [store] that refreshes with [refreshers]. */
     public fun credentialProvider(store: TokenStore): CredentialProvider =

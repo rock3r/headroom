@@ -75,8 +75,11 @@ internal class GrokOAuth(
         form: List<Pair<String, String>>,
         context: String,
         requireRefresh: Boolean,
-    ): TokenSet {
-        val json = http.postForm(tokenEndpoint, form).successJson(context)
+    ): TokenSet = tokens(http.postForm(tokenEndpoint, form), context, requireRefresh)
+
+    /** Reads the tokens in an answer of xAI's token endpoint. */
+    fun tokens(response: AuthHttpResponse, context: String, requireRefresh: Boolean): TokenSet {
+        val json = response.successJson(context)
         val expiresIn = json.long("expires_in") ?: DEFAULT_EXPIRES_IN_SECONDS
         if (expiresIn <= 0) throw AuthException.InvalidResponse("$context has an invalid expiry")
         val expiresAt = expiryWithSkew(clock.now(), expiresIn, EXPIRY_MARGIN)
