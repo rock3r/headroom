@@ -19,7 +19,6 @@ import dev.sebastiano.headroom.model.QuotaDisplay
 import dev.sebastiano.headroom.model.RedeemIntent
 import dev.sebastiano.headroom.model.RedeemOutcome
 import dev.sebastiano.headroom.model.ResetAttemptKey
-import dev.sebastiano.headroom.model.ResetAttemptMemory
 import dev.sebastiano.headroom.model.ResetAvailability
 import dev.sebastiano.headroom.model.ResetProvider
 import dev.sebastiano.headroom.prototype.ResetScenarios
@@ -76,7 +75,6 @@ class RedeemSheetDismissTest {
                     intent = RedeemIntent.Use,
                     display = QuotaDisplay.Used,
                     formatter = rememberResetFormatter(ZoneOffset.UTC),
-                    memory = ResetAttemptMemory(),
                     onDismiss = { dismissed++ },
                     refreshing = refreshing,
                 )

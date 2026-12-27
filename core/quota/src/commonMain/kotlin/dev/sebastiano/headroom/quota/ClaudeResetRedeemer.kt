@@ -4,6 +4,7 @@ import dev.sebastiano.headroom.model.Provider
 import dev.sebastiano.headroom.model.QuotaErrorKind
 import dev.sebastiano.headroom.model.RedeemOutcome
 import dev.sebastiano.headroom.model.ResetDeadline
+import dev.sebastiano.headroom.model.ResetTarget
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.io.IOException
@@ -18,11 +19,11 @@ import okio.ByteString.Companion.encodeUtf8
 /**
  * Uses one of Claude's saved resets.
  *
- * A redeem reads the organization from `GET /api/oauth/profile`, then sends `POST
+ * [send] reads the organization from `GET /api/oauth/profile`, then sends `POST
  * /api/organizations/{organization}/reset_rate_limits` with the grant and a `request_id` made from
- * the attempt key. The server answers a `request_id` it has seen with `already_used`. Before the
- * first send of a key, the redeem notes the grant's `resets_left`, so [check] can tell from the
- * status whether an `unavailable` answer used the reset.
+ * the attempt key. The server answers a `request_id` it has seen with `already_used`. [prepare]
+ * notes the grant's `resets_left`, so [check] can tell from the status whether a lost answer or an
+ * `unavailable` one used the reset.
  */
 internal class ClaudeResetRedeemer(
     private val httpClient: QuotaHttpClient,
@@ -32,34 +33,35 @@ internal class ClaudeResetRedeemer(
 ) : ResetRedeemer {
     override val provider: Provider = Provider.Claude
 
-    /** The grant's `resets_left` before the first send of each attempt key. */
-    private val leftBefore = AttemptTargets()
-
-    override suspend fun redeem(
+    override suspend fun prepare(
         credentials: ProviderCredentials,
         poolId: String,
         attemptKey: String,
-    ): RedeemOutcome {
-        // Without the count from before the first send, a check could never settle an
-        // unconfirmed answer, so nothing is sent until it is known. It is kept only once the
-        // reset is about to go out: a try that sent nothing must not leave a count behind.
-        var countToKeep: Int? = null
-        if (leftBefore[attemptKey] == null) {
-            when (val read = grantsLeft(credentials, attemptKey)) {
-                is GrantsRead.Failed -> return read.outcome
-                is GrantsRead.Known -> {
-                    if (poolId !in read.left) return RedeemOutcome.Ineligible
-                    countToKeep =
-                        read.left[poolId] ?: return RedeemOutcome.Failed(QuotaErrorKind.Parse)
+    ): ResetPreparation =
+        when (val read = grants(credentials, attemptKey)) {
+            is GrantsRead.Failed -> ResetPreparation.Stopped(read.outcome)
+            is GrantsRead.Known -> {
+                val grant = read.byId[poolId]
+                when {
+                    grant == null -> ResetPreparation.Stopped(RedeemOutcome.Ineligible)
+                    // Without the count, a check could never settle a lost answer.
+                    grant.left == null ->
+                        ResetPreparation.Stopped(RedeemOutcome.Failed(QuotaErrorKind.Parse))
+                    else -> ResetPreparation.Ready(ResetTarget(poolId, grant.endsAt, grant.left))
                 }
             }
         }
+
+    override suspend fun send(
+        credentials: ProviderCredentials,
+        target: ResetTarget,
+        attemptKey: String,
+    ): RedeemOutcome {
         val organization =
             when (val found = organizationInTime(credentials, attemptKey)) {
                 is Organization.Found -> found.uuid
                 is Organization.Missing -> return found.outcome
             }
-        countToKeep?.let { leftBefore.remember(attemptKey, it.toString()) }
         // The log names the path without the organization, which identifies the account.
         val call = ResetCall(log, provider, "use", "$baseUrl$REDEEM_PATH_FOR_LOG")
         val response =
@@ -72,15 +74,16 @@ internal class ClaudeResetRedeemer(
                         headers =
                             ClaudeResets.headers(credentials) +
                                 ("Content-Type" to "application/json"),
-                        body = redeemBody(poolId, requestId(attemptKey)),
+                        body = redeemBody(target.id, requestId(attemptKey)),
+                        sendOnce = true,
                     ),
                 )
             } catch (_: IOException) {
-                return RedeemOutcome.Failed(QuotaErrorKind.Network)
+                return RedeemOutcome.Unconfirmed
             }
         if (response.statusCode !in HTTP_SUCCESS) {
-            call.done("HTTP ${response.statusCode}, grant $poolId, key $attemptKey")
-            return redeemFailureFor(response.statusCode, retryAfter(response.headers, now()))
+            call.done("HTTP ${response.statusCode}, grant ${target.id}, key $attemptKey")
+            return sendOutcomeFor(response.statusCode, retryAfter(response.headers, now()))
         }
         val answer = parseOrNull {
             val root = quotaJson.parseToJsonElement(response.body).jsonObject
@@ -91,11 +94,11 @@ internal class ClaudeResetRedeemer(
         call.done(
             "HTTP ${response.statusCode}, result ${loggable(answer?.result)}, " +
                 "reason ${loggable(answer?.reason)}, " +
-                "left ${answer?.left}, grant $poolId, key $attemptKey",
+                "left ${answer?.left}, grant ${target.id}, key $attemptKey",
         )
         if (answer == null) {
             call.unreadable("result/resets_left", response.body)
-            return RedeemOutcome.Failed(QuotaErrorKind.Parse)
+            return RedeemOutcome.Unconfirmed
         }
         return outcomeOf(answer)
     }
@@ -107,37 +110,28 @@ internal class ClaudeResetRedeemer(
             "not_limited" -> RedeemOutcome.NothingToReset
             "cooldown" -> RedeemOutcome.Cooldown
             "ineligible" -> RedeemOutcome.Ineligible
-            "unavailable" -> RedeemOutcome.Unconfirmed
-            // An answer the app does not know may still have used the reset: the same key can be
-            // sent again, and the server then answers `already_used`.
-            else -> RedeemOutcome.Failed(QuotaErrorKind.Unknown)
+            // `unavailable`, or an answer the app does not know: the reset may have been used.
+            else -> RedeemOutcome.Unconfirmed
         }
 
     /**
-     * After an `unavailable` answer: the reset worked when the grant now has fewer resets left than
-     * before the first send of [attemptKey]. Anything else, including a status that cannot be read,
-     * stays unconfirmed.
+     * The reset was used when the grant now has fewer resets left than before the send. Anything
+     * else, including a status that cannot be read, stays unconfirmed.
      */
     override suspend fun check(
         credentials: ProviderCredentials,
-        poolId: String,
+        target: ResetTarget,
         attemptKey: String,
     ): RedeemOutcome {
-        val before = leftBefore[attemptKey]?.toIntOrNull() ?: return RedeemOutcome.Unconfirmed
-        val read = grantsLeft(credentials, attemptKey) as? GrantsRead.Known
-        val now = read?.left?.get(poolId) ?: return RedeemOutcome.Unconfirmed
+        val before = target.availableBefore ?: return RedeemOutcome.Unconfirmed
+        val read = grants(credentials, attemptKey) as? GrantsRead.Known
+        val now = read?.byId?.get(target.id)?.left ?: return RedeemOutcome.Unconfirmed
         return if (now < before) RedeemOutcome.Success(resetsLeft = now, replayed = true)
         else RedeemOutcome.Unconfirmed
     }
 
-    /**
-     * Each grant's `resets_left`, spent grants included, or why they could not be read. A grant
-     * whose count is missing or not a number maps to null.
-     */
-    private suspend fun grantsLeft(
-        credentials: ProviderCredentials,
-        attemptKey: String,
-    ): GrantsRead {
+    /** The grants by id, spent ones included, or why they could not be read. */
+    private suspend fun grants(credentials: ProviderCredentials, attemptKey: String): GrantsRead {
         val call = ResetCall(log, provider, "list", "$baseUrl${ClaudeResets.STATUS_PATH}")
         val response =
             try {
@@ -148,10 +142,10 @@ internal class ClaudeResetRedeemer(
         if (response.statusCode != HTTP_OK) {
             call.done("HTTP ${response.statusCode}, for key $attemptKey")
             return GrantsRead.Failed(
-                redeemFailureFor(response.statusCode, retryAfter(response.headers, now())),
+                readFailureFor(response.statusCode, retryAfter(response.headers, now())),
             )
         }
-        val left = parseOrNull {
+        val byId = parseOrNull {
             val block =
                 quotaJson.parseToJsonElement(response.body).jsonObject[ClaudeResets.PROGRAM_KEY]
             val grants =
@@ -164,16 +158,20 @@ internal class ClaudeResetRedeemer(
             grants
                 .mapNotNull { element ->
                     val grant = element.jsonObject
-                    grant.nonBlankStringOrNull("id")?.let { it to grant.intOrNull("resets_left") }
+                    grant.nonBlankStringOrNull("id")?.let { id ->
+                        val endsAt =
+                            grant.nonBlankStringOrNull("ends_at")?.let(::parseInstantOrNull)
+                        id to Grant(grant.intOrNull("resets_left"), endsAt)
+                    }
                 }
                 .toMap()
         }
-        call.done("HTTP 200, ${left?.size ?: "unreadable"} grants, for key $attemptKey")
-        if (left == null) {
+        call.done("HTTP 200, ${byId?.size ?: "unreadable"} grants, for key $attemptKey")
+        if (byId == null) {
             call.unreadable("${ClaudeResets.PROGRAM_KEY}.grants[].id/resets_left", response.body)
             return GrantsRead.Failed(RedeemOutcome.Failed(QuotaErrorKind.Parse))
         }
-        return GrantsRead.Known(left)
+        return GrantsRead.Known(byId)
     }
 
     /** The last answer needed before the reset is sent: too late, nothing may be sent any more. */
@@ -214,7 +212,7 @@ internal class ClaudeResetRedeemer(
         if (response.statusCode != HTTP_OK) {
             call.done("HTTP ${response.statusCode}, for key $attemptKey")
             return Organization.Missing(
-                redeemFailureFor(response.statusCode, retryAfter(response.headers, now())),
+                readFailureFor(response.statusCode, retryAfter(response.headers, now())),
             )
         }
         val uuid = parseOrNull {
@@ -267,8 +265,11 @@ internal class ClaudeResetRedeemer(
 
     private class RedeemAnswer(val result: String, val left: Int?, val reason: String?)
 
+    /** [left] is null when the count is missing or not a number. */
+    private class Grant(val left: Int?, val endsAt: Instant?)
+
     private sealed interface GrantsRead {
-        class Known(val left: Map<String, Int?>) : GrantsRead
+        class Known(val byId: Map<String, Grant>) : GrantsRead
 
         class Failed(val outcome: RedeemOutcome) : GrantsRead
     }

@@ -6,6 +6,7 @@ import dev.sebastiano.headroom.model.RedeemOutcome
 import dev.sebastiano.headroom.model.ResetAvailability
 import dev.sebastiano.headroom.model.ResetDeadline
 import dev.sebastiano.headroom.model.ResetScope
+import dev.sebastiano.headroom.model.ResetTarget
 import dev.sebastiano.headroom.model.WindowKind
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -20,6 +21,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
+import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
 import org.junit.jupiter.api.AfterEach
@@ -46,9 +48,6 @@ class ZAiResetsTest {
     fun tearDown() {
         server.close()
     }
-
-    private fun zAiResets(reachedUse: AttemptTargetStore) =
-        ZAiResets(KtorQuotaHttpClient(), clock, log, server.baseUrl(), reachedUse)
 
     private fun credentials(zCode: ZCodeSignIn? = ZCodeSignIn.Ready("zcode-jwt", "business")) =
         ProviderCredentials(accessToken = "zai-api-key", zCode = zCode)
@@ -220,16 +219,14 @@ class ZAiResetsTest {
     }
 
     @Test
-    fun `after the deadline nothing is spent, and the attempt is not marked as sent`() = runTest {
+    fun `after the deadline nothing is spent`() = runTest {
         server.enqueueJson(fixture("zai/reset_status.json"))
-        server.enqueueJson(fixture("zai/reset_status_week_only.json"))
 
         val late = ResetDeadline(FIXED_NOW) { FIXED_NOW + 1.seconds }
         val outcome = withContext(late) { redeem() }
 
         assertEquals(RedeemOutcome.Failed(QuotaErrorKind.Unknown), outcome)
         assertEquals(1, server.requestCount)
-        assertEquals(RedeemOutcome.NoCredit, redeem())
     }
 
     @Test
@@ -289,151 +286,66 @@ class ZAiResetsTest {
     }
 
     @Test
-    fun `a lost answer is retried with the same key, even once the pool is empty`() = runTest {
-        server.enqueueJson(fixture("zai/reset_status.json"))
-        server.enqueueStatus(502)
-        assertEquals(RedeemOutcome.Failed(QuotaErrorKind.Unknown), redeem())
-
-        // The first use emptied the pool after all. The retry must reach the server, which
-        // recognises the key, instead of answering "no credit" for a reset that worked.
-        server.enqueueJson(fixture("zai/reset_status_week_only.json"))
-        server.enqueueJson(used())
-        server.enqueueJson(ok)
-        assertEquals(RedeemOutcome.Success(resetsLeft = 0), redeem())
-
-        val use = requests()[3]
-        assertEquals("/api/v1/coding-plan/reset/use", use.target)
-        assertTrue(use.body?.utf8().orEmpty().contains(""""idempotency_key":"key-1""""))
-    }
-
-    @Test
-    fun `a key that reached use is retried after a restart, even once the pool is empty`() =
-        runTest {
-            val disk = MemoryAttemptTargetStore()
-            resets = zAiResets(disk)
-            server.enqueueJson(fixture("zai/reset_status.json"))
-            server.enqueueStatus(502)
-            assertEquals(RedeemOutcome.Failed(QuotaErrorKind.Unknown), redeem())
-
-            // The process was stopped: only what was saved is left.
-            resets = zAiResets(disk)
-            server.enqueueJson(fixture("zai/reset_status_week_only.json"))
-            server.enqueueJson(used())
-            server.enqueueJson(ok)
-            assertEquals(RedeemOutcome.Success(resetsLeft = 0), redeem())
-            assertEquals("/api/v1/coding-plan/reset/use", requests()[3].target)
-        }
-
-    @Test
-    fun `a key whose mark cannot be saved never reaches use`() = runTest {
-        val failing =
-            object : AttemptTargetStore {
-                override fun load(): Map<String, String> = emptyMap()
-
-                override fun save(targets: Map<String, String>) =
-                    throw java.io.IOException("disk full")
-            }
-        resets = zAiResets(failing)
+    fun `preparing notes the limit, the next expiry and the count, and uses nothing`() = runTest {
         server.enqueueJson(fixture("zai/reset_status.json"))
 
-        assertEquals(RedeemOutcome.Failed(QuotaErrorKind.Unknown), redeem())
-        assertEquals(listOf("/api/v1/coding-plan/reset/status"), requests().map { it.target })
-    }
-
-    @Test
-    fun `a definite no is forgotten on disk too`() = runTest {
-        val disk = MemoryAttemptTargetStore()
-        resets = zAiResets(disk)
-        server.enqueueJson(fixture("zai/reset_status.json"))
-        server.enqueueJson(used("false"))
-        redeem()
-
-        resets = zAiResets(disk)
-        server.enqueueJson(fixture("zai/reset_status_week_only.json"))
-        assertEquals(RedeemOutcome.NoCredit, redeem())
-    }
-
-    @Test
-    fun `a retried key with resets still visible cannot say how many are left`() = runTest {
-        server.enqueueJson(fixture("zai/reset_status.json"))
-        server.enqueueJson("""{"code":0,"data":{}}""")
-        assertEquals(RedeemOutcome.Failed(QuotaErrorKind.Parse), redeem())
-
-        server.enqueueJson(fixture("zai/reset_status.json"))
-        server.enqueueJson(used())
-        server.enqueueJson(ok)
-        assertEquals(RedeemOutcome.Success(resetsLeft = null), redeem())
-    }
-
-    @Test
-    fun `a definite no forgets the attempt, so a retry on an empty pool is no credit`() = runTest {
-        server.enqueueJson(fixture("zai/reset_status.json"))
-        server.enqueueJson(used("false"))
-        assertEquals(RedeemOutcome.Failed(QuotaErrorKind.Unknown), redeem())
-
-        server.enqueueJson(fixture("zai/reset_status_week_only.json"))
-        assertEquals(RedeemOutcome.NoCredit, redeem())
-    }
-
-    @Test
-    fun `a quoted false is not a definite no`() = runTest {
-        server.enqueueJson(fixture("zai/reset_status.json"))
-        server.enqueueJson(used("\"false\""))
-        assertEquals(RedeemOutcome.Failed(QuotaErrorKind.Parse), redeem())
-
-        server.enqueueJson(fixture("zai/reset_status_week_only.json"))
-        server.enqueueJson(used())
-        server.enqueueJson(ok)
-        assertEquals(RedeemOutcome.Success(resetsLeft = 0), redeem())
-    }
-
-    @Test
-    fun `a refused sign-in asks for a new one and forgets a first attempt`() = runTest {
-        server.enqueueJson(fixture("zai/reset_status.json"))
-        server.enqueueStatus(401)
-        assertEquals(RedeemOutcome.SignInAgain, redeem())
-
-        server.enqueueJson(fixture("zai/reset_status_week_only.json"))
-        assertEquals(RedeemOutcome.NoCredit, redeem())
-    }
-
-    @Test
-    fun `a refusal on a retry keeps the earlier attempt's doubt`() = runTest {
-        server.enqueueJson(fixture("zai/reset_status.json"))
-        server.enqueueStatus(503)
-        assertEquals(RedeemOutcome.Failed(QuotaErrorKind.Unknown), redeem())
-        server.enqueueJson(fixture("zai/reset_status.json"))
-        server.enqueueStatus(401)
-        assertEquals(RedeemOutcome.SignInAgain, redeem())
-
-        server.enqueueJson(fixture("zai/reset_status_week_only.json"))
-        server.enqueueJson(used())
-        server.enqueueJson(ok)
-        assertEquals(RedeemOutcome.Success(resetsLeft = 0), redeem())
-    }
-
-    @Test
-    fun `rate limiting keeps the attempt`() = runTest {
-        server.enqueueJson(fixture("zai/reset_status.json"))
-        server.enqueue(
-            jsonResponse("").newBuilder().code(429).addHeader("Retry-After", "30").build(),
+        assertEquals(
+            ResetPreparation.Ready(
+                ResetTarget(
+                    "five_hour",
+                    expiresAt = Instant.parse("2026-04-05T12:00:00Z"),
+                    availableBefore = 2,
+                ),
+            ),
+            resets.prepare(credentials(), "five_hour", "key-1"),
         )
-        assertEquals(RedeemOutcome.RateLimited(FIXED_NOW + 30.seconds), redeem())
+        assertEquals(1, server.requestCount)
+    }
 
-        server.enqueueJson(fixture("zai/reset_status_week_only.json"))
-        server.enqueueJson(used())
-        server.enqueueJson(ok)
-        assertEquals(RedeemOutcome.Success(resetsLeft = 0), redeem())
+    /** What the server answers to the use, and what that says about the reset. */
+    private suspend fun answered(use: MockResponse): RedeemOutcome {
+        server.enqueueJson(fixture("zai/reset_status.json"))
+        server.enqueue(use)
+        return redeem()
     }
 
     @Test
-    fun `an attempt belongs to its pool`() = runTest {
-        server.enqueueJson(fixture("zai/reset_status.json"))
-        server.enqueueStatus(502)
-        assertEquals(RedeemOutcome.Failed(QuotaErrorKind.Unknown), redeem(pool = "five_hour"))
+    fun `only a clear no says that nothing was used`() = runTest {
+        val rateLimited =
+            jsonResponse("").newBuilder().code(429).addHeader("Retry-After", "30").build()
 
-        server.enqueueJson(fixture("zai/reset_status_empty.json"))
-        assertEquals(RedeemOutcome.NoCredit, redeem(pool = "week"))
+        assertEquals(
+            RedeemOutcome.Failed(QuotaErrorKind.Unknown),
+            answered(jsonResponse(used("false"))),
+        )
+        assertEquals(RedeemOutcome.SignInAgain, answered(MockResponse(code = 401)))
+        assertEquals(RedeemOutcome.SignInAgain, answered(MockResponse(code = 403)))
+        assertEquals(RedeemOutcome.RateLimited(FIXED_NOW + 30.seconds), answered(rateLimited))
+    }
+
+    @Test
+    fun `any other answer may have used the reset`() = runTest {
+        listOf(
+                MockResponse(code = 502),
+                jsonResponse("not json"),
+                jsonResponse("""{"code":0,"data":{}}"""),
+                jsonResponse("""{"code":2007,"msg":"dependency failed"}"""),
+                // Only a plain JSON false is a no.
+                jsonResponse(used("\"false\"")),
+            )
+            .forEachIndexed { index, use ->
+                assertEquals(RedeemOutcome.Unconfirmed, answered(use), "case $index")
+            }
+    }
+
+    @Test
+    fun `the request that uses a reset is never repeated by the HTTP client`() = runTest {
+        val http = FakeQuotaHttpClient { QuotaHttpResponse(500) }
+        val fake = ZAiResets(http, clock, log, zCodeHost = "https://zcode.test")
+
+        fake.send(credentials(), ResetTarget("week", expiresAt = null), "key-1")
+
+        assertTrue(http.requests.single().sendOnce)
     }
 
     @Test

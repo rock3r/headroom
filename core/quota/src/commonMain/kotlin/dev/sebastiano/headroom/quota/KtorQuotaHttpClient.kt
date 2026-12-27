@@ -1,6 +1,7 @@
 package dev.sebastiano.headroom.quota
 
 import io.ktor.client.HttpClient
+import io.ktor.client.HttpClientConfig
 import io.ktor.client.call.HttpClientCall
 import io.ktor.client.engine.HttpClientEngineFactory
 import io.ktor.client.plugins.HttpSend
@@ -35,8 +36,11 @@ import kotlinx.io.IOException
  * Without an [httpClient], every instance shares one for the whole process: a Ktor client owns its
  * engine's threads and connections until it is closed, so one per instance would leak them.
  */
-public class KtorQuotaHttpClient(internal val httpClient: HttpClient = sharedHttpClient) :
-    QuotaHttpClient {
+public class KtorQuotaHttpClient(
+    internal val httpClient: HttpClient = sharedHttpClient,
+    /** Sends the requests with [QuotaHttpRequest.sendOnce]. */
+    private val sendOnceClient: HttpClient = sharedSendOnceClient,
+) : QuotaHttpClient {
 
     override suspend fun execute(request: QuotaHttpRequest): QuotaHttpResponse {
         val url = httpUrlOrNull(request.url) ?: throw IOException("Malformed request URL")
@@ -45,8 +49,9 @@ public class KtorQuotaHttpClient(internal val httpClient: HttpClient = sharedHtt
                 .firstOrNull { it.key.equals(HttpHeaders.ContentType, ignoreCase = true) }
                 ?.let { ContentType.parse(it.value) }
         val bytes = request.binaryBody?.bytes ?: request.body?.encodeToByteArray()
+        val client = if (request.sendOnce) sendOnceClient else httpClient
         val response =
-            httpClient.request(url) {
+            client.request(url) {
                 method = HttpMethod.parse(request.method)
                 request.timeout?.let { timeout { requestTimeoutMillis = it.inWholeMilliseconds } }
                 headers {
@@ -85,6 +90,16 @@ public class KtorQuotaHttpClient(internal val httpClient: HttpClient = sharedHtt
 
         private val sharedHttpClient: HttpClient by lazy { defaultHttpClient() }
 
+        private val sharedSendOnceClient: HttpClient by lazy {
+            HttpClient(sendOnceHttpEngine) { configure() }
+        }
+
+        private fun HttpClientConfig<*>.configure() {
+            expectSuccess = false
+            followRedirects = false
+            install(HttpTimeout) { requestTimeoutMillis = DEFAULT_TIMEOUT.inWholeMilliseconds }
+        }
+
         private const val MAX_REDIRECTS = 20
         private val REDIRECTS = setOf(300, 301, 302, 303, 307, 308)
         private val KEEPS_METHOD = setOf(307, 308)
@@ -95,13 +110,7 @@ public class KtorQuotaHttpClient(internal val httpClient: HttpClient = sharedHtt
          * redirects as OkHttp did, for every method: Ktor only follows them for GET and HEAD.
          */
         public fun defaultHttpClient(): HttpClient =
-            HttpClient(platformHttpEngine) {
-                    expectSuccess = false
-                    followRedirects = false
-                    install(HttpTimeout) {
-                        requestTimeoutMillis = DEFAULT_TIMEOUT.inWholeMilliseconds
-                    }
-                }
+            HttpClient(platformHttpEngine) { configure() }
                 .apply {
                     plugin(HttpSend).intercept { request ->
                         followRedirects(request, execute(request))
@@ -170,3 +179,6 @@ public class KtorQuotaHttpClient(internal val httpClient: HttpClient = sharedHtt
  * `ServiceLoader`, so a minified Android build keeps it.
  */
 internal expect val platformHttpEngine: HttpClientEngineFactory<*>
+
+/** The [platformHttpEngine], set up so that it never sends a request a second time by itself. */
+internal expect val sendOnceHttpEngine: HttpClientEngineFactory<*>

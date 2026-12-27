@@ -22,14 +22,15 @@ public data class UnusedReset(
     public fun isKnownAs(key: String): Boolean {
         val expiry = key.substringAfterLast('/').toLongOrNull() ?: return false
         return key.substringBeforeLast('/') == this.key.substringBeforeLast('/') &&
-            (Instant.fromEpochMilliseconds(expiry) - expiresAt).absoluteValue < SAME_EXPIRY
-    }
-
-    private companion object {
-        /** Some providers give the time left, so the moment differs a little from sync to sync. */
-        val SAME_EXPIRY = 1.minutes
+            Instant.fromEpochMilliseconds(expiry).isSameExpiryAs(expiresAt)
     }
 }
+
+/** Some providers give the time left, so the moment differs a little from sync to sync. */
+public fun Instant.isSameExpiryAs(other: Instant): Boolean =
+    (this - other).absoluteValue < SAME_EXPIRY
+
+private val SAME_EXPIRY = 1.minutes
 
 /** A limit ran out, and a reset from [pool] would let the user go on. */
 public data class ResetOffer(

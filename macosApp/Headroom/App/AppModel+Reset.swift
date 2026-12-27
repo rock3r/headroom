@@ -33,7 +33,7 @@ extension AppModel {
     /// The flow ended in a way that the user can still act on, so it must not be lost by accident.
     private var isUnfinished: Bool {
         guard let finished = redeemStep as? RedeemUiFinished else { return false }
-        return finished.canCheckAgain || finished.canTryAgain
+        return finished.canCheckAgain || finished.canTryAgain || finished.canUseAnother
     }
 
     func startReset(accountId: String, askForMore: Bool) {

@@ -74,13 +74,13 @@ internal class ZCodeResetApi(
         return status
     }
 
-    /** `POST …/use`: uses one card of [type], idempotent on [attemptKey]. */
+    /** `POST …/use`: uses one card of [type]. [leftAfterUse] is how many are left then. */
     suspend fun use(
         signIn: ZCodeSignIn.Ready,
         type: ZCodeResetType,
         attemptKey: String,
-        isReplay: Boolean,
-    ): ZCodeUse {
+        leftAfterUse: Int?,
+    ): RedeemOutcome {
         val call = ResetCall(log, Provider.ZAi, "use", useUrl)
         val body =
             JsonObject(
@@ -90,25 +90,17 @@ internal class ZCodeResetApi(
                     ),
                 )
                 .toString()
-        val answer = send(call, post(signIn, useUrl, body))
+        val answer = send(call, post(signIn, useUrl, body).copy(sendOnce = true))
         val outcome =
             when (answer) {
-                is Envelope.Ok -> used(answer, call)
+                is Envelope.Ok -> used(answer, call, leftAfterUse)
                 is Envelope.Http ->
-                    when (answer.status) {
-                        HTTP_UNAUTHORIZED,
-                        HTTP_FORBIDDEN -> ZCodeUse.Refused
-                        HTTP_TOO_MANY_REQUESTS ->
-                            ZCodeUse.RateLimited(retryAfter(answer.headers, clock.now()))
-                        else -> ZCodeUse.Failed(QuotaErrorKind.Unknown)
-                    }
-                Envelope.Unreachable -> ZCodeUse.Failed(QuotaErrorKind.Network)
-                is Envelope.Business -> ZCodeUse.Failed(QuotaErrorKind.Unknown)
-                is Envelope.Malformed -> ZCodeUse.Failed(QuotaErrorKind.Parse)
+                    sendOutcomeFor(answer.status, retryAfter(answer.headers, clock.now()))
+                Envelope.Unreachable,
+                is Envelope.Business,
+                is Envelope.Malformed -> RedeemOutcome.Unconfirmed
             }
-        call.done(
-            "${answer.summary}, ${type.wireValue}, key $attemptKey, replay $isReplay: $outcome",
-        )
+        call.done("${answer.summary}, ${type.wireValue}, key $attemptKey: $outcome")
         return outcome
     }
 
@@ -175,15 +167,16 @@ internal class ZCodeResetApi(
         return ask
     }
 
-    private fun used(answer: Envelope.Ok, call: ResetCall): ZCodeUse {
+    private fun used(answer: Envelope.Ok, call: ResetCall, leftAfterUse: Int?): RedeemOutcome {
         val used = answer.data["used"] as? JsonPrimitive
         return when {
-            used?.booleanOrNull == true -> ZCodeUse.Used
+            used?.booleanOrNull == true -> RedeemOutcome.Success(leftAfterUse)
             // Only a plain JSON false proves that nothing was used.
-            used != null && !used.isString && used.booleanOrNull == false -> ZCodeUse.NotUsed
+            used != null && !used.isString && used.booleanOrNull == false ->
+                RedeemOutcome.Failed(QuotaErrorKind.Unknown)
             else -> {
                 call.unreadable("data.used", answer.body)
-                ZCodeUse.Failed(QuotaErrorKind.Parse)
+                RedeemOutcome.Unconfirmed
             }
         }
     }
@@ -347,35 +340,5 @@ internal sealed interface ZCodeStatus {
             Unreachable -> RedeemOutcome.Failed(QuotaErrorKind.Network)
             Unreadable -> RedeemOutcome.Failed(QuotaErrorKind.Parse)
             Failed -> RedeemOutcome.Failed(QuotaErrorKind.Unknown)
-        }
-}
-
-/** What the use call returned. */
-internal sealed interface ZCodeUse {
-    data object Used : ZCodeUse
-
-    /** The server answered `used: false`: nothing was used. */
-    data object NotUsed : ZCodeUse
-
-    /** HTTP 401 or 403: refused before the redeem, so nothing was used. */
-    data object Refused : ZCodeUse
-
-    data class RateLimited(val retryAfter: Instant?) : ZCodeUse
-
-    /** The answer was lost or unreadable: the card may have been used. */
-    data class Failed(val kind: QuotaErrorKind) : ZCodeUse
-
-    /** True when this try certainly used nothing. */
-    val isDefiniteNo: Boolean
-        get() = this == NotUsed || this == Refused
-
-    /** The redeem's outcome, with [resetsLeft] for a card that was used. */
-    fun toOutcome(resetsLeft: Int?): RedeemOutcome =
-        when (this) {
-            Used -> RedeemOutcome.Success(resetsLeft)
-            NotUsed -> RedeemOutcome.Failed(QuotaErrorKind.Unknown)
-            Refused -> RedeemOutcome.SignInAgain
-            is RateLimited -> RedeemOutcome.RateLimited(retryAfter)
-            is Failed -> RedeemOutcome.Failed(kind)
         }
 }

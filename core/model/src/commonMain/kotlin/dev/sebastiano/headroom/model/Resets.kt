@@ -1,14 +1,10 @@
 package dev.sebastiano.headroom.model
 
 import kotlin.jvm.JvmInline
-import kotlin.time.Clock
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
-import kotlinx.atomicfu.locks.SynchronizedObject
-import kotlinx.atomicfu.locks.synchronized
 
 /**
  * Which limits a reset restores. A provider names them by window id ([windowIds], as Claude's
@@ -71,6 +67,16 @@ public fun Provider.canRedeemResets(): Boolean =
         Provider.Claude -> true
         else -> false
     }
+
+/**
+ * True when an attempt whose answer never came can be sent again. That is safe for Codex only: its
+ * request names one credit, and the server answers a key it knows with `already_redeemed`. We do
+ * not know for how long Claude and Z.AI remember a key, and Grok takes none.
+ */
+public fun Provider.canSendResetAgain(): Boolean = this == Provider.Codex
+
+/** True when Headroom can find out later whether an attempt used its reset. */
+public fun Provider.canCheckReset(): Boolean = this == Provider.Claude || this == Provider.Grok
 
 /** Whether a pool's reset can be used now, and if not, why not. */
 public enum class ResetPoolStatus {
@@ -178,10 +184,8 @@ public data class ResetAvailability(
 }
 
 /**
- * The idempotency key of one redeem attempt. It is minted when the user confirms, and a retry of
- * that attempt sends the same key, so a request that reached the provider but lost its answer never
- * uses a second reset. [ResetAttemptMemory] keeps it for a while, for a retry after the sheet
- * closes.
+ * The idempotency key of one redeem attempt. It is minted when the user confirms, and saved with
+ * the attempt: see [ResetAttempts].
  */
 @JvmInline
 public value class ResetAttemptKey(public val value: String) {
@@ -190,7 +194,10 @@ public value class ResetAttemptKey(public val value: String) {
     }
 }
 
-/** What a redeem did. Every provider's answer maps to one of these. */
+/**
+ * What a redeem did. Every provider's answer maps to one of these. [Success] used a reset,
+ * [Unconfirmed] may have used one, and all the others used none.
+ */
 public sealed interface RedeemOutcome {
     /**
      * The limits were reset. [resetsLeft] is how many resets remain, when the provider says.
@@ -212,8 +219,8 @@ public sealed interface RedeemOutcome {
     public data object Ineligible : RedeemOutcome
 
     /**
-     * The provider did not confirm the reset. It may have worked: the app keeps the key and checks
-     * the status again, rather than sending the reset again.
+     * The provider did not confirm the reset, so it may have been used. The attempt stays open, and
+     * the account uses no other reset until it is settled or the user gives up on it.
      */
     public data object Unconfirmed : RedeemOutcome
 
@@ -223,13 +230,13 @@ public sealed interface RedeemOutcome {
     /** The provider no longer accepts the sign-in (HTTP 401 or 403). */
     public data object SignInAgain : RedeemOutcome
 
-    /** The attempt failed before the provider answered. It can be tried again with the same key. */
+    /** The attempt failed, and it is certain that nothing was used. */
     public data class Failed(val kind: QuotaErrorKind) : RedeemOutcome
 
     /** The account or its provider cannot use resets. */
     public data object Unsupported : RedeemOutcome
 
-    /** True when the attempt ended for good: its key must not be sent again. */
+    /** True when trying the same again would not help. */
     public val isSettled: Boolean
         get() = this !is Failed && this !is RateLimited && this != Unconfirmed
 }
@@ -258,12 +265,25 @@ public interface ResetProvider {
     /** The resets [account] can use, or null when its provider has no resets at all. */
     public suspend fun availability(account: Account): ResetAvailability?
 
-    /** Uses one reset of the pool [poolId]. A retry of the same attempt passes the same key. */
+    /**
+     * Uses one reset of the pool [poolId]. With the key of the account's [openAttempt], it sends
+     * that attempt again, for the same reset. With any other key it is refused while an attempt is
+     * open.
+     */
     public suspend fun redeem(
         account: Account,
         poolId: String,
         attemptKey: ResetAttemptKey,
     ): RedeemOutcome
+
+    /** The attempt of [account] whose answer never came, or null. */
+    public fun openAttempt(account: Account): ResetAttempt? = null
+
+    /**
+     * Gives up on an open attempt, so the account can use another reset. The one it was for may be
+     * gone.
+     */
+    public fun closeAttempt(account: Account, attemptKey: ResetAttemptKey) {}
 
     /**
      * Reads the status again after an [RedeemOutcome.Unconfirmed] attempt, and says what that
@@ -319,81 +339,11 @@ public class ResetProviders(private val byProvider: Map<Provider, ResetProvider>
         attemptKey: ResetAttemptKey,
     ): RedeemOutcome = of(account).check(account, poolId, attemptKey)
 
+    override fun openAttempt(account: Account): ResetAttempt? = of(account).openAttempt(account)
+
+    override fun closeAttempt(account: Account, attemptKey: ResetAttemptKey) {
+        of(account).closeAttempt(account, attemptKey)
+    }
+
     override suspend fun askForMore(account: Account): AskOutcome = of(account).askForMore(account)
-}
-
-/** One unsettled redeem attempt, as [ResetAttemptStore] keeps it. It holds no secret. */
-public data class ResetAttempt(
-    val accountId: String,
-    val poolId: String,
-    val key: String,
-    val at: Instant,
-)
-
-/** Keeps the unsettled attempts across process restarts. Reads and writes must be quick. */
-public interface ResetAttemptStore {
-    public fun load(): List<ResetAttempt>
-
-    public fun save(attempts: List<ResetAttempt>)
-
-    public companion object {
-        /** Keeps nothing: the attempts live only as long as the process. */
-        public val None: ResetAttemptStore =
-            object : ResetAttemptStore {
-                override fun load(): List<ResetAttempt> = emptyList()
-
-                override fun save(attempts: List<ResetAttempt>) = Unit
-            }
-    }
-}
-
-/**
- * Remembers the key of each unsettled attempt, per account and pool, for [lifetime]. A new
- * confirmation within that time sends the same key, so closing the sheet after a failure and trying
- * again later, even after the app was stopped, still cannot use two resets. [store] keeps the keys
- * across restarts: only the account, the pool, the key and the time.
- */
-public class ResetAttemptMemory(
-    private val clock: () -> Instant = Clock.System::now,
-    private val lifetime: (Provider) -> Duration = { DEFAULT_LIFETIME },
-    private val store: ResetAttemptStore = ResetAttemptStore.None,
-) {
-    private val lock = SynchronizedObject()
-    private val keys: MutableMap<Pair<String, String>, ResetAttempt> by lazy {
-        store.load().associateBy { it.accountId to it.poolId }.toMutableMap()
-    }
-
-    /** The key of an unsettled attempt on this pool that is still fresh, or null. */
-    public fun recall(account: Account, poolId: String): ResetAttemptKey? =
-        synchronized(lock) {
-            val attempt = keys[account.id to poolId] ?: return null
-            ResetAttemptKey(attempt.key).takeIf { isFresh(attempt, account.provider) }
-        }
-
-    public fun remember(account: Account, poolId: String, key: ResetAttemptKey) {
-        synchronized(lock) {
-            keys[account.id to poolId] = ResetAttempt(account.id, poolId, key.value, clock())
-            persist()
-        }
-    }
-
-    public fun forget(account: Account, poolId: String) {
-        synchronized(lock) { if (keys.remove(account.id to poolId) != null) persist() }
-    }
-
-    /** Saves the attempts that are still fresh, and drops the rest. */
-    private fun persist() {
-        keys.values.removeAll { !isFresh(it, provider = null) }
-        store.save(keys.values.toList())
-    }
-
-    private fun isFresh(attempt: ResetAttempt, provider: Provider?): Boolean {
-        val age = clock() - attempt.at
-        val limit = provider?.let(lifetime) ?: DEFAULT_LIFETIME
-        return age < limit
-    }
-
-    public companion object {
-        public val DEFAULT_LIFETIME: Duration = 10.minutes
-    }
 }

@@ -151,7 +151,10 @@ private struct ConfirmStep: View {
     }
 
     private var warning: LocalizedStringKey? {
-        switch step.pool.status {
+        if step.mayHaveUsedOne, step.pool.canUseNow {
+            return "Your last spare reset was never confirmed, so it may have been used. This could be a second one."
+        }
+        return switch step.pool.status {
         case "waitingForLimit": "You can use this spare reset once you reach a limit. You are not at a limit now."
         case "notUsableYet": "\(account.providerName) does not let you use this spare reset yet. Try again later."
         default: step.pool.anyTime ? "You are not at a limit yet, but you can use it now." : nil
@@ -200,6 +203,9 @@ private struct FinishedStep: View {
                 }
                 if step.outcome == "noCredit", account.resets?.canAskForMore == true {
                     Button("Ask for a Spare Reset") { model.startReset(accountId: account.id, askForMore: true) }
+                }
+                if step.canUseAnother {
+                    Button("Use Another…", action: model.headroom.resets.redeem.useAnother)
                 }
                 if step.canTryAgain {
                     Button("Try Again", action: model.headroom.resets.redeem.tryAgain)

@@ -18,6 +18,7 @@ kotlin {
             api(projects.core.auth)
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.kotlinx.serialization.json)
+            implementation(libs.kotlinx.atomicfu)
             implementation(libs.androidx.room.runtime)
             api(libs.androidx.datastore.preferences.core)
             api(libs.kotlinx.io.core)

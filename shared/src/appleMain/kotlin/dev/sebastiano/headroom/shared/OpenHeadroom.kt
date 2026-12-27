@@ -4,11 +4,10 @@ import dev.sebastiano.headroom.auth.AuthMethods
 import dev.sebastiano.headroom.data.account.AccountQuotaFetcher
 import dev.sebastiano.headroom.data.account.SyncedResetProvider
 import dev.sebastiano.headroom.data.openHeadroomStorage
-import dev.sebastiano.headroom.data.prefs.FileAttemptTargetStore
 import dev.sebastiano.headroom.data.prefs.FileResetAttemptStore
 import dev.sebastiano.headroom.model.AppSettings
 import dev.sebastiano.headroom.model.QuotaDisplay
-import dev.sebastiano.headroom.model.ResetAttemptMemory
+import dev.sebastiano.headroom.model.ResetAttempts
 import dev.sebastiano.headroom.quota.QuotaFetchers
 import dev.sebastiano.headroom.quota.ResetClients
 import dev.sebastiano.headroom.signin.AuthSignInSteps
@@ -39,14 +38,9 @@ private fun openHeadroom(
 ): Headroom {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     val storage = openHeadroomStorage(directory, scope, defaults)
-    val folder = directory.toPath()
     val tokenStore = SecureTokenStore(secrets)
     val authMethods = AuthMethods()
-    val clients =
-        ResetClients.create(
-            zAiReachedUse = FileAttemptTargetStore(folder / "zai-reached-use.json"),
-            grokPinnedTokens = FileAttemptTargetStore(folder / "grok-pinned-tokens.json"),
-        )
+    val clients = ResetClients.create()
     val fetchers = QuotaFetchers.create()
     val fetcher =
         AccountQuotaFetcher(
@@ -71,9 +65,12 @@ private fun openHeadroom(
                     accounts = { repository.current() },
                     fetcher = fetcher,
                     clients = clients,
+                    attempts =
+                        ResetAttempts(
+                            store =
+                                FileResetAttemptStore(directory.toPath() / "reset-attempts.json"),
+                        ),
                 ),
-            resetMemory =
-                ResetAttemptMemory(store = FileResetAttemptStore(folder / "reset-attempts.json")),
             quotaFetchers = fetchers,
             startZCode = { AuthSignInSteps(authMethods).startZCode() },
             startCursor = { AuthSignInSteps(authMethods).startCursor() },

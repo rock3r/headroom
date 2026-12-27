@@ -28,6 +28,9 @@ struct RedeemConfirm: View {
             if step.pool.expiryLines.count > 1 {
                 ExpiryList(lines: step.pool.expiryLines)
             }
+            if step.mayHaveUsedOne {
+                RedeemWarning(text: "Your last reset was never confirmed, so it may have been used. This could be a second one.")
+            }
             if step.pool.anyTime {
                 RedeemWarning(text: "You can use this reset before you reach a limit. It cannot be undone.")
             }

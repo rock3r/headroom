@@ -6,7 +6,6 @@ import dev.sebastiano.headroom.data.account.SignInManager
 import dev.sebastiano.headroom.model.AlertPreferences
 import dev.sebastiano.headroom.model.NoResets
 import dev.sebastiano.headroom.model.Provider
-import dev.sebastiano.headroom.model.ResetAttemptMemory
 import dev.sebastiano.headroom.model.ResetEventLog
 import dev.sebastiano.headroom.model.ResetProvider
 import dev.sebastiano.headroom.model.SettingsRepository
@@ -42,7 +41,6 @@ internal class HeadroomParts(
     val alerts: AlertPreferences,
     val resetEvents: ResetEventLog = ResetEventLog.None,
     val resetProvider: ResetProvider = NoResets,
-    val resetMemory: ResetAttemptMemory = ResetAttemptMemory(),
     val quotaFetchers: QuotaFetchers? = null,
     val startZCode: suspend () -> DeviceSession = { error("No ZCode sign-in here") },
     val startCursor: suspend () -> DeviceSession = { error("No Cursor sign-in here") },
@@ -103,7 +101,6 @@ internal constructor(parts: HeadroomParts, private val scope: CoroutineScope) {
             sources = sources,
             overview = overview(),
             provider = parts.resetProvider,
-            memory = parts.resetMemory,
             events = parts.resetEvents,
             scope = scope,
             clock = clock,

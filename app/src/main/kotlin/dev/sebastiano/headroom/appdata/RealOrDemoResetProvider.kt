@@ -3,6 +3,7 @@ package dev.sebastiano.headroom.appdata
 import dev.sebastiano.headroom.model.Account
 import dev.sebastiano.headroom.model.AskOutcome
 import dev.sebastiano.headroom.model.RedeemOutcome
+import dev.sebastiano.headroom.model.ResetAttempt
 import dev.sebastiano.headroom.model.ResetAttemptKey
 import dev.sebastiano.headroom.model.ResetAvailability
 import dev.sebastiano.headroom.model.ResetProvider
@@ -33,6 +34,12 @@ class RealOrDemoResetProvider(
         poolId: String,
         attemptKey: ResetAttemptKey,
     ): RedeemOutcome = of(account).check(account, poolId, attemptKey)
+
+    override fun openAttempt(account: Account): ResetAttempt? = of(account).openAttempt(account)
+
+    override fun closeAttempt(account: Account, attemptKey: ResetAttemptKey) {
+        of(account).closeAttempt(account, attemptKey)
+    }
 
     override suspend fun askForMore(account: Account): AskOutcome = of(account).askForMore(account)
 }

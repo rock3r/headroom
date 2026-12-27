@@ -167,6 +167,9 @@ internal fun Confirm(
         if (expiryLines(pool).size > 1) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) { ExpiryList(pool, formatter) }
         }
+        if (step.mayHaveUsedOne) {
+            Warning(stringResource(R.string.redeem_may_have_used_one))
+        }
         if (pool.timing == ResetTiming.AnyTime) {
             Warning(stringResource(R.string.redeem_any_time))
         }

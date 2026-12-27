@@ -4,7 +4,9 @@ import dev.sebastiano.headroom.model.QuotaErrorKind
 import dev.sebastiano.headroom.model.RedeemOutcome
 import dev.sebastiano.headroom.model.ResetDeadline
 import dev.sebastiano.headroom.model.ResetScope
+import dev.sebastiano.headroom.model.ResetTarget
 import dev.sebastiano.headroom.model.WindowKind
+import java.io.IOException
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
@@ -132,32 +134,59 @@ class CodexResetsTest {
     }
 
     @Test
-    fun `a retry of the same attempt addresses the same credit`() = runTest {
+    fun `preparing chooses the soonest-expiring credit and uses nothing`() = runTest {
         server.enqueueJson(fixture("codex/reset_credits.json"))
-        server.enqueueStatus(502)
-        server.enqueueJson("""{"code":"already_redeemed"}""")
 
-        assertEquals(RedeemOutcome.Failed(QuotaErrorKind.Unknown), redeem())
-        assertEquals(RedeemOutcome.Success(resetsLeft = null, replayed = true), redeem())
+        val prepared = resets.prepare(credentials(), "codex", "key-1")
 
-        val consumes = requests().filter { it.method == "POST" }
-        assertEquals(2, consumes.size)
-        consumes.forEach {
-            assertEquals(
-                """{"redeem_request_id":"key-1","credit_id":"RateLimitResetCredit_soon"}""",
-                it.body?.utf8(),
-            )
-        }
+        assertEquals(
+            ResetPreparation.Ready(
+                ResetTarget(
+                    "RateLimitResetCredit_soon",
+                    expiresAt = Instant.parse("2026-04-05T23:58:50.843110Z"),
+                    availableBefore = 2,
+                ),
+            ),
+            prepared,
+        )
+        assertEquals(listOf("GET"), requests().map { it.method })
     }
 
     @Test
-    fun `without a readable list the consume lets the server pick`() = runTest {
+    fun `sending again names the same credit, without reading the list`() = runTest {
+        val target = ResetTarget("credit-a", expiresAt = null, availableBefore = 2)
+        server.enqueueStatus(502)
+        server.enqueueJson("""{"code":"already_redeemed"}""")
+
+        assertEquals(RedeemOutcome.Unconfirmed, resets.send(credentials(), target, "key-1"))
+        assertEquals(
+            RedeemOutcome.Success(resetsLeft = null, replayed = true),
+            resets.send(credentials(), target, "key-1"),
+        )
+
+        val sent = requests().map { it.body?.utf8() }
+        assertEquals(List(2) { """{"redeem_request_id":"key-1","credit_id":"credit-a"}""" }, sent)
+    }
+
+    @Test
+    fun `without a readable list nothing is sent`() = runTest {
         server.enqueueStatus(500)
-        server.enqueueJson("""{"code":"reset"}""")
+        server.enqueueJson("""{"credits":"nope"}""")
+        server.enqueueStatus(401)
 
-        assertEquals(RedeemOutcome.Success(resetsLeft = null), redeem())
+        assertEquals(RedeemOutcome.Failed(QuotaErrorKind.Unknown), redeem())
+        assertEquals(RedeemOutcome.Failed(QuotaErrorKind.Parse), redeem())
+        assertEquals(RedeemOutcome.SignInAgain, redeem())
 
-        assertEquals("""{"redeem_request_id":"key-1"}""", requests().last().body?.utf8())
+        assertEquals(listOf("GET", "GET", "GET"), requests().map { it.method })
+    }
+
+    @Test
+    fun `an empty list is no credit, and nothing is sent`() = runTest {
+        server.enqueueJson(fixture("codex/reset_credits_none.json"))
+
+        assertEquals(RedeemOutcome.NoCredit, redeem())
+        assertEquals(1, server.requestCount)
     }
 
     @Test
@@ -166,10 +195,10 @@ class CodexResetsTest {
             mapOf(
                 "nothing_to_reset" to RedeemOutcome.NothingToReset,
                 "no_credit" to RedeemOutcome.NoCredit,
-                "something_new" to RedeemOutcome.Failed(QuotaErrorKind.Unknown),
+                "something_new" to RedeemOutcome.Unconfirmed,
             )
         expected.forEach { (code, outcome) ->
-            server.enqueueJson(fixture("codex/reset_credits_none.json"))
+            server.enqueueJson(fixture("codex/reset_credits.json"))
             server.enqueueJson("""{"code":"$code"}""")
 
             assertEquals(outcome, redeem("key-$code"), code)
@@ -184,11 +213,12 @@ class CodexResetsTest {
                 MockResponse(code = 403) to RedeemOutcome.SignInAgain,
                 MockResponse.Builder().code(429).addHeader("Retry-After", "30").build() to
                     RedeemOutcome.RateLimited(FIXED_NOW + 30.seconds),
-                MockResponse(code = 500) to RedeemOutcome.Failed(QuotaErrorKind.Unknown),
-                jsonResponse("not json") to RedeemOutcome.Failed(QuotaErrorKind.Parse),
+                MockResponse(code = 500) to RedeemOutcome.Unconfirmed,
+                MockResponse(code = 409) to RedeemOutcome.Unconfirmed,
+                jsonResponse("not json") to RedeemOutcome.Unconfirmed,
             )
         expected.forEachIndexed { index, (response, outcome) ->
-            server.enqueueJson(fixture("codex/reset_credits_none.json"))
+            server.enqueueJson(fixture("codex/reset_credits.json"))
             server.enqueue(response)
 
             assertEquals(outcome, redeem("key-$index"), "case $index")
@@ -210,17 +240,22 @@ class CodexResetsTest {
     }
 
     @Test
-    fun `a network error on consume can be tried again`() = runTest {
+    fun `a connection lost while sending may have used the reset`() = runTest {
         val failing =
-            CodexResets(
-                FakeQuotaHttpClient { throw java.io.IOException("reset") },
-                FIXED_CLOCK,
-                log,
-            )
+            CodexResets(FakeQuotaHttpClient { throw IOException("reset") }, FIXED_CLOCK, log)
+        val target = ResetTarget("credit-a", expiresAt = null)
 
-        val outcome = failing.redeem(credentials(), "codex", "key-1")
+        assertEquals(RedeemOutcome.Unconfirmed, failing.send(credentials(), target, "key-1"))
+    }
 
-        assertEquals(RedeemOutcome.Failed(QuotaErrorKind.Network), outcome)
+    @Test
+    fun `the request that uses a reset is never repeated by the HTTP client`() = runTest {
+        val http = FakeQuotaHttpClient { QuotaHttpResponse(200, body = """{"code":"reset"}""") }
+
+        CodexResets(http, FIXED_CLOCK, log)
+            .send(credentials(), ResetTarget("credit-a", expiresAt = null), "key-1")
+
+        assertTrue(http.requests.single().sendOnce)
     }
 }
 

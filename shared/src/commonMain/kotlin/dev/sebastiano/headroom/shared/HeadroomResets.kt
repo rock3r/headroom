@@ -8,7 +8,6 @@ import dev.sebastiano.headroom.model.RedeemIntent
 import dev.sebastiano.headroom.model.RedeemOutcome
 import dev.sebastiano.headroom.model.RedeemSession
 import dev.sebastiano.headroom.model.RedeemStep
-import dev.sebastiano.headroom.model.ResetAttemptMemory
 import dev.sebastiano.headroom.model.ResetEventLog
 import dev.sebastiano.headroom.model.ResetPool
 import dev.sebastiano.headroom.model.ResetProvider
@@ -89,11 +88,15 @@ public sealed interface RedeemUi {
 
     public data class ChoosePool(val pools: List<ResetPoolUi>) : RedeemUi
 
-    /** [keepsWeeklyDay] is true for Claude, whose weekly day does not move with a reset. */
+    /**
+     * [keepsWeeklyDay] is true for Claude, whose weekly day does not move with a reset. With
+     * [mayHaveUsedOne], the last attempt was never confirmed, so this could be a second reset.
+     */
     public data class Confirm(
         val pool: ResetPoolUi,
         val canGoBack: Boolean,
         val keepsWeeklyDay: Boolean,
+        val mayHaveUsedOne: Boolean,
     ) : RedeemUi
 
     public data class Resetting(val pool: ResetPoolUi) : RedeemUi
@@ -108,10 +111,12 @@ public sealed interface RedeemUi {
         val outcome: String,
         val resetsLeft: Int?,
         val retryAfterEpochSeconds: Long?,
-        /** Try the same attempt again: it reuses its key, so it can never use two resets. */
+        /** Nothing was used, or the same attempt can safely be sent again. */
         val canTryAgain: Boolean,
         /** Read the status of an attempt whose answer was lost, without sending it again. */
         val canCheckAgain: Boolean,
+        /** Give up on an unconfirmed attempt, and go on to another reset. */
+        val canUseAnother: Boolean,
     ) : RedeemUi
 
     public data object Asking : RedeemUi
@@ -151,7 +156,6 @@ internal constructor(
     private val sources: Sources,
     private val overview: Flow<OverviewUi>,
     provider: ResetProvider,
-    memory: ResetAttemptMemory,
     events: ResetEventLog,
     private val scope: CoroutineScope,
     clock: () -> Instant = Clock.System::now,
@@ -160,12 +164,10 @@ internal constructor(
     startCursor: suspend () -> DeviceSession,
     saveCursor: suspend (accountId: String, tokens: TokenSet) -> Unit,
 ) {
-    public val redeem: HeadroomRedeem =
-        HeadroomRedeem(sources, provider, memory, events, scope, clock)
+    public val redeem: HeadroomRedeem = HeadroomRedeem(sources, provider, events, scope, clock)
 
     /** Uses resets by itself, right before they expire. */
-    public val automatic: HeadroomAutoResets =
-        HeadroomAutoResets(sources, redeem, memory, scope, clock)
+    public val automatic: HeadroomAutoResets = HeadroomAutoResets(sources, redeem, scope, clock)
 
     public val zCode: HeadroomServiceSignIn =
         HeadroomServiceSignIn(ServiceSignIn("ZCode", startZCode, saveZCode, scope), scope)
@@ -227,8 +229,8 @@ internal constructor(
 }
 
 /**
- * The redeem sheet. A redeem goes through the same [RedeemSession] as on Android: one key per
- * attempt, kept in [memory] across restarts, so no path uses two resets. After a reset works, it is
+ * The redeem sheet. A redeem goes through the same [RedeemSession] as on Android, and each attempt
+ * is saved before it is sent, so no path uses two resets by mistake. After a reset works, it is
  * written to the reset history, and the account syncs [ResetRefresh.DELAY] later, when the provider
  * has applied it.
  */
@@ -237,7 +239,6 @@ public class HeadroomRedeem
 internal constructor(
     private val sources: Sources,
     provider: ResetProvider,
-    private val memory: ResetAttemptMemory,
     events: ResetEventLog,
     private val scope: CoroutineScope,
     private val clock: () -> Instant = Clock.System::now,
@@ -263,7 +264,10 @@ internal constructor(
     /** Calls [onChange] with the redeem step, until [Watch.cancel]. */
     public fun watch(onChange: (RedeemUi) -> Unit): Watch =
         scope.watch(
-            session.flatMapLatest { it?.step?.map(::ui) ?: flowOf(RedeemUi.Idle) },
+            session.flatMapLatest {
+                it?.step?.map { step -> ResetsMapping.step(step, keepsWeeklyDay, pools) }
+                    ?: flowOf(RedeemUi.Idle)
+            },
             onChange,
         )
 
@@ -311,7 +315,6 @@ internal constructor(
                     availability = availability,
                     provider = settling.of(state.account),
                     intent = if (askForMore) RedeemIntent.AskForMore else RedeemIntent.Use,
-                    memory = memory,
                 )
             session.value = redeem
             redeem.start()
@@ -338,6 +341,9 @@ internal constructor(
 
     public fun checkAgain(): Unit = run { it.checkAgain() }
 
+    /** Goes on to another reset, although the last attempt was never confirmed. */
+    public fun useAnother(): Unit = run { it.useAnother() }
+
     public fun ask(): Unit = run { it.ask() }
 
     /** Uses the reset a granted ask gave. */
@@ -356,22 +362,31 @@ internal constructor(
         val current = session.value ?: return
         scope.launch { if (session.value === current) action(current) }
     }
-
-    private fun ui(step: RedeemStep): RedeemUi =
-        when (step) {
-            is RedeemStep.ChoosePool -> RedeemUi.ChoosePool(step.pools.map(pools))
-            is RedeemStep.Confirm ->
-                RedeemUi.Confirm(pools(step.pool), step.canGoBack, keepsWeeklyDay)
-            is RedeemStep.Resetting -> RedeemUi.Resetting(pools(step.pool))
-            is RedeemStep.Checking -> RedeemUi.Checking(pools(step.pool))
-            is RedeemStep.Finished -> ResetsMapping.finished(step.outcome)
-            RedeemStep.Asking -> RedeemUi.Asking
-            is RedeemStep.Answered -> ResetsMapping.answered(step.answer)
-            RedeemStep.SignInRequired -> RedeemUi.SignInRequired
-        }
 }
 
 internal object ResetsMapping {
+    fun step(
+        step: RedeemStep,
+        keepsWeeklyDay: Boolean,
+        pools: (ResetPool) -> ResetPoolUi,
+    ): RedeemUi =
+        when (step) {
+            is RedeemStep.ChoosePool -> RedeemUi.ChoosePool(step.pools.map(pools))
+            is RedeemStep.Confirm ->
+                RedeemUi.Confirm(
+                    pools(step.pool),
+                    step.canGoBack,
+                    keepsWeeklyDay,
+                    step.mayHaveUsedOne,
+                )
+            is RedeemStep.Resetting -> RedeemUi.Resetting(pools(step.pool))
+            is RedeemStep.Checking -> RedeemUi.Checking(pools(step.pool))
+            is RedeemStep.Finished -> finished(step)
+            RedeemStep.Asking -> RedeemUi.Asking
+            is RedeemStep.Answered -> answered(step.answer)
+            RedeemStep.SignInRequired -> RedeemUi.SignInRequired
+        }
+
     /**
      * The Resets tab, as the Android Resets screen picks its rows: [peaks] gives how much of a
      * window was used at each of its past resets.
@@ -448,15 +463,18 @@ internal object ResetsMapping {
         return view.yourOrder.mapNotNull { byId[it] }
     }
 
-    fun finished(outcome: RedeemOutcome): RedeemUi.Finished =
-        RedeemUi.Finished(
+    fun finished(step: RedeemStep.Finished): RedeemUi.Finished {
+        val outcome = step.outcome
+        return RedeemUi.Finished(
             outcome = outcomeId(outcome),
             resetsLeft = (outcome as? RedeemOutcome.Success)?.resetsLeft,
             retryAfterEpochSeconds =
                 (outcome as? RedeemOutcome.RateLimited)?.retryAfter?.epochSeconds,
-            canTryAgain = outcome is RedeemOutcome.Failed || outcome is RedeemOutcome.RateLimited,
-            canCheckAgain = outcome == RedeemOutcome.Unconfirmed,
+            canTryAgain = step.canTryAgain,
+            canCheckAgain = step.canCheckAgain,
+            canUseAnother = step.canUseAnother,
         )
+    }
 
     fun answered(answer: AskOutcome): RedeemUi.Answered =
         RedeemUi.Answered(
@@ -472,7 +490,7 @@ internal object ResetsMapping {
             retryAfterEpochSeconds = (answer as? AskOutcome.NotYet)?.retryAfter?.epochSeconds,
         )
 
-    private fun outcomeId(outcome: RedeemOutcome): String =
+    fun outcomeId(outcome: RedeemOutcome): String =
         when (outcome) {
             is RedeemOutcome.Success -> "success"
             RedeemOutcome.NothingToReset -> "nothingToReset"

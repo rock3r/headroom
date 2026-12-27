@@ -53,7 +53,6 @@ import dev.sebastiano.headroom.model.RedeemIntent
 import dev.sebastiano.headroom.model.RedeemOutcome
 import dev.sebastiano.headroom.model.RedeemSession
 import dev.sebastiano.headroom.model.RedeemStep
-import dev.sebastiano.headroom.model.ResetAttemptMemory
 import dev.sebastiano.headroom.model.ResetAvailability
 import dev.sebastiano.headroom.model.ResetPool
 import dev.sebastiano.headroom.model.ResetProvider
@@ -74,6 +73,7 @@ const val REDEEM_SHEET_TAG: String = "redeem-sheet"
 const val REDEEM_CONFIRM_TAG: String = "redeem-confirm"
 const val REDEEM_TRY_AGAIN_TAG: String = "redeem-try-again"
 const val REDEEM_CHECK_AGAIN_TAG: String = "redeem-check-again"
+const val REDEEM_USE_ANOTHER_TAG: String = "redeem-use-another"
 
 fun poolChoiceTag(poolId: String): String = "redeem-pool-$poolId"
 
@@ -87,6 +87,8 @@ data class RedeemActions(
     val onUseNow: () -> Unit = {},
     val onSignIn: () -> Unit = {},
     val onCheckAgain: () -> Unit = {},
+    /** Go on to another reset, although the last attempt was never confirmed. */
+    val onUseAnother: () -> Unit = {},
     /** The provider no longer accepts the account's sign-in: open the accounts screen. */
     val onSignInAgain: () -> Unit = {},
     val onClose: () -> Unit = {},
@@ -107,7 +109,6 @@ fun RedeemSheet(
     intent: RedeemIntent,
     display: QuotaDisplay,
     formatter: ResetFormatter,
-    memory: ResetAttemptMemory,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     onSignInAgain: () -> Unit = {},
@@ -127,7 +128,7 @@ fun RedeemSheet(
     // session then picks the resets up: the sheet goes on to them instead of closing.
     val session =
         remember(account.id, intent, availability.requiresSignIn) {
-            RedeemSession(account, availability, provider, intent, memory)
+            RedeemSession(account, availability, provider, intent)
         }
     val step by session.step.collectAsStateWithLifecycle()
     val (busy, runStep) = rememberRedeemBusy(session, step, refreshing, onBusyChange)
@@ -149,6 +150,7 @@ fun RedeemSheet(
             onUseNow = { runStep { useNow() } },
             onSignIn = onSignIn ?: { stubNote = true },
             onCheckAgain = { runStep { checkAgain() } },
+            onUseAnother = { runStep { useAnother() } },
             // Z.AI's resets only use the ZCode sign-in, so that is the one to do again.
             onSignInAgain = onSignIn?.takeIf { account.provider == Provider.ZAi } ?: onSignInAgain,
             onClose = {

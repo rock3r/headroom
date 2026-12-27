@@ -266,7 +266,9 @@ enum Fixtures {
             Scene(name: "typical", model: model(typical, outlook: outlook("runningOut", typical[3], in: 9, roomiest: typical[1]))),
             Scene(name: "expanded", model: model(typical), configure: { $0.toggle(typical[0].id) }),
             Scene(name: "resets", model: model(typical), configure: { $0.toggle(typical[1].id) }),
-            resetScene("reset-confirm", RedeemUiConfirm(pool: resets(2).pools[0], canGoBack: false, keepsWeeklyDay: false)),
+            resetScene("reset-confirm", RedeemUiConfirm(pool: resets(2).pools[0], canGoBack: false, keepsWeeklyDay: false, mayHaveUsedOne: false)),
+            resetScene("reset-confirm-another", RedeemUiConfirm(pool: resets(2).pools[0], canGoBack: false, keepsWeeklyDay: false, mayHaveUsedOne: true)),
+            resetScene("reset-unconfirmed", RedeemUiFinished(outcome: "unconfirmed", resetsLeft: nil, retryAfterEpochSeconds: nil, canTryAgain: true, canCheckAgain: false, canUseAnother: true)),
             resetScene("reset-working", RedeemUiResetting(pool: resets(2).pools[0])),
             Scene(name: "reset-by-itself", model: model(typical), configure: { state in
                 state.toggle(typical[1].id)

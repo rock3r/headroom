@@ -15,8 +15,15 @@ public sealed interface RedeemStep {
     /** More than one pool has resets: the user picks which limit to reset. */
     public data class ChoosePool(val pools: List<ResetPool>) : RedeemStep
 
-    /** The user confirms the reset. [canGoBack] returns to the choice of pool. */
-    public data class Confirm(val pool: ResetPool, val canGoBack: Boolean) : RedeemStep
+    /**
+     * The user confirms the reset. [canGoBack] returns to the choice of pool. With
+     * [mayHaveUsedOne], the last attempt was never confirmed, so this could be a second reset.
+     */
+    public data class Confirm(
+        val pool: ResetPool,
+        val canGoBack: Boolean,
+        val mayHaveUsedOne: Boolean = false,
+    ) : RedeemStep
 
     /** The provider is resetting. The sheet cannot be closed now. */
     public data class Resetting(val pool: ResetPool) : RedeemStep
@@ -24,7 +31,19 @@ public sealed interface RedeemStep {
     /** The app reads the status of an unconfirmed attempt. The sheet cannot be closed now. */
     public data class Checking(val pool: ResetPool) : RedeemStep
 
-    public data class Finished(val pool: ResetPool?, val outcome: RedeemOutcome) : RedeemStep
+    public data class Finished(
+        val pool: ResetPool?,
+        val outcome: RedeemOutcome,
+        /** Nothing was used, or the same attempt can safely be sent again. */
+        val canTryAgain: Boolean =
+            outcome is RedeemOutcome.Failed || outcome is RedeemOutcome.RateLimited,
+        /** Headroom can find out what an unconfirmed attempt did. */
+        val canCheckAgain: Boolean = false,
+    ) : RedeemStep {
+        /** The user can give up on an unconfirmed attempt, and use another reset. */
+        val canUseAnother: Boolean
+            get() = outcome == RedeemOutcome.Unconfirmed
+    }
 
     /** The app is asking the provider for another reset. The sheet cannot be closed now. */
     public data object Asking : RedeemStep
@@ -36,10 +55,9 @@ public sealed interface RedeemStep {
 }
 
 /**
- * The state of one redeem sheet, for one [account]. A confirmation sends the key that [memory]
- * holds for an unsettled attempt on the same pool, or a new one. [tryAgain] sends that same key
- * again, and [checkAgain] reads the status of an unconfirmed attempt without sending it again, so
- * no path can use two resets for one attempt.
+ * The state of one redeem sheet, for one [account]. The [provider] saves each attempt before it
+ * sends it. When the account has one whose answer never came, the sheet starts there: the user can
+ * check it, send it again where that is safe, or give up on it and use another reset.
  *
  * The calls are not meant to overlap: the sheet offers no action while [busy].
  */
@@ -48,16 +66,18 @@ public class RedeemSession(
     private var availability: ResetAvailability,
     private val provider: ResetProvider,
     private val intent: RedeemIntent = RedeemIntent.Use,
-    private val memory: ResetAttemptMemory = ResetAttemptMemory(),
     private val mintKey: () -> ResetAttemptKey = ResetAttemptKey::mint,
 ) {
-    private val state = MutableStateFlow(firstStep())
-
-    public val step: StateFlow<RedeemStep> = state.asStateFlow()
+    /** The open attempt that the next confirmation gives up on. */
+    private var givingUpOn: ResetAttemptKey? = null
 
     /** The key of the attempt in progress, or of the last unsettled one; null before a confirm. */
     public var attemptKey: ResetAttemptKey? = null
         private set
+
+    private val state = MutableStateFlow(firstStep())
+
+    public val step: StateFlow<RedeemStep> = state.asStateFlow()
 
     /** True while the provider is working: the sheet must not be dismissed. */
     public val busy: Boolean
@@ -72,8 +92,9 @@ public class RedeemSession(
     }
 
     public fun choose(poolId: String) {
+        if (state.value !is RedeemStep.ChoosePool && state.value !is RedeemStep.Confirm) return
         val pool = availability.usablePools.firstOrNull { it.id == poolId } ?: return
-        state.value = RedeemStep.Confirm(pool, canGoBack = availability.usablePools.size > 1)
+        state.value = confirmation(pool, canGoBack = availability.usablePools.size > 1)
     }
 
     /** From the confirmation, back to the choice of pool. */
@@ -87,31 +108,44 @@ public class RedeemSession(
     /** Uses a reset from the pool being confirmed, when it can be used now. */
     public suspend fun confirm() {
         val pool = (state.value as? RedeemStep.Confirm)?.pool?.takeIf { it.canUseNow } ?: return
-        val key = memory.recall(account, pool.id) ?: mintKey()
-        attemptKey = key
-        memory.remember(account, pool.id, key)
-        redeem(pool, key)
+        givingUpOn?.let { provider.closeAttempt(account, it) }
+        givingUpOn = null
+        redeem(pool, mintKey())
     }
 
-    /** Sends a failed or rate-limited attempt again, with the same key. */
+    /**
+     * After an attempt that used nothing, starts a new one. An unconfirmed attempt is sent again as
+     * it is, where the provider makes that safe.
+     */
     public suspend fun tryAgain() {
         val finished = state.value as? RedeemStep.Finished ?: return
-        val pool = finished.pool ?: return
-        val key = attemptKey ?: return
-        val outcome = finished.outcome
-        if (outcome is RedeemOutcome.Failed || outcome is RedeemOutcome.RateLimited) {
-            redeem(pool, key)
-        }
+        val pool = finished.pool?.takeIf { finished.canTryAgain } ?: return
+        if (finished.outcome != RedeemOutcome.Unconfirmed) return redeem(pool, mintKey())
+        // Once the attempt has ended, its key would use the next reset.
+        val open = provider.openAttempt(account)?.takeIf { it.key == attemptKey?.value }
+        if (open == null) state.value = account.provider.unconfirmed(pool, isKnown = false)
+        else redeem(pool, ResetAttemptKey(open.key))
     }
 
     /** Reads what an unconfirmed attempt did, with its key. It never sends the reset again. */
     public suspend fun checkAgain() {
         val finished = state.value as? RedeemStep.Finished ?: return
-        val pool = finished.pool ?: return
+        val pool = finished.pool?.takeIf { finished.canCheckAgain } ?: return
         val key = attemptKey ?: return
-        if (finished.outcome != RedeemOutcome.Unconfirmed) return
         state.value = RedeemStep.Checking(pool)
         settle(pool, provider.check(account, pool.id, key))
+    }
+
+    /**
+     * Goes on to another reset although the last attempt was never confirmed. That attempt is only
+     * given up on when the user confirms.
+     */
+    public suspend fun useAnother() {
+        val finished = state.value as? RedeemStep.Finished ?: return
+        if (!finished.canUseAnother) return
+        provider.availability(account)?.let { availability = it }
+        givingUpOn = attemptKey
+        state.value = firstUseStep()
     }
 
     /** Asks the provider for another reset. */
@@ -124,32 +158,57 @@ public class RedeemSession(
     public suspend fun useNow() {
         provider.availability(account)?.let { availability = it }
         attemptKey = null
-        state.value = firstUseStep()
+        state.value = openAttempt() ?: firstUseStep()
     }
 
     private suspend fun redeem(pool: ResetPool, key: ResetAttemptKey) {
+        attemptKey = key
         state.value = RedeemStep.Resetting(pool)
         settle(pool, provider.redeem(account, pool.id, key))
     }
 
     private fun settle(pool: ResetPool, outcome: RedeemOutcome) {
-        if (outcome.isSettled) memory.forget(account, pool.id)
-        state.value = RedeemStep.Finished(pool, outcome)
+        state.value =
+            if (outcome == RedeemOutcome.Unconfirmed)
+                openAttempt() ?: account.provider.unconfirmed(pool, isKnown = false)
+            else RedeemStep.Finished(pool, outcome)
     }
+
+    /** The step for the attempt whose answer never came, if the account has one. */
+    private fun openAttempt(): RedeemStep? {
+        val open = provider.openAttempt(account) ?: return null
+        attemptKey = ResetAttemptKey(open.key)
+        return account.provider.unconfirmed(
+            availability.poolOf(open),
+            isKnown = open.target != null,
+        )
+    }
+
+    private fun confirmation(pool: ResetPool, canGoBack: Boolean) =
+        RedeemStep.Confirm(pool, canGoBack, mayHaveUsedOne = givingUpOn != null)
 
     private fun firstStep(): RedeemStep =
         when {
             availability.requiresSignIn -> RedeemStep.SignInRequired
             intent == RedeemIntent.AskForMore -> RedeemStep.Asking
-            else -> firstUseStep()
+            else -> openAttempt() ?: firstUseStep()
         }
 
     private fun firstUseStep(): RedeemStep {
         val pools = availability.usablePools
         return when (pools.size) {
             0 -> RedeemStep.Finished(availability.pools.firstOrNull(), RedeemOutcome.NoCredit)
-            1 -> RedeemStep.Confirm(pools.single(), canGoBack = false)
+            1 -> confirmation(pools.single(), canGoBack = false)
             else -> RedeemStep.ChoosePool(pools)
         }
     }
 }
+
+/** With [isKnown] false, nothing can be sent or checked any more. */
+private fun Provider.unconfirmed(pool: ResetPool, isKnown: Boolean) =
+    RedeemStep.Finished(
+        pool,
+        RedeemOutcome.Unconfirmed,
+        canTryAgain = isKnown && canSendResetAgain(),
+        canCheckAgain = isKnown && canCheckReset(),
+    )

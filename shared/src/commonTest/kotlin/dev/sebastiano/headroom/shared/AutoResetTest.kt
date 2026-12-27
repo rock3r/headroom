@@ -9,14 +9,15 @@ import dev.sebastiano.headroom.model.QuotaErrorKind
 import dev.sebastiano.headroom.model.QuotaSnapshot
 import dev.sebastiano.headroom.model.QuotaWindow
 import dev.sebastiano.headroom.model.RedeemOutcome
+import dev.sebastiano.headroom.model.ResetAttempt
 import dev.sebastiano.headroom.model.ResetAttemptKey
-import dev.sebastiano.headroom.model.ResetAttemptMemory
 import dev.sebastiano.headroom.model.ResetAvailability
 import dev.sebastiano.headroom.model.ResetDeadline
 import dev.sebastiano.headroom.model.ResetEventLog
 import dev.sebastiano.headroom.model.ResetPool
 import dev.sebastiano.headroom.model.ResetProvider
 import dev.sebastiano.headroom.model.ResetScope
+import dev.sebastiano.headroom.model.ResetTarget
 import dev.sebastiano.headroom.model.UsagePoint
 import dev.sebastiano.headroom.model.WindowKind
 import kotlin.test.Test
@@ -48,17 +49,18 @@ class AutoResetTest {
     private val repository = SyncingRepository()
     private val provider = ScriptedResets()
     private val sources = Sources(repository, ResetEventLog.None, { now }, { TimeZone.UTC })
-    private val memory = ResetAttemptMemory(clock = { now })
     private val redeem =
         HeadroomRedeem(
             sources,
             provider,
-            memory,
             ResetEventLog.None,
             scope,
             clock = { now },
         )
-    private val automatic = HeadroomAutoResets(sources, redeem, memory, scope) { now }
+    private val automatic = HeadroomAutoResets(sources, redeem, scope) { now }
+
+    /** Whose reset it is: only Codex can take the same attempt twice. */
+    private var service = Provider.Codex
 
     init {
         repository.accounts.value = listOf(state(listOf(soon)))
@@ -72,9 +74,9 @@ class AutoResetTest {
         readFailed: Boolean = false,
     ) =
         AccountState(
-            Account("c", Provider.Codex, "sam@example.com"),
+            Account("c", service, "sam@example.com"),
             QuotaSnapshot(
-                provider = Provider.Codex,
+                provider = service,
                 accountId = "c",
                 planLabel = null,
                 windows =
@@ -202,7 +204,7 @@ class AutoResetTest {
     }
 
     @Test
-    fun `a failed try is sent again with the same key`() {
+    fun `a try that used nothing is followed by a new one`() {
         provider.outcomes += RedeemOutcome.Failed(QuotaErrorKind.Network)
         provider.outcomes += RedeemOutcome.Success(resetsLeft = 0)
 
@@ -212,12 +214,83 @@ class AutoResetTest {
 
         assertEquals(emptyList(), first.handled)
         assertEquals("success", second.results.single().outcome)
-        assertEquals(2, provider.redeems.size)
+        assertEquals(2, provider.redeems.toSet().size)
+    }
+
+    private fun use(service: Provider) {
+        this.service = service
+        repository.accounts.value = listOf(state(listOf(soon)))
+    }
+
+    @Test
+    fun `a Codex answer that got lost is asked for again with the same key`() {
+        provider.outcomes += List(2) { RedeemOutcome.Unconfirmed }
+        provider.outcomes += RedeemOutcome.Success(resetsLeft = 0, replayed = true)
+
+        val first = run()
+        val second = run(handled = first.handled)
+
+        assertEquals("unconfirmed", first.results.single().outcome)
+        assertTrue(first.results.single().isTriedAgain)
+        assertEquals("success", second.results.single().outcome)
+        assertEquals(3, provider.redeems.size)
+        assertEquals(1, provider.redeems.toSet().size)
+    }
+
+    /** The reset worked, so it is gone from the list, and the limits are full again. */
+    @Test
+    fun `a lost Codex answer is still asked for when the list no longer shows the reset`() {
+        provider.outcomes += List(2) { RedeemOutcome.Unconfirmed }
+        provider.outcomes += RedeemOutcome.Success(resetsLeft = 0, replayed = true)
+        val first = run()
+        repository.accounts.value = listOf(state(emptyList(), used = 0.0))
+        now += 1.minutes
+
+        val second = run(handled = first.handled)
+
+        assertEquals("success", second.results.single().outcome)
+        assertEquals(first.results.single().key, second.results.single().key)
+        assertEquals(1, provider.redeems.toSet().size)
+        assertEquals(emptyList(), run(handled = second.handled).results)
+    }
+
+    @Test
+    fun `a reset that leaves the list during the sync is still asked for`() {
+        provider.outcomes += List(2) { RedeemOutcome.Unconfirmed }
+        val first = run()
+        repository.onSync = { state(emptyList(), used = 0.0) }
+
+        assertEquals("success", run(handled = first.handled).results.single().outcome)
         assertEquals(1, provider.redeems.toSet().size)
     }
 
     @Test
+    fun `an attempt whose reset left the list is not sent when it must not be`() {
+        repository.accounts.value = listOf(state(emptyList(), used = 0.0))
+        // The user started it.
+        provider.open = openAttempt(soon)
+        assertEquals(emptyList(), run().results)
+
+        // Automatic use is off.
+        provider.open = openAttempt(soon).copy(isAutomatic = true)
+        assertEquals(emptyList(), run(lead = 0).results)
+
+        // The user has the sheet open.
+        redeem.start("c", askForMore = false)
+        scope.runCurrent()
+        assertEquals("busy", run().results.single().outcome)
+        assertEquals(0, provider.redeems.size)
+        redeem.close()
+
+        // Too late: the server could take it for the next reset.
+        now = soon - 30.seconds
+        run()
+        assertEquals(listOf(true), provider.overDeadline)
+    }
+
+    @Test
     fun `an answer that got lost is checked and never sent again`() {
+        use(Provider.Claude)
         provider.outcomes += RedeemOutcome.Unconfirmed
 
         val first = run()
@@ -227,6 +300,56 @@ class AutoResetTest {
         assertEquals(1, provider.checks)
         assertEquals(1, provider.redeems.size)
         assertEquals(emptyList(), second.results)
+    }
+
+    private fun openAttempt(expiresAt: Instant?) =
+        ResetAttempt("c", "p", "open", now - 1.minutes, ResetTarget("credit", expiresAt))
+
+    @Test
+    fun `an attempt left over from a crash is checked and never sent again`() {
+        use(Provider.Claude)
+        provider.open = openAttempt(soon)
+        provider.checkAnswer = RedeemOutcome.Success(resetsLeft = 0, replayed = true)
+
+        assertEquals("success", run().results.single().outcome)
+        assertEquals(listOf("open"), provider.checkedKeys)
+        assertEquals(0, provider.redeems.size)
+    }
+
+    @Test
+    fun `an earlier attempt that nobody can settle blocks the next reset`() {
+        listOf(openAttempt(soon + 2.days), openAttempt(null)).forEach { open ->
+            provider.open = open
+
+            val run = run()
+
+            assertEquals("blocked", run.results.single().outcome)
+            assertTrue(run.results.single().isTriedAgain)
+            assertEquals(emptyList(), run.handled)
+        }
+        assertEquals(0, provider.redeems.size)
+        // The user gave up on it, so the reset can be used.
+        provider.open = null
+        assertEquals("success", run().results.single().outcome)
+    }
+
+    @Test
+    fun `an earlier attempt that turns out to have worked delays the next reset`() {
+        provider.open = openAttempt(soon + 2.days)
+        provider.checkAnswer = RedeemOutcome.Success(resetsLeft = 1, replayed = true)
+
+        assertEquals("waiting", run().results.single().outcome)
+        assertEquals(emptyList(), run().results)
+        now += 4.minutes
+        assertEquals("success", run().results.single().outcome)
+        assertEquals(1, provider.redeems.size)
+    }
+
+    @Test
+    fun `only the reset that is about to expire may be used`() {
+        run()
+
+        assertEquals(listOf<Instant?>(soon), provider.allowedExpiries)
     }
 
     @Test
@@ -417,8 +540,16 @@ class AutoResetTest {
         val outcomes = mutableListOf<RedeemOutcome>()
         val overDeadline = mutableListOf<Boolean>()
         var onRedeem: () -> Unit = {}
-        var checks = 0
+        val checkedKeys = mutableListOf<String>()
+        val checks: Int
+            get() = checkedKeys.size
+
+        val allowedExpiries = mutableListOf<Instant?>()
+        var checkAnswer: RedeemOutcome = RedeemOutcome.Unconfirmed
+        var open: ResetAttempt? = null
         var gate: CompletableDeferred<Unit>? = null
+
+        override fun openAttempt(account: Account): ResetAttempt? = open
 
         override suspend fun redeem(
             account: Account,
@@ -428,8 +559,15 @@ class AutoResetTest {
             redeems += attemptKey
             onRedeem()
             overDeadline += ResetDeadline.isOver()
+            allowedExpiries += ResetDeadline.onlyResetExpiringAt()
             gate?.await()
-            return outcomes.removeFirstOrNull() ?: RedeemOutcome.Success(resetsLeft = 0)
+            val outcome = outcomes.removeFirstOrNull() ?: RedeemOutcome.Success(resetsLeft = 0)
+            val target = ResetTarget("credit", ResetDeadline.onlyResetExpiringAt())
+            open =
+                ResetAttempt(account.id, poolId, attemptKey.value, Instant.DISTANT_PAST, target)
+                    .copy(isAutomatic = target.expiresAt != null)
+                    .takeIf { outcome == RedeemOutcome.Unconfirmed }
+            return outcome
         }
 
         override suspend fun check(
@@ -437,8 +575,9 @@ class AutoResetTest {
             poolId: String,
             attemptKey: ResetAttemptKey,
         ): RedeemOutcome {
-            checks++
-            return RedeemOutcome.Unconfirmed
+            checkedKeys += attemptKey.value
+            if (checkAnswer is RedeemOutcome.Success) open = null
+            return checkAnswer
         }
     }
 }

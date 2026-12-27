@@ -87,13 +87,23 @@ enum RedeemTexts {
         case "cooldown":
             "A reset was just started for this account, so nothing was used. Check your usage in a moment."
         case "ineligible": "This reset cannot be used any more. Nothing was used."
-        case "unconfirmed":
-            "\(provider) did not confirm the reset. It may have worked. Check again to find out. Headroom will not send it a second time."
+        case "unconfirmed": unconfirmed(finished, provider: provider)
         case "rateLimited": "\(provider) asked Headroom to slow down. Nothing was used."
         case "signInAgain": "\(provider) no longer accepts your sign-in. Sign in again, then try the reset."
         case "unsupported": "This account cannot use resets."
         default:
-            "Headroom could not reach \(provider). Trying again is safe: it can never use two resets for one try."
+            "Something went wrong with \(provider). No reset was used, so you can try again."
+        }
+    }
+
+    /// What the user can do to find out whether an attempt used its reset.
+    private static func unconfirmed(_ finished: RedeemUiFinished, provider: String) -> LocalizedStringKey {
+        if finished.canCheckAgain {
+            "\(provider) did not confirm the reset, so it may have been used. Check again to find out. Headroom will not send it a second time."
+        } else if finished.canTryAgain {
+            "\(provider) did not confirm the reset, so it may have been used. Trying again is safe: it can only use the same reset."
+        } else {
+            "\(provider) did not confirm the reset, so it may have been used. Look at your usage before you use another one."
         }
     }
 

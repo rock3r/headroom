@@ -20,6 +20,7 @@ import dev.sebastiano.headroom.model.QuotaResult
 import dev.sebastiano.headroom.model.QuotaSnapshot
 import dev.sebastiano.headroom.model.QuotaWindow
 import dev.sebastiano.headroom.model.RedeemOutcome
+import dev.sebastiano.headroom.model.ResetAttempt
 import dev.sebastiano.headroom.model.ResetAttemptKey
 import dev.sebastiano.headroom.model.ResetAvailability
 import dev.sebastiano.headroom.model.ResetEvent
@@ -28,6 +29,7 @@ import dev.sebastiano.headroom.model.ResetPolicy
 import dev.sebastiano.headroom.model.ResetPool
 import dev.sebastiano.headroom.model.ResetProvider
 import dev.sebastiano.headroom.model.ResetScope
+import dev.sebastiano.headroom.model.ResetTarget
 import dev.sebastiano.headroom.model.UsagePoint
 import dev.sebastiano.headroom.model.WindowKind
 import dev.sebastiano.headroom.quota.ProviderCredentials
@@ -69,7 +71,7 @@ class HeadroomTest {
     private val settings = InMemorySettingsRepository()
     private val alerts = MemoryAlertPreferences()
     private val resetEvents = RecordingResetEvents()
-    private val resetProvider = CountingResetProvider()
+    private val resetProvider = CountingResetProvider { now }
     private val headroom =
         Headroom(
             HeadroomParts(
@@ -570,7 +572,7 @@ class HeadroomTest {
                         ),
                 )
             }
-        resetProvider.outcome = RedeemOutcome.Failed(QuotaErrorKind.Network)
+        resetProvider.outcome = RedeemOutcome.Unconfirmed
         headroom.resets.redeem.start("demo-codex", askForMore = false)
         scope.runCurrent()
         headroom.resets.redeem.confirm()
@@ -578,6 +580,7 @@ class HeadroomTest {
 
         now = firstTry + 2.minutes
         resetProvider.outcome = RedeemOutcome.Success(resetsLeft = null, replayed = true)
+        assertEquals("demo-codex", resetProvider.openAttempt?.accountId)
         headroom.resets.redeem.tryAgain()
         scope.runCurrent()
 
@@ -680,8 +683,13 @@ class HeadroomTest {
     }
 }
 
-private class CountingResetProvider : ResetProvider by NoResets {
+/** Keeps an attempt open while its [outcome] is unconfirmed, as the real provider does. */
+private class CountingResetProvider(private val clock: () -> Instant) : ResetProvider by NoResets {
     var redeems = 0
+    var openAttempt: ResetAttempt? = null
+
+    override fun openAttempt(account: Account): ResetAttempt? = openAttempt
+
     var outcome: RedeemOutcome = RedeemOutcome.NothingToReset
 
     override suspend fun redeem(
@@ -690,6 +698,10 @@ private class CountingResetProvider : ResetProvider by NoResets {
         attemptKey: ResetAttemptKey,
     ): RedeemOutcome {
         redeems++
+        val target = ResetTarget("credit", expiresAt = null)
+        openAttempt =
+            (openAttempt ?: ResetAttempt(account.id, poolId, attemptKey.value, clock(), target))
+                .takeIf { outcome == RedeemOutcome.Unconfirmed }
         return outcome
     }
 }
