@@ -11,37 +11,38 @@ import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
 
 @Dao
-internal interface QuotaDao : UsageHistoryQueries, ResetEventQueries {
+public interface QuotaDao : UsageHistoryQueries, ResetEventQueries {
     @Transaction
     @Query("SELECT * FROM accounts ORDER BY position, rowid")
-    fun observeAccounts(): Flow<List<AccountWithWindows>>
+    public fun observeAccounts(): Flow<List<AccountWithWindows>>
 
     @Query("SELECT * FROM accounts ORDER BY position, rowid")
-    suspend fun accounts(): List<AccountEntity>
+    public suspend fun accounts(): List<AccountEntity>
 
-    @Query("SELECT * FROM accounts WHERE id = :id") suspend fun account(id: String): AccountEntity?
+    @Query("SELECT * FROM accounts WHERE id = :id")
+    public suspend fun account(id: String): AccountEntity?
 
-    @Upsert suspend fun upsertAccount(account: AccountEntity)
+    @Upsert public suspend fun upsertAccount(account: AccountEntity)
 
-    @Query("DELETE FROM accounts WHERE id = :id") suspend fun deleteAccount(id: String)
+    @Query("DELETE FROM accounts WHERE id = :id") public suspend fun deleteAccount(id: String)
 
     @Query("UPDATE accounts SET nickname = :nickname WHERE id = :id")
-    suspend fun setNickname(id: String, nickname: String?)
+    public suspend fun setNickname(id: String, nickname: String?)
 
     @Query("UPDATE accounts SET label = :label WHERE id = :id")
-    suspend fun setLabel(id: String, label: String)
+    public suspend fun setLabel(id: String, label: String)
 
     @Query("DELETE FROM windows WHERE accountId = :accountId")
-    suspend fun deleteWindows(accountId: String)
+    public suspend fun deleteWindows(accountId: String)
 
-    @Upsert suspend fun upsertWindows(windows: List<WindowEntity>)
+    @Upsert public suspend fun upsertWindows(windows: List<WindowEntity>)
 
     @Transaction
     @Query("SELECT * FROM accounts ORDER BY position, rowid")
-    suspend fun accountsWithWindows(): List<AccountWithWindows>
+    public suspend fun accountsWithWindows(): List<AccountWithWindows>
 
     @Query("UPDATE accounts SET lastError = :error WHERE id = :id")
-    suspend fun updateError(id: String, error: String)
+    public suspend fun updateError(id: String, error: String)
 
     /**
      * Stores a fetch result, unless the account was removed while the fetch was running. In the
@@ -51,7 +52,7 @@ internal interface QuotaDao : UsageHistoryQueries, ResetEventQueries {
      * [HistoryRetention.FULL_RESOLUTION_SPAN] are thinned into [HistoryRetention.LongTerm] buckets.
      */
     @Transaction
-    suspend fun storeSnapshot(
+    public suspend fun storeSnapshot(
         account: AccountEntity,
         windows: List<WindowEntity>,
         points: List<UsagePointEntity>,
@@ -79,31 +80,31 @@ internal interface QuotaDao : UsageHistoryQueries, ResetEventQueries {
  * The usage history's queries and compaction. [QuotaDao] extends them, so a sync stores and
  * compacts points in one transaction.
  */
-internal interface UsageHistoryQueries {
-    @Upsert suspend fun upsertPoints(points: List<UsagePointEntity>)
+public interface UsageHistoryQueries {
+    @Upsert public suspend fun upsertPoints(points: List<UsagePointEntity>)
 
     @Query(
         "SELECT * FROM usage_points WHERE accountId = :accountId AND windowId = :windowId " +
             "ORDER BY atEpochMs",
     )
-    fun observeHistory(accountId: String, windowId: String): Flow<List<UsagePointEntity>>
+    public fun observeHistory(accountId: String, windowId: String): Flow<List<UsagePointEntity>>
 
     @Query("DELETE FROM usage_points WHERE atEpochMs < :beforeEpochMs")
-    suspend fun pruneHistory(beforeEpochMs: Long)
+    public suspend fun pruneHistory(beforeEpochMs: Long)
 
     @Query(
         "SELECT * FROM usage_points WHERE accountId = :accountId " +
             "AND atEpochMs < :beforeEpochMs ORDER BY windowId, atEpochMs",
     )
-    suspend fun pointsBefore(accountId: String, beforeEpochMs: Long): List<UsagePointEntity>
+    public suspend fun pointsBefore(accountId: String, beforeEpochMs: Long): List<UsagePointEntity>
 
     @Query(
         "DELETE FROM usage_points WHERE accountId = :accountId AND windowId = :windowId " +
             "AND atEpochMs IN (:atEpochMs)",
     )
-    suspend fun deletePoints(accountId: String, windowId: String, atEpochMs: List<Long>)
+    public suspend fun deletePoints(accountId: String, windowId: String, atEpochMs: List<Long>)
 
-    suspend fun compactAccountHistory(accountId: String, now: Instant) {
+    public suspend fun compactAccountHistory(accountId: String, now: Instant) {
         val beforeEpochMs = now.minus(HistoryRetention.FULL_RESOLUTION_SPAN).toEpochMilliseconds()
         pointsBefore(accountId, beforeEpochMs)
             .groupBy { it.windowId }
@@ -124,35 +125,37 @@ internal interface UsageHistoryQueries {
 private const val DELETE_CHUNK_SIZE = 500
 
 /** What a sync stores in the reset history: see [QuotaDao.storeSnapshot]. */
-internal interface ResetEventFinder {
+public interface ResetEventFinder {
     /** Events older than this are deleted. */
-    val pruneBeforeEpochMs: Long
+    public val pruneBeforeEpochMs: Long
 
-    fun find(previous: AccountWithWindows, pending: List<ResetEventEntity>): FoundResetEvents
+    public fun find(previous: AccountWithWindows, pending: List<ResetEventEntity>): FoundResetEvents
 
-    object None : ResetEventFinder {
+    public object None : ResetEventFinder {
         override val pruneBeforeEpochMs: Long = Long.MIN_VALUE
 
-        override fun find(previous: AccountWithWindows, pending: List<ResetEventEntity>) =
-            FoundResetEvents(emptyList(), emptyList())
+        override fun find(
+            previous: AccountWithWindows,
+            pending: List<ResetEventEntity>,
+        ): FoundResetEvents = FoundResetEvents(emptyList(), emptyList())
     }
 }
 
-internal data class FoundResetEvents(val events: List<ResetEventEntity>, val settledIds: List<Long>)
+public data class FoundResetEvents(val events: List<ResetEventEntity>, val settledIds: List<Long>)
 
 /**
  * The reset history's queries. [QuotaDao] extends them, so a sync stores both in one transaction.
  */
-internal interface ResetEventQueries {
+public interface ResetEventQueries {
     @Transaction
     @Query("SELECT * FROM accounts WHERE id = :id")
-    suspend fun accountWithWindows(id: String): AccountWithWindows?
+    public suspend fun accountWithWindows(id: String): AccountWithWindows?
 
     /** Inserts a reset event. A redeem whose attempt key is already stored is left out. */
     @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun insertResetEvent(event: ResetEventEntity): Long
+    public suspend fun insertResetEvent(event: ResetEventEntity): Long
 
-    @Insert suspend fun insertResetEvents(events: List<ResetEventEntity>)
+    @Insert public suspend fun insertResetEvents(events: List<ResetEventEntity>)
 
     /**
      * The redeems that no sync has matched yet. They stay pending until one does, however long that
@@ -162,19 +165,19 @@ internal interface ResetEventQueries {
         "SELECT * FROM reset_events WHERE accountId = :accountId AND settled = 0 " +
             "ORDER BY atEpochMs, id",
     )
-    suspend fun pendingRedeems(accountId: String): List<ResetEventEntity>
+    public suspend fun pendingRedeems(accountId: String): List<ResetEventEntity>
 
     @Query("UPDATE reset_events SET settled = 1 WHERE id IN (:ids)")
-    suspend fun settleRedeems(ids: List<Long>)
+    public suspend fun settleRedeems(ids: List<Long>)
 
     @Query("SELECT * FROM reset_events WHERE atEpochMs >= :sinceEpochMs ORDER BY atEpochMs, id")
-    fun observeResetEvents(sinceEpochMs: Long): Flow<List<ResetEventEntity>>
+    public fun observeResetEvents(sinceEpochMs: Long): Flow<List<ResetEventEntity>>
 
     @Query("DELETE FROM reset_events WHERE atEpochMs < :beforeEpochMs")
-    suspend fun pruneResetEvents(beforeEpochMs: Long)
+    public suspend fun pruneResetEvents(beforeEpochMs: Long)
 
     @Query("SELECT COUNT(*) FROM reset_events WHERE attemptKey = :attemptKey")
-    suspend fun attemptCount(attemptKey: String): Int
+    public suspend fun attemptCount(attemptKey: String): Int
 
     @Query(
         "SELECT * FROM reset_events WHERE accountId = :accountId AND poolId = :poolId " +
@@ -186,7 +189,7 @@ internal interface ResetEventQueries {
             ") ORDER BY CASE WHEN expiresAtEpochMs IS NULL THEN 1 ELSE 0 END ASC, " +
             "expiresAtEpochMs ASC, atEpochMs DESC, id DESC LIMIT 1",
     )
-    suspend fun claimableResetEvent(
+    public suspend fun claimableResetEvent(
         accountId: String,
         poolId: String,
         sinceEpochMs: Long,
@@ -197,7 +200,7 @@ internal interface ResetEventQueries {
         "UPDATE reset_events SET kind = 'Used', source = 'Headroom', atEpochMs = :atEpochMs, " +
             "attemptKey = :attemptKey WHERE id = :id",
     )
-    suspend fun claimResetEvent(id: Long, atEpochMs: Long, attemptKey: String)
+    public suspend fun claimResetEvent(id: Long, atEpochMs: Long, attemptKey: String)
 
     /**
      * Records a redeem that worked in Headroom, in one transaction with respect to the syncs. A
@@ -207,7 +210,7 @@ internal interface ResetEventQueries {
      * takes over the earliest such reset instead of counting it twice.
      */
     @Transaction
-    suspend fun recordRedeem(
+    public suspend fun recordRedeem(
         accountId: String,
         claimSinceEpochMs: Long,
         event: (AccountWithWindows) -> ResetEventEntity,

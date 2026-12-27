@@ -8,6 +8,10 @@ import androidx.room3.migration.Migration
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.execSQL
 
+/**
+ * The apps' database. Headroom Hub has the same tables in its own database, with its own version
+ * and migrations: a change to an entity here needs a migration there too.
+ */
 @Database(
     entities =
         [

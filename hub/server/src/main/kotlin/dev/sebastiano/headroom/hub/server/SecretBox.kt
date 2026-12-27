@@ -11,6 +11,8 @@ internal enum class SecretType(val key: String) {
     KeyCheck("key-check"),
     CertificateKey("certificate-key"),
     Password("password"),
+    /** The tokens or the API key of one account at its provider. */
+    Credential("credential"),
 }
 
 /**

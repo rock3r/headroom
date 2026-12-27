@@ -8,21 +8,22 @@ import androidx.room3.Transaction
 
 /** Where each account sits in the user's list: adding accounts at the end, and reordering. */
 @Dao
-internal interface AccountOrderDao {
+public interface AccountOrderDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun insertAccount(account: AccountEntity)
+    public suspend fun insertAccount(account: AccountEntity)
 
-    @Query("SELECT COALESCE(MAX(position) + 1, 0) FROM accounts") suspend fun nextPosition(): Int
+    @Query("SELECT COALESCE(MAX(position) + 1, 0) FROM accounts")
+    public suspend fun nextPosition(): Int
 
     @Query("SELECT id FROM accounts ORDER BY position, rowid")
-    suspend fun orderedIds(): List<String>
+    public suspend fun orderedIds(): List<String>
 
     @Query("UPDATE accounts SET position = :position WHERE id = :id")
-    suspend fun setPosition(id: String, position: Int)
+    public suspend fun setPosition(id: String, position: Int)
 
     /** Adds the account at the end of the list, unless it is already there. */
     @Transaction
-    suspend fun insertAccountLast(account: AccountEntity) {
+    public suspend fun insertAccountLast(account: AccountEntity) {
         insertAccount(account.copy(position = nextPosition()))
     }
 
@@ -31,7 +32,7 @@ internal interface AccountOrderDao {
      * one added meanwhile, follow in their current order. Ids of unknown accounts are ignored.
      */
     @Transaction
-    suspend fun reorderAccounts(orderedIds: List<String>) {
+    public suspend fun reorderAccounts(orderedIds: List<String>) {
         val current = orderedIds()
         val listed = orderedIds.distinct().filter { it in current }
         (listed + (current - listed.toSet())).forEachIndexed { position, id ->

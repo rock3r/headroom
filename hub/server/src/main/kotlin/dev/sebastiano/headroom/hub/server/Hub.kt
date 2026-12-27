@@ -3,6 +3,7 @@ package dev.sebastiano.headroom.hub.server
 import java.io.IOException
 import java.time.InstantSource
 import java.util.Properties
+import kotlinx.coroutines.runBlocking
 import org.slf4j.LoggerFactory
 
 private val log = LoggerFactory.getLogger("dev.sebastiano.headroom.hub")
@@ -13,9 +14,7 @@ private constructor(
     val identity: HubIdentity,
     val port: Int,
     private val access: DashboardAccess,
-    private val stopServer: () -> Unit,
-    private val database: HubDatabase,
-    private val lock: FolderLock,
+    private val parts: List<AutoCloseable>,
 ) : AutoCloseable {
     /** The code for the first setup, or null when that is done. */
     val setupCode: String?
@@ -25,11 +24,9 @@ private constructor(
     val resetCode: String?
         get() = access.resetCode?.text
 
-    /** Stops the server before the database, and lets go of the folder last. */
+    /** Stops the server first and lets go of the folder last. */
     override fun close() {
-        stopServer()
-        database.close()
-        lock.close()
+        parts.asReversed().forEach { it.close() }
     }
 
     companion object {
@@ -37,12 +34,13 @@ private constructor(
             config: HubConfig,
             hubVersion: String = readHubVersion(),
             clock: InstantSource = InstantSource.system(),
+            providers: ProviderAccess = ProviderAccess.real(),
         ): Hub {
             // Before anything is written, so a hub without a key leaves no trace.
             val box = SecretBox(readMasterKey(config.keyFile))
             val opened = mutableListOf<AutoCloseable>()
             try {
-                val lock = FolderLock.acquire(config.dataFolder).also(opened::add)
+                opened += FolderLock.acquire(config.dataFolder)
                 if (config.keyFile.toRealPath().startsWith(config.dataFolder.toRealPath())) {
                     log.warn(
                         "The master key is in the hub's data folder. A backup of the folder then " +
@@ -52,6 +50,8 @@ private constructor(
                 val database = HubDatabase.open(config.dataFolder)
                 opened += AutoCloseable { database.close() }
                 val identity = HubIdentityStore(database.hubDao(), box).loadOrCreate()
+                val accounts = HubAccounts(database, box, providers)
+                opened += AutoCloseable { runBlocking { accounts.stop() } }
                 val setup = SetupStore(database.hubDao(), box)
                 val access = DashboardAccess(setup, setup.load(), clock)
                 val about = HubAbout(identity.hubId, hubVersion, identity.fingerprint)
@@ -81,7 +81,8 @@ private constructor(
                 links.port = port
                 access.setupCode?.let { links.write(LogLink.Setup, it) }
                 reset.look()
-                return Hub(identity, port, access, { server.stop() }, database, lock)
+                accounts.start()
+                return Hub(identity, port, access, opened)
             } catch (@Suppress("TooGenericExceptionCaught") error: Throwable) {
                 // Whatever went wrong, the folder must be free for the next start.
                 opened.asReversed().forEach { it.close() }
