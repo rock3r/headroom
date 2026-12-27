@@ -12,6 +12,7 @@ kotlin {
             implementation(libs.kotlinx.io.core)
             implementation(libs.ktor.client.core)
         }
+        commonTest.dependencies { implementation(libs.ktor.client.mock) }
         jvmMain.dependencies { implementation(libs.ktor.client.okhttp) }
         appleMain.dependencies { implementation(libs.ktor.client.darwin) }
     }

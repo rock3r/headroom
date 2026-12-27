@@ -684,7 +684,7 @@ class HeadroomTest {
 }
 
 /** Keeps an attempt open while its [outcome] is unconfirmed, as the real provider does. */
-private class CountingResetProvider(private val clock: () -> Instant) : ResetProvider by NoResets {
+internal class CountingResetProvider(private val clock: () -> Instant) : ResetProvider by NoResets {
     var redeems = 0
     var openAttempt: ResetAttempt? = null
 
@@ -722,7 +722,7 @@ private class RecordingResetEvents : ResetEventLog {
 }
 
 /** Every provider signs in with an API key, which needs no network. */
-private object ApiKeySteps : SignInSteps {
+internal object ApiKeySteps : SignInSteps {
     override fun kindOf(provider: Provider): SignInKind = SignInKind.ApiKey
 
     override suspend fun startBrowser(provider: Provider): BrowserSession = error("not used")
@@ -733,7 +733,7 @@ private object ApiKeySteps : SignInSteps {
         TokenSet(provider, CredentialKind.ApiKey, key, null, null)
 }
 
-private class MemoryAccountsRepository : AccountsRepository {
+internal class MemoryAccountsRepository : AccountsRepository {
     override val accounts = MutableStateFlow(emptyList<AccountState>())
     val refreshes = mutableListOf<String?>()
 

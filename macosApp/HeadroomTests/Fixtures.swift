@@ -20,6 +20,17 @@ struct Limit {
 enum Fixtures {
     static let now = Date.now
 
+    /// An account on a hub that this Headroom is too old for.
+    static let stranger = UnknownAccountUi(id: "new", providerName: "Tomorrow AI", name: "ada@example.com")
+
+    /// The same accounts on a hub.
+    static func onHub(_ accounts: [AccountUi], health: HubHealth = .fine, hasState: Bool = true, unknown: [UnknownAccountUi] = []) -> AppModel {
+        let model = model(accounts)
+        model.hubState = HubStateConnected(address: "192.168.1.20:8750", version: "1.8.0", health: health, checkedAt: nil, isChecking: false, notice: nil)
+        model.hubLive = HubLiveUi(isLive: health == .fine, hasState: hasState, unknownAccounts: unknown)
+        return model
+    }
+
     static func model(
         _ accounts: [AccountUi], outlook: OutlookUi? = nil, outages: [OutageUi] = [], isDemo: Bool = false, display: String = "left", now: Date = now
     ) -> AppModel {
@@ -266,6 +277,12 @@ enum Fixtures {
         return [
             Scene(name: "typical", model: model(typical, outlook: outlook("runningOut", typical[3], in: 9, roomiest: typical[1]))),
             Scene(name: "expanded", model: model(typical), configure: { $0.toggle(typical[0].id) }),
+            Scene(name: "hub-empty", model: onHub([])),
+            Scene(name: "hub-waiting", model: onHub([], health: .unknown, hasState: false)),
+            Scene(name: "hub-unknown-provider", model: onHub(typical, unknown: [stranger])),
+            Scene(name: "hub-only-unknown-provider", model: onHub([], unknown: [stranger])),
+            Scene(name: "hub-off", model: onHub(typical, health: .unreachable)),
+            Scene(name: "hub-off-and-empty", model: onHub([], health: .unreachable, hasState: false)),
             Scene(name: "resets", model: model(typical), configure: { $0.toggle(typical[1].id) }),
             resetScene("reset-confirm", RedeemUiConfirm(pool: resets(2).pools[0], canGoBack: false, keepsWeeklyDay: false, mayHaveUsedOne: false)),
             resetScene("reset-confirm-another", RedeemUiConfirm(pool: resets(2).pools[0], canGoBack: false, keepsWeeklyDay: false, mayHaveUsedOne: true)),

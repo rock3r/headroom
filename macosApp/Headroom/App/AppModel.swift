@@ -15,8 +15,10 @@ final class AppModel {
     var redeemStep: any RedeemUi = RedeemUiIdle.shared
     var zCodeStep: any ServiceSignInUi = ServiceSignInUiIdle.shared
     var cursorStep: any ServiceSignInUi = ServiceSignInUiIdle.shared
-    /// Where this Mac stands with a hub. Nil until someone looks, as that reads the Keychain.
+    /// Where this Mac stands with a hub.
     var hubState: (any HubState)?
+    /// What the hub sends, or nil without a hub. While there is one, the accounts are the hub's.
+    var hubLive: HubLiveUi?
     /// The account that Cursor is being connected to.
     var cursorAccountId: String?
     let providers: [ProviderUi]
@@ -33,13 +35,11 @@ final class AppModel {
     @ObservationIgnored let headroom: Headroom
     /// The accounts as they would be at a moment to come. The renderer replaces it.
     @ObservationIgnored var project: (Date) -> ProjectionUi
-    @ObservationIgnored private let isLive: Bool
     @ObservationIgnored private var watches: [Watch] = []
 
     /// With `live` off nothing arrives from HeadroomKit, and the state stays as it is set.
     init(headroom: Headroom, live: Bool = true) {
         self.headroom = headroom
-        isLive = live
         providers = headroom.providers
         project = { headroom.horizon.project(atEpochSeconds: Int64($0.timeIntervalSince1970)) }
         guard live else { return }
@@ -59,6 +59,8 @@ final class AppModel {
         }
         watch(headroom.resets.cursor.watch) { $0.cursorStep = $1 }
         watch(headroom.watchDelights) { $0.play($1) }
+        watch(headroom.hub.watch) { $0.hubState = $1 }
+        watch(headroom.hub.watchLive) { $0.hubLive = $1 }
     }
 
     /// Opens Headroom with its database in Application Support and the sign-ins in the Keychain.
@@ -106,10 +108,18 @@ final class AppModel {
     /// Shows how much is left rather than how much is used, as the user chose.
     var showsLeft: Bool { (settings?.quotaDisplay ?? overview?.display) == "left" }
 
-    /// The hub, with its state kept up to date from now on.
-    func openHub() -> HeadroomHub {
-        if hubState == nil, isLive { watch(headroom.hub.watch) { $0.hubState = $1 } }
-        return headroom.hub
+    /// The accounts are on the user's hub, which also syncs them.
+    var isHub: Bool { hubLive != nil }
+
+    /// Where the user adds an account to the hub, or signs in to one again.
+    var hubDashboard: URL? {
+        isHub ? (hubState as? HubStateConnected).flatMap { HubTexts.dashboard($0.address) } : nil
+    }
+
+    /// Why the hub sends nothing, or nil when it does.
+    var hubTrouble: HubTrouble? {
+        guard isHub, let state = hubState as? HubStateConnected else { return nil }
+        return .health(state.health, hubVersion: state.version, obstacle: nil, canUpdate: false)
     }
 
     func provider(id: String) -> ProviderUi? { providers.first { $0.id == id } }

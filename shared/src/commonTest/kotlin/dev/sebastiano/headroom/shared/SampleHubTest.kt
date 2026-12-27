@@ -20,7 +20,7 @@ class SampleHubTest {
     @Test
     fun `each moment leads to its own state`() = runTest {
         for (moment in HubMoment.all) {
-            val controller = sampleHub(moment, backgroundScope)
+            val controller = sampleHub(moment, backgroundScope).controller
             advanceTimeBy(2.seconds)
             runCurrent()
             val state = controller.state.value

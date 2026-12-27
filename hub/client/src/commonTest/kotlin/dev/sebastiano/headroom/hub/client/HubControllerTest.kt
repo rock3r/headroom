@@ -1,14 +1,6 @@
 package dev.sebastiano.headroom.hub.client
 
-import dev.sebastiano.headroom.hub.protocol.HubAddress
-import dev.sebastiano.headroom.hub.protocol.HubDevice
-import dev.sebastiano.headroom.hub.protocol.HubHello
-import dev.sebastiano.headroom.hub.protocol.HubProtocol
-import dev.sebastiano.headroom.hub.protocol.NumberAnswer
-import dev.sebastiano.headroom.hub.protocol.PairAnswer
 import dev.sebastiano.headroom.hub.protocol.PairRefusal
-import dev.sebastiano.headroom.hub.protocol.PairRequest
-import dev.sebastiano.headroom.hub.protocol.PairingLink
 import dev.sebastiano.headroom.hub.protocol.ProtocolVersion
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -16,12 +8,9 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
-import kotlin.time.Instant
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -464,121 +453,4 @@ class HubControllerTest {
 
     private fun connected(health: HubHealth = HubHealth.Fine) =
         HubState.Connected(NEAR, "1.8.0", health, NOW.takeIf { health != HubHealth.Unknown })
-}
-
-private const val NEAR = "192.168.1.5:8750"
-private const val NOW = 1_000L
-private const val END = NOW + 600
-private const val FAR = "hub.local:8750"
-private const val TOKEN = "the token"
-private const val NUMBER = "012345"
-private const val WRONG_NUMBER = "543210"
-
-private val link =
-    PairingLink(
-        "hub-1",
-        listOf(HubAddress("192.168.1.5", 8750), HubAddress("hub.local", 8750)),
-        code = "01".repeat(16),
-        fingerprint = "a1".repeat(32),
-    )
-
-private object StoppedClock : Clock {
-    override fun now(): Instant = Instant.fromEpochSeconds(NOW)
-}
-
-private class FakeMemory : HubMemory {
-    var text: String? = null
-    var isBroken = false
-
-    override fun load(): String? = text
-
-    override fun save(text: String): Boolean {
-        if (!isBroken) this.text = text
-        return !isBroken
-    }
-
-    override fun clear(): Boolean {
-        if (!isBroken) text = null
-        return !isBroken
-    }
-}
-
-/** A hub without a network. An address that is not in [hellos] does not answer. */
-private class FakeHub : HubConnector {
-    val hello = HubHello(HubProtocol.PRODUCT, "hub-1", "1.8.0", HubProtocol.VERSION, false)
-    var hellos: Map<String, HubAnswer<HubHello>> = mapOf(NEAR to HubAnswer.Ok(hello))
-    var silent: String? = null
-        set(value) {
-            field = value
-            hellos = mapOf(NEAR to HubAnswer.Ok(hello), FAR to HubAnswer.Ok(hello))
-        }
-
-    var refusal: PairRefusal? = null
-    var deviceName = "Studio"
-    private var isPaired = false
-    private var triesLeft = 3
-    var knowsDevice = true
-    var isAway = false
-
-    /** It hears the app, but the app does not hear it. */
-    var losesAnswers = false
-    var leftWith: String? = null
-    val calls = mutableListOf<String>()
-
-    override fun connect(address: HubAddress, fingerprint: String): HubConnection {
-        assertEquals(link.fingerprint, fingerprint)
-        return Connection(address)
-    }
-
-    private inner class Connection(override val address: HubAddress) : HubConnection {
-        private var isClosed = false
-
-        override suspend fun hello(): HubAnswer<HubHello> {
-            call("hello")
-            if (address.toString() == silent) awaitCancellation()
-            return hellos[address.toString()] ?: HubAnswer.Unreachable
-        }
-
-        override suspend fun pair(request: PairRequest): HubAnswer<PairAnswer> {
-            call("pair")
-            refusal?.let {
-                return HubAnswer.CodeRefused(it)
-            }
-            return HubAnswer.Ok(PairAnswer(TOKEN, deviceName, secondsToConfirm = 600))
-        }
-
-        override suspend fun device(token: String): HubAnswer<HubDevice> {
-            call("device")
-            assertEquals(TOKEN, token)
-            return when {
-                isAway || losesAnswers -> HubAnswer.Unreachable
-                knowsDevice -> HubAnswer.Ok(HubDevice(deviceName, isPaired))
-                else -> HubAnswer.UnknownDevice
-            }
-        }
-
-        override suspend fun confirm(token: String, number: String): HubAnswer<NumberAnswer> {
-            call("confirm")
-            assertEquals(TOKEN, token)
-            if (isAway) return HubAnswer.Unreachable
-            if (number == NUMBER) isPaired = true else triesLeft--
-            return if (losesAnswers) HubAnswer.Unreachable
-            else HubAnswer.Ok(NumberAnswer(number == NUMBER, triesLeft))
-        }
-
-        override suspend fun leave(token: String): HubAnswer<Unit> {
-            call("leave")
-            leftWith = token
-            return HubAnswer.Ok(Unit)
-        }
-
-        override fun close() {
-            isClosed = true
-        }
-
-        private fun call(name: String) {
-            assertTrue(!isClosed, "The connection is closed")
-            calls += name
-        }
-    }
 }

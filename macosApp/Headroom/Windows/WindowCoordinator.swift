@@ -72,6 +72,7 @@ final class WindowCoordinator: NSObject {
     // MARK: Signing in
 
     func addAccount() {
+        if openDashboard() { return }
         // A sign-in that is under way comes to the front, rather than being thrown away.
         if let signIn, signIn.mode == .add {
             show(signIn.window)
@@ -81,6 +82,7 @@ final class WindowCoordinator: NSObject {
     }
 
     func signIn(to account: AccountUi) {
+        if openDashboard() { return }
         let mode = SignInMode.again(accountId: account.id, providerId: account.providerId, title: account.title)
         if let signIn, signIn.mode == mode {
             show(signIn.window)
@@ -93,6 +95,13 @@ final class WindowCoordinator: NSObject {
     func bringSignInForward() -> Bool {
         guard let signIn else { return false }
         show(signIn.window)
+        return true
+    }
+
+    /// The hub signs in to its accounts itself. False without a hub.
+    private func openDashboard() -> Bool {
+        guard model.isHub else { return false }
+        if let url = model.hubDashboard, surroundings.opensPages { NSWorkspace.shared.open(url) }
         return true
     }
 

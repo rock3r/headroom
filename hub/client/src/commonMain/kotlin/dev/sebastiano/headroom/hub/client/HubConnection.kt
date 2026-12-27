@@ -3,10 +3,13 @@ package dev.sebastiano.headroom.hub.client
 import dev.sebastiano.headroom.hub.protocol.HubAddress
 import dev.sebastiano.headroom.hub.protocol.HubDevice
 import dev.sebastiano.headroom.hub.protocol.HubHello
+import dev.sebastiano.headroom.hub.protocol.LiveHistory
+import dev.sebastiano.headroom.hub.protocol.LiveState
 import dev.sebastiano.headroom.hub.protocol.NumberAnswer
 import dev.sebastiano.headroom.hub.protocol.PairAnswer
 import dev.sebastiano.headroom.hub.protocol.PairRefusal
 import dev.sebastiano.headroom.hub.protocol.PairRequest
+import kotlinx.coroutines.flow.Flow
 
 /** Opens connections that accept only the certificate with this SHA-256 fingerprint. */
 public fun interface HubConnector {
@@ -27,6 +30,21 @@ public interface HubConnection : AutoCloseable {
     public suspend fun confirm(token: String, number: String): HubAnswer<NumberAnswer>
 
     public suspend fun leave(token: String): HubAnswer<Unit>
+
+    /**
+     * The live states, each one when it comes. The last answer is not [HubAnswer.Ok], and says why
+     * no more come.
+     */
+    public fun live(token: String): Flow<HubAnswer<LiveState>>
+
+    /** The answer is false when the hub did not do it, for example because it may not. */
+    public suspend fun send(token: String, request: HubRequest): HubAnswer<Boolean>
+
+    public suspend fun history(
+        token: String,
+        accountId: String,
+        windowId: String,
+    ): HubAnswer<LiveHistory>
 }
 
 public sealed interface HubAnswer<out T> {

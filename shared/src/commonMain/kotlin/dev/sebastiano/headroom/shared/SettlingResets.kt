@@ -103,8 +103,9 @@ internal suspend fun Sources.syncedAccounts(
 ): List<AccountState>? {
     // The database keeps milliseconds.
     val syncedFrom = clock().toEpochMilliseconds()
+    if (isHub) return null
     real.refresh(accountId)
-    return real.current().takeIf { accounts ->
+    return resettable().takeIf { accounts ->
         val snapshot = accounts.firstOrNull { it.account.id == accountId }?.snapshot
         snapshot != null &&
             snapshot.fetchedAt.toEpochMilliseconds() >= syncedFrom &&

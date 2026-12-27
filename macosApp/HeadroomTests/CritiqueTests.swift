@@ -26,7 +26,7 @@ struct CritiqueTests {
         let surroundings = LaunchMode.critique(hubMoment: "pairing-link-expired").surroundings
         #expect(surroundings.opensAtLaunch == .hub(link: nil))
         let model = surroundings.openModel()
-        _ = model.openHub()
+        _ = model.headroom.hub
         for _ in 0 ..< 50 where !(model.hubState is HubStateFailed) { try await Task.sleep(for: .milliseconds(100)) }
         #expect((model.hubState as? HubStateFailed)?.reason == .linkexpired)
     }

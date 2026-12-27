@@ -174,7 +174,7 @@ internal constructor(
      * the user gets one offer each time a limit runs out.
      */
     public suspend fun resetOffers(offered: List<String>): ResetOffersUi =
-        NotificationPlanner.resetOffers(sources.real.current(), clock(), offered)
+        NotificationPlanner.resetOffers(sources.resettable(), clock(), offered)
 }
 
 internal object NotificationPlanner {

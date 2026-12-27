@@ -5,7 +5,7 @@ import dev.sebastiano.headroom.auth.AuthMethods
 import dev.sebastiano.headroom.auth.CredentialKind
 import dev.sebastiano.headroom.auth.TokenSet
 import dev.sebastiano.headroom.auth.TokenStore
-import dev.sebastiano.headroom.hub.client.HubController
+import dev.sebastiano.headroom.hub.client.NetworkHubConnector
 import dev.sebastiano.headroom.model.AlertPreferences
 import dev.sebastiano.headroom.model.Provider
 import dev.sebastiano.headroom.model.SettingsRepository
@@ -33,7 +33,14 @@ internal fun sampleParts(
     clock: () -> Instant = Clock.System::now,
     zone: () -> TimeZone = TimeZone::currentSystemDefault,
     compute: CoroutineDispatcher = Dispatchers.Default,
-    openHub: (CoroutineScope) -> HubController = { error("No hub here") },
+    openHub: (CoroutineScope) -> HubLink = {
+        HubLink(
+            LocalOnlyConnector(NetworkHubConnector()),
+            ForgetfulHubMemory(),
+            ForgetfulHubState(),
+            it,
+        )
+    },
     onClose: () -> Unit = {},
 ): HeadroomParts {
     val accounts = SampleAccounts(SampleResets(clock()), clock, zone)

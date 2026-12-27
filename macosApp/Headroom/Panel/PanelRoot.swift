@@ -61,6 +61,7 @@ struct PanelCard: View {
                         .padding(.horizontal, Self.margin)
                         .padding(.top, 10)
                 }
+                if let hub = model.hubLive { HubNotice(hub: hub) }
                 if model.isDemo { DemoNotice() }
                 // Made anew, as its buttons would keep a highlight from when the panel closed.
                 PanelFooter().id(state.openings)
@@ -168,10 +169,14 @@ private struct PanelFooter: View {
             // Samples have nothing to refresh, and their own button to add an account.
             if !model.isDemo {
                 RefreshButton(isRefreshing: model.isRefreshing) { model.refresh() }
-                TimelineView(.everyMinute) { context in
-                    Text(Words.updated(model.updatedAt, now: max(context.date, .now)))
-                        .font(.system(size: 11).monospacedDigit())
-                        .foregroundStyle(.quietInk)
+                if let trouble = model.hubTrouble {
+                    VStack(alignment: .leading, spacing: 0) {
+                        HubTroubleButton(trouble: trouble)
+                        // How old the numbers are matters most when no new ones come.
+                        updated.padding(.leading, 6)
+                    }
+                } else {
+                    updated
                 }
             }
             Spacer(minLength: 8)
@@ -193,6 +198,17 @@ private struct PanelFooter: View {
         .padding(.horizontal, 10)
         .padding(.top, 6)
         .padding(.bottom, 9)
+    }
+
+    @ViewBuilder private var updated: some View {
+        if !model.accounts.isEmpty {
+            TimelineView(.everyMinute) { context in
+                Text(Words.updated(model.updatedAt, now: max(context.date, .now)))
+                    .font(.system(size: 11).monospacedDigit())
+                    .foregroundStyle(.quietInk)
+                    .lineLimit(1)
+            }
+        }
     }
 }
 
@@ -218,13 +234,66 @@ private struct UpdateButton: View {
     }
 }
 
+/// Says that the hub sends nothing now, and leads to what helps.
+private struct HubTroubleButton: View {
+    let trouble: HubTrouble
+    @Environment(PanelState.self) private var state
+
+    var body: some View {
+        Button(action: state.actions.openHub) {
+            Label(trouble.title, systemImage: "exclamationmark.triangle.fill")
+                .labelStyle(.titleAndIcon)
+                .font(.system(size: 11, weight: .medium))
+                .lineLimit(1)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 2)
+                .contentShape(.rect)
+                .overlay { FocusRing(shape: .capsule) }
+        }
+        .buttonStyle(PressableStyle())
+        .foregroundStyle(.alarmInk)
+        .help("Open the Hub settings")
+    }
+}
+
+/// What the rows cannot show: that the hub has no accounts yet, or some that this Headroom does not know.
+private struct HubNotice: View {
+    let hub: HubLiveUi
+    @Environment(PanelState.self) private var state
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        if !hub.unknownAccounts.isEmpty {
+            Text(Words.unknown(hub.unknownAccounts))
+                .font(.system(size: 12))
+                .foregroundStyle(.quietInk)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, PanelCard.margin)
+                .padding(.top, 10)
+        } else if hub.hasState, model.accounts.isEmpty {
+            WideButton(title: "Open Dashboard", action: state.actions.addAccount)
+        }
+    }
+}
+
 /// Says that the accounts are samples, and how to get real ones.
 private struct DemoNotice: View {
     @Environment(PanelState.self) private var state
 
     var body: some View {
-        Button(action: state.actions.addAccount) {
-            Text("Add Your First Account")
+        WideButton(title: "Add Your First Account", action: state.actions.addAccount)
+    }
+}
+
+/// The one thing to do, as wide as the panel.
+private struct WideButton: View {
+    let title: LocalizedStringKey
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
                 .font(.system(size: 13, weight: .semibold))
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 8)

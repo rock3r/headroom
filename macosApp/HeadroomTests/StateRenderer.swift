@@ -166,6 +166,10 @@ enum WindowScenes {
             model.hubState = state
             return Scene(name: "hub-\(name)", size: CGSize(width: 500, height: name == "remove-in-dashboard" ? 460 : 330), view: framed(HubSettings(), model))
         }
+        scenes += [("general", CGSize(width: 500, height: 600), AnyView(GeneralSettings())),
+                   ("accounts", CGSize(width: 500, height: 420), AnyView(AccountsSettings(onAdd: {}, onSignIn: { _ in })))].map { name, size, view in
+            Scene(name: "settings-\(name)-hub", size: size, view: framed(view, Fixtures.onHub(Fixtures.typical())))
+        }
         return scenes
     }
 

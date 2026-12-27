@@ -1,7 +1,6 @@
 package dev.sebastiano.headroom.shared
 
 import dev.sebastiano.headroom.data.openHeadroomStorage
-import dev.sebastiano.headroom.hub.client.HubController
 import dev.sebastiano.headroom.hub.client.NetworkHubConnector
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -30,9 +29,10 @@ public fun openSampleHeadroom(
             openHub = {
                 if (moment != null) sampleHub(moment, it)
                 else
-                    HubController(
+                    HubLink(
                         LocalOnlyConnector(NetworkHubConnector()),
                         ForgetfulHubMemory(),
+                        ForgetfulHubState(),
                         it,
                     )
             },

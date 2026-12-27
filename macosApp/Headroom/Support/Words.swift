@@ -45,6 +45,20 @@ enum Words {
                         detail: detail ?? other ?? " ", more: detail == nil ? nil : other)
     }
 
+    /// The headline while there is nothing to show from the user's hub.
+    static func headline(ofEmptyHub hub: HubLiveUi) -> Headline {
+        guard hub.hasState else { return Headline(phrase: String(localized: "Waiting for your hub"), detail: " ") }
+        return hub.unknownAccounts.isEmpty
+            ? Headline(phrase: String(localized: "No accounts on your hub"), detail: String(localized: "Add them in its dashboard."))
+            : Headline(phrase: String(localized: "Headroom needs an update"), detail: String(localized: "It does not know the accounts on your hub."))
+    }
+
+    /// Names the accounts of the hub that only a newer Headroom can show.
+    static func unknown(_ accounts: [UnknownAccountUi]) -> String {
+        let names = Set(accounts.map(\.providerName)).sorted().formatted(.list(type: .and))
+        return String(localized: "Update Headroom to see \(names).")
+    }
+
     /// The headline at a moment to come: whether anything stops the user by then. `outages` are the
     /// times that an account is out, as the forecast of now has them, soonest first.
     static func headline(ahead projection: ProjectionUi, outages: [OutageUi], now: Date) -> Headline {

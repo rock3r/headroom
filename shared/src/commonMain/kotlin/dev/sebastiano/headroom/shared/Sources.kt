@@ -28,29 +28,50 @@ import kotlinx.datetime.TimeZone
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class Sources(
-    val real: AccountsRepository,
+    private val own: AccountsRepository,
     private val events: ResetEventLog,
     private val clock: () -> Instant,
     private val zone: () -> TimeZone,
     private val settings: SettingsRepository = InMemorySettingsRepository(),
+    private val hub: HubAccounts? = null,
 ) {
     private val demo = FakeQuotaRepository(clock)
 
-    /** The real accounts, once storage has been read: see [loadedAccounts]. */
-    private val loadedReal: Flow<List<AccountState>> = real.loadedAccounts()
+    private class Shown(val accounts: List<AccountState>, val isDemo: Boolean)
 
-    val isDemo: Flow<Boolean> = loadedReal.map { it.isEmpty() }.distinctUntilChanged()
-
-    val accounts: Flow<List<AccountState>> =
-        combine(loadedReal, demo.accounts) { realAccounts, demoAccounts ->
-            realAccounts.ifEmpty { demoAccounts }
+    private val shown: Flow<Shown> =
+        (hub?.isOnFlow ?: flowOf(false)).flatMapLatest { isHub ->
+            if (hub != null && isHub) hub.accounts.map { Shown(it, isDemo = false) }
+            else
+                combine(own.loadedAccounts(), demo.accounts) { ownAccounts, demoAccounts ->
+                    Shown(ownAccounts.ifEmpty { demoAccounts }, isDemo = ownAccounts.isEmpty())
+                }
         }
 
+    /**
+     * True while the user's hub has the accounts. The app's own accounts then wait: nothing syncs
+     * them, and nothing uses their resets.
+     */
+    val isHub: Boolean
+        get() = hub?.isOn == true
+
+    /** The hub's accounts, or the app's own ones without a hub. Never the demo ones. */
+    val real: AccountsRepository
+        get() = hub?.takeIf { it.isOn } ?: own
+
+    val isDemo: Flow<Boolean> = shown.map { it.isDemo }.distinctUntilChanged()
+
+    val accounts: Flow<List<AccountState>> = shown.map { it.accounts }.distinctUntilChanged()
+
     /** The accounts shown now. */
-    suspend fun current(): List<AccountState> = real.current().ifEmpty { demo.current() }
+    suspend fun current(): List<AccountState> =
+        if (isHub) real.current() else own.current().ifEmpty { demo.current() }
+
+    /** The accounts whose resets this app can use. The hub does not let an app use them yet. */
+    suspend fun resettable(): List<AccountState> = if (isHub) emptyList() else own.current()
 
     suspend fun refresh(accountId: String?) {
-        if (real.current().isEmpty()) demo.refresh(accountId) else real.refresh(accountId)
+        if (!isHub && own.current().isEmpty()) demo.refresh(accountId) else real.refresh(accountId)
     }
 
     /** Whether the user keeps a year of history rather than the short-term retention. */
@@ -91,6 +112,6 @@ internal class Sources(
     /** The resets used and expired since [since]. */
     fun resetEvents(since: Instant): Flow<List<ResetEvent>> = isDemo.flatMapLatest { demoMode ->
         if (demoMode) flowOf(DemoData.resetEvents(clock()).filter { it.at >= since })
-        else events.events(since)
+        else if (isHub) flowOf(emptyList()) else events.events(since)
     }
 }

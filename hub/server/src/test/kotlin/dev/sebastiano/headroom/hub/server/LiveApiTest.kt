@@ -187,21 +187,22 @@ class LiveApiTest {
     private fun Owner.stream(token: String) =
         Events(HubClient(hub.port).lines(HubLivePaths.EVENTS, "Authorization" to "Bearer $token"))
 
-    private fun Owner.addKey(key: String) {
-        post("/add-account", "provider" to "zai")
-        val answer = post("/account-sign-in", "sign-in" to signInId(), "proof" to key)
-        assertEquals(303, answer.statusCode())
-    }
-
-    private fun Owner.signInId(): String {
-        val page = get("/account-sign-in").body()
-        return Regex("""name="sign-in" value="(.*?)"""").find(page)!!.groupValues[1]
-    }
-
     private fun withOwner(test: (Owner) -> Unit) =
         withHub(temp, providers = providers.access) { hub ->
             test(Owner(hub, HubClient(hub.port).setUp(hub)))
         }
+}
+
+/** Signs in to Z.AI, which needs only a key. */
+internal fun Owner.addKey(key: String) {
+    post("/add-account", "provider" to "zai")
+    val answer = post("/account-sign-in", "sign-in" to signInId(), "proof" to key)
+    assertEquals(303, answer.statusCode())
+}
+
+internal fun Owner.signInId(): String {
+    val page = get("/account-sign-in").body()
+    return Regex("""name="sign-in" value="(.*?)"""").find(page)!!.groupValues[1]
 }
 
 /** Reads a stream in its own thread. */

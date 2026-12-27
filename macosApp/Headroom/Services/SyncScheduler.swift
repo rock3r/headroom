@@ -4,7 +4,7 @@ import Network
 
 /// Keeps the numbers fresh while the panel is closed: as often as the user chose, right after a
 /// reset, and when the Mac wakes or is online again. With "Only when I open Headroom" it does
-/// nothing.
+/// nothing. A hub syncs by itself, so with one this only connects again after a sleep.
 @MainActor
 final class SyncScheduler {
     private let model: AppModel
@@ -50,7 +50,7 @@ final class SyncScheduler {
         let minutes = self.minutes
         timer?.invalidate()
         timer = nil
-        guard model.overview != nil, !model.isDemo else { return }
+        guard model.overview != nil, !model.isDemo, !model.isHub else { return }
         let now = Date.now
         awaited = SyncPolicy.awaited(current: awaited, upcoming: upcoming, now: now)
         guard let next = SyncPolicy.nextSync(last: last, minutes: minutes, reset: awaited, retry: retry, now: now) else { return }
@@ -81,6 +81,13 @@ final class SyncScheduler {
     }
 
     private func syncIfStale(after delay: Duration) {
+        guard !model.isHub else {
+            Task { [model] in
+                try? await Task.sleep(for: delay)
+                model.headroom.hub.wake()
+            }
+            return
+        }
         guard minutes != nil, !model.isDemo else { return }
         Task { [weak self] in
             try? await Task.sleep(for: delay)
