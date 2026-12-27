@@ -1,16 +1,11 @@
 package dev.sebastiano.headroom.hub.client
 
-import dev.sebastiano.headroom.hub.protocol.HubDevice
 import dev.sebastiano.headroom.hub.protocol.PairRefusal
 import dev.sebastiano.headroom.hub.protocol.PairRequest
 import dev.sebastiano.headroom.hub.protocol.PairingLink
-import dev.sebastiano.headroom.hub.protocol.pairingNumber
 import kotlin.time.Duration.Companion.seconds
-import kotlin.uuid.Uuid
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -29,9 +24,7 @@ public class HubController(
 ) {
     /** One try to pair, from the user's yes to the end. */
     private class Attempt(val link: PairingLink) {
-        val nonce = Uuid.random().toHexString()
-        val number = pairingNumber(link.hubId, link.fingerprint, link.code, nonce)
-        val numberTyped = CompletableDeferred<Unit>()
+        val number = NumberExchange()
         var token: String? = null
         var connection: HubConnection? = null
         var job: Job? = null
@@ -84,15 +77,9 @@ public class HubController(
     public fun enter(number: String) {
         val now = state.value as? HubState.EnterNumber ?: return
         val current = attempt ?: return
-        if (number.filter(Char::isDigit) == current.number) {
-            mutableState.value = HubState.WaitForApproval(now.address, now.deviceName)
-            current.numberTyped.complete(Unit)
-        } else if (now.wrong + 1 >= MAX_WRONG) {
-            endAttempt()
-            mutableState.value = HubState.Failed(now.address, HubFailure.WrongNumber)
-        } else {
-            mutableState.value = now.copy(wrong = now.wrong + 1)
-        }
+        if (now.isChecking) return
+        mutableState.value = now.copy(problem = null, isChecking = true)
+        current.number.type(number)
     }
 
     /** Goes back to where the user was before the link. */
@@ -102,12 +89,17 @@ public class HubController(
         mutableState.value = resting()
     }
 
-    /** Asks the hub if all is well. It does nothing while there is no hub, or while it runs. */
-    public fun check() {
+    /**
+     * Asks the hub if all is well. It does nothing while there is no hub, or while it runs.
+     *
+     * @param quietly shows only what has changed, and not that it asks.
+     */
+    public fun check(quietly: Boolean = false) {
         val hub = saved ?: return
         val now = state.value as? HubState.Connected ?: return
-        if (check?.isActive == true) return
-        mutableState.value = now.copy(isChecking = true)
+        if (now.isChecking || (quietly && check?.isActive == true)) return
+        if (!quietly) mutableState.value = now.copy(isChecking = true)
+        check?.cancel()
         check = scope.launch {
             val health = healthOf(hub)
             val shown = state.value as? HubState.Connected ?: return@launch
@@ -172,7 +164,7 @@ public class HubController(
             }
         val hub = found.connection
         current.connection = hub
-        val answer = hub.pair(PairRequest(link.code, deviceName, current.nonce))
+        val answer = hub.pair(PairRequest(link.code, deviceName))
         val device =
             when (answer) {
                 is HubAnswer.Ok -> answer.value
@@ -183,15 +175,22 @@ public class HubController(
                 HubAnswer.NotAHub -> return HubFailure.OtherHub
             }
         current.token = device.token
-        mutableState.value = HubState.EnterNumber(hub.address.toString(), deviceName)
-        val isApproved =
-            withTimeoutOrNull(device.secondsToApprove.seconds) { awaitApproval(hub, device.token) }
-        if (isApproved != true) {
-            return if (isApproved == null) HubFailure.NotApprovedInTime else HubFailure.Refused
+        mutableState.value = HubState.EnterNumber(hub.address.toString(), device.deviceName)
+        val end =
+            withTimeoutOrNull(device.secondsToConfirm.seconds) {
+                current.number.run(hub, device.token) { problem ->
+                    val now = state.value as? HubState.EnterNumber
+                    if (now != null) {
+                        mutableState.value = now.copy(problem = problem, isChecking = false)
+                    }
+                }
+            }
+        return when (end) {
+            NumberEnd.Right -> finish(current, hub, device.token, found.version)
+            NumberEnd.Wrong -> HubFailure.WrongNumber
+            NumberEnd.Refused -> HubFailure.Refused
+            null -> HubFailure.TooLate
         }
-        // The user may approve first. The number still proves that this is their own dashboard.
-        current.numberTyped.await()
-        return finish(current, hub, device.token, found.version)
     }
 
     private fun finish(
@@ -210,17 +209,6 @@ public class HubController(
         hub.close()
         mutableState.value = connected(new, HubHealth.Fine)
         return null
-    }
-
-    /** True when the user approved this app, false when they refused it. */
-    private suspend fun awaitApproval(hub: HubConnection, token: String): Boolean {
-        while (true) {
-            val answer: HubAnswer<HubDevice> = hub.device(token)
-            if (answer is HubAnswer.Ok && answer.value.approved) return true
-            if (answer == HubAnswer.UnknownDevice) return false
-            // Anything else can pass, such as a Wi-Fi that is away for a moment.
-            delay(pause)
-        }
     }
 
     private suspend fun healthOf(hub: SavedHub): HubHealth {
@@ -264,11 +252,6 @@ public class HubController(
 
     private fun connected(hub: SavedHub, health: HubHealth) =
         HubState.Connected(hub.addresses.first().toString(), hub.version, health)
-
-    private companion object {
-        const val MAX_WRONG = 3
-        val pause = 2.seconds
-    }
 }
 
 private fun PairRefusal.toFailure(): HubFailure =

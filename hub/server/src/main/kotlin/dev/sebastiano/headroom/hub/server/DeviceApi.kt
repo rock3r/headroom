@@ -3,6 +3,7 @@ package dev.sebastiano.headroom.hub.server
 import dev.sebastiano.headroom.hub.protocol.HubDevice
 import dev.sebastiano.headroom.hub.protocol.HubDevicePaths
 import dev.sebastiano.headroom.hub.protocol.HubJson
+import dev.sebastiano.headroom.hub.protocol.NumberRequest
 import dev.sebastiano.headroom.hub.protocol.PairAnswer
 import dev.sebastiano.headroom.hub.protocol.PairRefused
 import dev.sebastiano.headroom.hub.protocol.PairRequest
@@ -26,8 +27,9 @@ internal class DeviceApi(private val pairing: Pairing) {
         with(route) {
             post(HubDevicePaths.PAIR) { call.pair() }
             get(HubDevicePaths.DEVICE) {
-                call.withDevice { call.json(HubDevice(it.name, approved = it.number == null)) }
+                call.withDevice { call.json(HubDevice(it.name, paired = it.number == null)) }
             }
+            post(HubDevicePaths.NUMBER) { call.confirm() }
             delete(HubDevicePaths.DEVICE) {
                 call.withDevice {
                     pairing.remove(it.id)
@@ -38,24 +40,35 @@ internal class DeviceApi(private val pairing: Pairing) {
     }
 
     private suspend fun ApplicationCall.pair() {
-        val body = receiveUpTo(MAX_REQUEST_BYTES)
-        val request =
-            try {
-                body?.let { HubJson.decodeFromString<PairRequest>(it.decodeToString()) }
-            } catch (_: SerializationException) {
-                null
+        val request = receiveJson<PairRequest>() ?: return respond(HttpStatusCode.BadRequest)
+        when (val result = pairing.pair(request)) {
+            is PairResult.Done -> {
+                val seconds = Pairing.lifetime.inWholeSeconds.toInt()
+                json(PairAnswer(result.token, result.deviceName, seconds))
             }
-        when (val result = request?.let { pairing.pair(it) } ?: PairResult.Invalid) {
-            is PairResult.Done ->
-                json(PairAnswer(result.token, Pairing.lifetime.inWholeSeconds.toInt()))
             is PairResult.Refused -> json(PairRefused(result.reason), HttpStatusCode.Forbidden)
-            PairResult.Invalid -> respond(HttpStatusCode.BadRequest)
         }
     }
 
+    private suspend fun ApplicationCall.confirm() {
+        val request = receiveJson<NumberRequest>() ?: return respond(HttpStatusCode.BadRequest)
+        val answer = token()?.let { pairing.confirm(it, request.number) }
+        if (answer == null) respond(HttpStatusCode.Unauthorized) else json(answer)
+    }
+
+    /** Null when the body is too long or is something else. */
+    private suspend inline fun <reified T> ApplicationCall.receiveJson(): T? =
+        try {
+            receiveUpTo(MAX_REQUEST_BYTES)?.let { HubJson.decodeFromString<T>(it.decodeToString()) }
+        } catch (_: SerializationException) {
+            null
+        }
+
+    private fun ApplicationCall.token(): String? =
+        request.header(HttpHeaders.Authorization)?.removePrefix("Bearer ")
+
     private suspend fun ApplicationCall.withDevice(answer: suspend (DeviceEntity) -> Unit) {
-        val token = request.header(HttpHeaders.Authorization)?.removePrefix("Bearer ")
-        val device = token?.let { pairing.signedIn(it) }
+        val device = token()?.let { pairing.signedIn(it) }
         if (device == null) respond(HttpStatusCode.Unauthorized) else answer(device)
     }
 

@@ -3,15 +3,17 @@ package dev.sebastiano.headroom.hub.server
 import dev.sebastiano.headroom.hub.protocol.HubDevice
 import dev.sebastiano.headroom.hub.protocol.HubDevicePaths
 import dev.sebastiano.headroom.hub.protocol.HubJson
+import dev.sebastiano.headroom.hub.protocol.NumberAnswer
+import dev.sebastiano.headroom.hub.protocol.NumberRequest
 import dev.sebastiano.headroom.hub.protocol.PairAnswer
 import dev.sebastiano.headroom.hub.protocol.PairRefusal
 import dev.sebastiano.headroom.hub.protocol.PairRefused
 import dev.sebastiano.headroom.hub.protocol.PairRequest
 import dev.sebastiano.headroom.hub.protocol.PairingLink
-import dev.sebastiano.headroom.hub.protocol.pairingNumber
-import java.net.http.HttpResponse
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -30,36 +32,129 @@ class PairingTest {
     private val clock = FakeClock()
 
     @Test
-    fun `a device can use the hub only after the user approved it`() = withOwner { owner ->
+    fun `the number from the dashboard connects a device`() = withOwner { owner ->
         val link = owner.newLink()
         assertEquals(owner.hub.identity.hubId, link.hubId)
         assertEquals("127.0.0.1:${owner.hub.port}", link.addresses.first().toString())
         val token = owner.app.pair(link).token
 
-        assertEquals(HubDevice("Studio", approved = false), owner.app.device(token))
-        val page = owner.get(owner.get("/add-device").headers().firstValue("Location").get())
-        assertContains(page.body().withoutTags(), numberOf(link))
-        assertContains(owner.get("/").body(), "Waiting for you to approve it")
+        assertEquals(HubDevice("Studio", paired = false), owner.app.device(token))
+        val path = owner.waitingPath()
+        val number = owner.number()
+        assertContains(owner.get("/").body(), "Waiting for its number")
 
-        val approved = owner.post("/approve-device", "id" to page.deviceId())
-        val home = owner.get(approved.headers().firstValue("Location").get()).body()
+        assertEquals(NumberAnswer(correct = true, triesLeft = 3), owner.app.confirm(token, number))
+        assertEquals(HubDevice("Studio", paired = true), owner.app.device(token))
+        assertEquals("paired", owner.state(path))
+        val home = owner.get(owner.get(path).headers().firstValue("Location").get()).body()
         assertContains(home, "Studio is connected.")
-        assertFalse(numberOf(link) in home.withoutTags())
-        assertEquals(HubDevice("Studio", approved = true), owner.app.device(token))
-        // A second click, or the Back button.
-        val again = owner.post("/approve-device", "id" to page.deviceId())
-        assertEquals(409, again.statusCode())
+        assertContains(home.withoutTags(), "Last seen just now")
+        assertFalse(number in home.withoutTags())
+        // The app asks again when it did not get the answer.
+        assertEquals(true, owner.app.confirm(token, number)?.correct)
+    }
+
+    @Test
+    fun `the hub tells nobody the number and makes a new one each time`() = withOwner { owner ->
+        val numbers =
+            List(3) {
+                val answer = owner.app.send(owner.newLink(), "Studio").body()
+                val token = HubJson.decodeFromString<PairAnswer>(answer).token
+                val number = owner.number()
+                assertFalse(number in answer.replace(token, ""))
+                owner.app.leave(token)
+                number
+            }
+        assertEquals(3, numbers.distinct().size)
+    }
+
+    @Test
+    fun `the third wrong number removes the device`() = withOwner { owner ->
+        val token = owner.app.pair(owner.newLink()).token
+        val path = owner.waitingPath()
+        val number = owner.number()
+        val wrong = if (number == "000000") "000001" else "000000"
+        assertEquals("waiting 0", owner.state(path))
+        assertEquals(NumberAnswer(correct = false, triesLeft = 2), owner.app.confirm(token, wrong))
+        assertEquals("waiting 1", owner.state(path))
+        assertContains(owner.get(path).body(), "Headroom sent a wrong number.")
+        assertEquals(NumberAnswer(correct = false, triesLeft = 1), owner.app.confirm(token, ""))
+        assertContains(owner.get(path).body(), "You can try one more time.")
+        assertEquals(number, owner.number())
+        assertEquals(NumberAnswer(correct = false, triesLeft = 0), owner.app.confirm(token, wrong))
+        assertEquals("gone", owner.state(path))
+        assertNull(owner.app.confirm(token, number))
+        assertNull(owner.app.device(token))
+    }
+
+    @Test
+    fun `many tries at once do not give more tries`() = withOwner { owner ->
+        val token = owner.app.pair(owner.newLink()).token
+        val number = owner.number()
+        val wrong = if (number == "000000") "000001" else "000000"
+        val answers =
+            Executors.newFixedThreadPool(8).use { pool ->
+                pool.invokeAll(List(8) { Callable { owner.app.confirm(token, wrong) } }).map {
+                    it.get()
+                }
+            }
+        assertEquals(listOf(0, 1, 2), answers.mapNotNull { it?.triesLeft }.sorted())
+        assertNull(owner.app.confirm(token, number))
     }
 
     @Test
     fun `the device that waits for the user is the first in the list`() = withOwner { owner ->
-        owner.app.pair(owner.newLink())
-        val page = owner.get(owner.get("/add-device").headers().firstValue("Location").get())
-        owner.post("/approve-device", "id" to page.deviceId())
+        owner.connect()
         clock.pass(1.minutes)
         owner.app.pair(owner.newLink())
         val home = owner.get("/").body()
-        assertTrue(home.indexOf("Waiting for you") in 0..<home.indexOf("Added on"))
+        assertTrue(home.indexOf("Waiting for its number") in 0..<home.indexOf("Last seen"))
+    }
+
+    @Test
+    fun `two devices never have the same name`() = withOwner { owner ->
+        assertEquals("Studio", owner.app.device(owner.connect())?.name)
+        assertEquals("Studio 2", owner.app.device(owner.connect())?.name)
+        val third = owner.app.pair(owner.newLink())
+        assertEquals("Studio 3", third.deviceName)
+        assertEquals("Studio 3", owner.app.device(third.token)?.name)
+    }
+
+    @Test
+    fun `the first page knows when a device was last seen and when the list changes`() =
+        withOwner { owner ->
+            val empty = owner.state("/devices?")
+            val token = owner.connect()
+            val connected = owner.state("/devices?")
+            assertNotEquals(empty, connected.lines().first())
+            assertTrue(connected.lines().last().endsWith(" 0"))
+            clock.pass(125.seconds)
+            assertContains(owner.get("/").body().withoutTags(), "Last seen 2 minutes ago")
+            val later = owner.state("/devices?")
+            assertEquals(connected.lines().first(), later.lines().first())
+            assertTrue(later.lines().last().endsWith(" 125"))
+            owner.app.device(token)
+            assertContains(owner.get("/").body().withoutTags(), "Last seen just now")
+            owner.app.leave(token)
+            assertEquals(empty, owner.state("/devices?"))
+        }
+
+    @Test
+    fun `a time is short and exact`() {
+        val times = listOf(0, 59, 60, 3_599, 3_600, 7_200, 86_400, 200_000L)
+        assertEquals(
+            listOf(
+                "just now",
+                "just now",
+                "1 minute ago",
+                "59 minutes ago",
+                "1 hour ago",
+                "2 hours ago",
+                "1 day ago",
+                "2 days ago",
+            ),
+            times.map { agoText(it.toLong()) },
+        )
     }
 
     @Test
@@ -96,27 +191,26 @@ class PairingTest {
     }
 
     @Test
-    fun `a device that nobody approves is forgotten`() = withOwner { owner ->
+    fun `a device without its number is forgotten`() = withOwner { owner ->
         val token = owner.app.pair(owner.newLink()).token
-        val id = owner.get("/add-device").headers().firstValue("Location").get()
-        assertEquals("waiting", owner.get(id.replace("?", "/state?")).body())
+        val id = owner.waitingPath()
+        val number = owner.number()
+        assertEquals("waiting 0", owner.get(id.replace("?", "/state?")).body())
         clock.pass(10.minutes)
         assertNull(owner.app.device(token))
         assertEquals("gone", owner.get(id.replace("?", "/state?")).body())
         assertContains(owner.get(id).body(), "The device was not added")
         assertContains(owner.get("/").body(), "No devices yet")
-        assertEquals(
-            409,
-            owner.post("/approve-device", "id" to id.substringAfter('=')).statusCode(),
-        )
-        assertNull(owner.app.device(token))
+        assertNull(owner.app.confirm(token, number))
     }
 
     @Test
     fun `the user can refuse a device and cancel a link`() = withOwner { owner ->
         val token = owner.app.pair(owner.newLink()).token
-        val id = owner.get("/add-device").headers().firstValue("Location").get()
-        owner.post("/refuse-device", "id" to id.substringAfter('='))
+        val id = owner.waitingPath()
+        val refused = owner.post("/refuse-device", "id" to id.substringAfter('='))
+        val home = owner.get(refused.headers().firstValue("Location").get()).body()
+        assertContains(home, "The device was refused.")
         assertNull(owner.app.device(token))
 
         val link = owner.newLink()
@@ -136,9 +230,9 @@ class PairingTest {
         }
         withHub(temp, clock) { hub ->
             val owner = Owner(hub, HubClient(hub.port).signIn(PASSWORD).sessionCookie()!!)
-            assertEquals(true, owner.app.device(token)?.approved)
+            assertEquals(true, owner.app.device(token)?.paired)
             val path = Regex("""/remove-device\?id=[^"]+""").find(owner.get("/").body())!!.value
-            assertContains(owner.get(path).body(), "Remove Studio?")
+            assertContains(owner.get(path).body(), "Remove Studio 2?")
             assertNotNull(owner.app.device(token))
             owner.post("/remove-device", "id" to path.substringAfter('='))
             assertNull(owner.app.device(token))
@@ -148,20 +242,20 @@ class PairingTest {
     @Test
     fun `the pages for devices need a session and a form of the hub`() = withOwner { owner ->
         val token = owner.app.pair(owner.newLink()).token
-        val id = owner.get("/add-device").headers().firstValue("Location").get()
+        val id = owner.waitingPath()
         val stranger = HubClient(owner.hub.port)
         val pages = listOf("/add-device", "/add-device/state", id, id.replace("?", "/state?"))
-        (pages + "/remove-device?id=x").forEach {
+        (pages + "/remove-device?id=x" + "/devices/state").forEach {
             assertEquals(303, stranger.get(it).statusCode(), it)
             assertEquals(303, stranger.get(it, "Authorization" to "Bearer $token").statusCode(), it)
         }
         val form = mapOf("id" to id.substringAfter('='))
-        listOf("/add-device", "/add-device/cancel", "/approve-device", "/refuse-device").forEach {
+        listOf("/add-device", "/add-device/cancel", "/refuse-device").forEach {
             assertEquals(303, stranger.post(it, form).statusCode(), it)
             val cookie = mapOf("Cookie" to owner.cookie)
             assertEquals(403, stranger.post(it, form, cookie, "https://evil.example").statusCode())
         }
-        assertEquals(false, owner.app.device(token)?.approved)
+        assertEquals(false, owner.app.device(token)?.paired)
     }
 
     @Test
@@ -176,12 +270,17 @@ class PairingTest {
     fun `a request that is not one to pair changes nothing`() = withOwner { owner ->
         val link = owner.newLink()
         val client = HubClient(owner.hub.port)
-        val long = HubJson.encodeToString(PairRequest(link.code, "x".repeat(9_000), NONCE))
-        val nonce = HubJson.encodeToString(PairRequest(link.code, "Studio", "1"))
-        listOf("", "{}", "[1", long, nonce).forEach {
+        val long = HubJson.encodeToString(PairRequest(link.code, "x".repeat(9_000)))
+        listOf("", "{}", "[1", long).forEach {
             assertEquals(400, client.postJson(HubDevicePaths.PAIR, it).statusCode(), it.take(20))
         }
-        owner.app.pair(link)
+        val token = "Authorization" to "Bearer ${owner.app.pair(link).token}"
+        listOf("", "{}", long).forEach {
+            assertEquals(400, client.postJson(HubDevicePaths.NUMBER, it, token).statusCode())
+        }
+        val number = HubJson.encodeToString(NumberRequest("000000"))
+        assertEquals(401, client.postJson(HubDevicePaths.NUMBER, number).statusCode())
+        assertEquals("waiting 0", owner.state(owner.waitingPath()))
     }
 
     @Test
@@ -228,8 +327,6 @@ class PairingTest {
         withHub(temp, clock) { hub -> test(Owner(hub, HubClient(hub.port).setUp(hub))) }
 }
 
-private const val NONCE = "00112233445566778899aabbccddeeff"
-
 /** The user in a browser, signed in to the dashboard. */
 internal class Owner(val hub: Hub, val cookie: String) {
     private val browser = HubClient(hub.port)
@@ -245,11 +342,21 @@ internal class Owner(val hub: Hub, val cookie: String) {
         return get("/add-device").body().link()
     }
 
-    /** Pairs a device and approves it. Returns its token. */
+    /** The page with the number of the device that has just used the link. */
+    fun waitingPath(): String = get("/add-device").headers().firstValue("Location").get()
+
+    fun number(): String {
+        val page = get(waitingPath()).body().withoutTags()
+        return Regex("""\b\d{6}\b""").find(page)!!.value
+    }
+
+    /** What the page at [path] asks for again and again. */
+    fun state(path: String): String = get(path.replace("?", "/state?")).body()
+
+    /** Pairs a device with the number from the dashboard. Returns its token. */
     fun connect(): String {
         val token = app.pair(newLink()).token
-        val id = get("/add-device").headers().firstValue("Location").get().substringAfter('=')
-        post("/approve-device", "id" to id)
+        assertEquals(true, app.confirm(token, number())?.correct)
         return token
     }
 }
@@ -274,23 +381,24 @@ internal class App(private val http: HubClient) {
         return HubJson.decodeFromString(answer.body())
     }
 
+    fun confirm(token: String, number: String): NumberAnswer? {
+        val json = HubJson.encodeToString(NumberRequest(number))
+        val answer = http.postJson(HubDevicePaths.NUMBER, json, "Authorization" to "Bearer $token")
+        if (answer.statusCode() == 401) return null
+        return HubJson.decodeFromString(answer.body())
+    }
+
     fun leave(token: String): Int =
         http.delete(HubDevicePaths.DEVICE, "Authorization" to "Bearer $token").statusCode()
 
-    private fun send(link: PairingLink, name: String) =
+    fun send(link: PairingLink, name: String) =
         http.postJson(
             HubDevicePaths.PAIR,
-            HubJson.encodeToString(PairRequest(link.code, name, NONCE)),
+            HubJson.encodeToString(PairRequest(link.code, name)),
         )
 }
-
-private fun numberOf(link: PairingLink) =
-    pairingNumber(link.hubId, link.fingerprint, link.code, NONCE)
 
 private fun String.link(): PairingLink {
     val text = Regex("""id="link"[^>]*value="([^"]*)""").find(this)!!.groupValues[1]
     return assertNotNull(PairingLink.parse(text.replace("&amp;", "&")))
 }
-
-private fun HttpResponse<String>.deviceId(): String =
-    Regex("""name="id" value="([^"]+)"""").find(body())!!.groupValues[1]

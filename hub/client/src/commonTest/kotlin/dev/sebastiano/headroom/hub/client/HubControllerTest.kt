@@ -4,12 +4,12 @@ import dev.sebastiano.headroom.hub.protocol.HubAddress
 import dev.sebastiano.headroom.hub.protocol.HubDevice
 import dev.sebastiano.headroom.hub.protocol.HubHello
 import dev.sebastiano.headroom.hub.protocol.HubProtocol
+import dev.sebastiano.headroom.hub.protocol.NumberAnswer
 import dev.sebastiano.headroom.hub.protocol.PairAnswer
 import dev.sebastiano.headroom.hub.protocol.PairRefusal
 import dev.sebastiano.headroom.hub.protocol.PairRequest
 import dev.sebastiano.headroom.hub.protocol.PairingLink
 import dev.sebastiano.headroom.hub.protocol.ProtocolVersion
-import dev.sebastiano.headroom.hub.protocol.pairingNumber
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -28,7 +28,7 @@ class HubControllerTest {
     private val memory = FakeMemory()
 
     @Test
-    fun `a link leads to a connected hub in four steps`() = runTest {
+    fun `a link leads to a connected hub in three steps`() = runTest {
         val controller = controller()
         assertEquals(HubState.NotConnected(), controller.state.value)
 
@@ -41,48 +41,74 @@ class HubControllerTest {
         runCurrent()
         assertEquals(HubState.EnterNumber(NEAR, "Studio"), controller.state.value)
 
-        controller.enter(hub.number())
-        assertEquals(HubState.WaitForApproval(NEAR, "Studio"), controller.state.value)
+        controller.enter(NUMBER)
+        assertEquals(enterNumber().copy(isChecking = true), controller.state.value)
         assertNull(memory.text)
-
-        hub.isApproved = true
-        pass()
-        assertEquals(connected(), controller.state.value)
-        assertEquals(connected(HubHealth.Unknown), controller().state.value)
-    }
-
-    @Test
-    fun `an approval without the number is not enough`() = runTest {
-        val controller = controller()
-        controller.startPairing(this)
-        hub.isApproved = true
-        pass()
-        assertIs<HubState.EnterNumber>(controller.state.value)
-        assertNull(memory.text)
-        controller.enter(hub.number())
         runCurrent()
         assertEquals(connected(), controller.state.value)
+        assertEquals(connected(HubHealth.Unknown), controller().state.value)
     }
 
     @Test
     fun `the third wrong number ends the pairing`() = runTest {
         val controller = controller()
         controller.startPairing(this)
-        controller.enter(hub.wrongNumber())
-        controller.enter(hub.wrongNumber())
-        assertEquals(HubState.EnterNumber(NEAR, "Studio", wrong = 2), controller.state.value)
-        controller.enter(hub.wrongNumber())
+        controller.type(WRONG_NUMBER, this)
+        assertEquals(enterNumber(NumberProblem.Wrong), controller.state.value)
+        controller.type(WRONG_NUMBER, this)
+        assertEquals(enterNumber(NumberProblem.WrongWithOneTryLeft), controller.state.value)
+        controller.type(WRONG_NUMBER, this)
         assertEquals(HubState.Failed(NEAR, HubFailure.WrongNumber), controller.state.value)
+        assertNull(memory.text)
+    }
+
+    @Test
+    fun `the right number works after a wrong one`() = runTest {
+        val controller = controller()
+        controller.startPairing(this)
+        controller.type(WRONG_NUMBER, this)
+        controller.type(NUMBER, this)
+        assertEquals(connected(), controller.state.value)
+    }
+
+    @Test
+    fun `a number is sent once also when the user is quick`() = runTest {
+        val controller = controller()
+        controller.startPairing(this)
+        controller.enter(WRONG_NUMBER)
+        controller.enter(WRONG_NUMBER)
         runCurrent()
-        assertEquals(TOKEN, hub.leftWith)
+        assertEquals(enterNumber(NumberProblem.Wrong), controller.state.value)
+        assertEquals(1, hub.calls.count { it == "confirm" })
     }
 
     @Test
     fun `a number can be typed with a space`() = runTest {
         val controller = controller()
         controller.startPairing(this)
-        controller.enter(hub.number().chunked(3).joinToString(" "))
-        assertIs<HubState.WaitForApproval>(controller.state.value)
+        controller.type(NUMBER.chunked(3).joinToString(" "), this)
+        assertEquals(connected(), controller.state.value)
+    }
+
+    @Test
+    fun `the right number counts also when its answer is lost`() = runTest {
+        val controller = controller()
+        controller.startPairing(this)
+        hub.losesAnswers = true
+        controller.type(NUMBER, this)
+        assertEquals(enterNumber(NumberProblem.NoAnswer), controller.state.value)
+        assertNull(memory.text)
+        hub.losesAnswers = false
+        pass()
+        assertEquals(connected(), controller.state.value)
+    }
+
+    @Test
+    fun `the app uses the name that the hub gives it`() = runTest {
+        hub.deviceName = "Studio 2"
+        val controller = controller()
+        controller.startPairing(this)
+        assertEquals(HubState.EnterNumber(NEAR, "Studio 2"), controller.state.value)
     }
 
     @Test
@@ -93,7 +119,6 @@ class HubControllerTest {
         runCurrent()
         assertEquals(HubState.NotConnected(), controller.state.value)
         assertEquals(TOKEN, hub.leftWith)
-        hub.isApproved = true
         pass()
         assertEquals(HubState.NotConnected(), controller.state.value)
         assertNull(memory.text)
@@ -159,7 +184,7 @@ class HubControllerTest {
     }
 
     @Test
-    fun `the user can refuse the device or forget to approve it`() = runTest {
+    fun `the user can refuse the device or forget the number`() = runTest {
         val refused = controller()
         refused.startPairing(this)
         hub.knowsDevice = false
@@ -169,22 +194,22 @@ class HubControllerTest {
         hub.knowsDevice = true
         val forgotten = controller()
         forgotten.startPairing(this)
-        forgotten.enter(hub.number())
         pass(11)
-        assertEquals(HubState.Failed(NEAR, HubFailure.NotApprovedInTime), forgotten.state.value)
+        assertEquals(HubState.Failed(NEAR, HubFailure.TooLate), forgotten.state.value)
+        assertEquals(TOKEN, hub.leftWith)
     }
 
     @Test
     fun `a hub that is away for a moment does not end the pairing`() = runTest {
         val controller = controller()
         controller.startPairing(this)
-        controller.enter(hub.number())
         hub.isAway = true
         pass()
-        assertIs<HubState.WaitForApproval>(controller.state.value)
+        assertEquals(enterNumber(), controller.state.value)
+        controller.type(NUMBER, this)
+        assertEquals(enterNumber(NumberProblem.NoAnswer), controller.state.value)
         hub.isAway = false
-        hub.isApproved = true
-        pass()
+        controller.type(NUMBER, this)
         assertEquals(connected(), controller.state.value)
     }
 
@@ -193,10 +218,9 @@ class HubControllerTest {
         memory.isBroken = true
         val controller = controller()
         controller.startPairing(this)
-        controller.enter(hub.number())
-        hub.isApproved = true
-        pass()
+        controller.type(NUMBER, this)
         assertEquals(HubState.Failed(NEAR, HubFailure.CouldNotSave), controller.state.value)
+        runCurrent()
         assertEquals(TOKEN, hub.leftWith)
     }
 
@@ -247,6 +271,26 @@ class HubControllerTest {
         runCurrent()
         assertEquals(connected(HubHealth.Removed), controller.state.value)
         assertNotNull(memory.text)
+    }
+
+    @Test
+    fun `a quiet check shows only what has changed`() = runTest {
+        val controller = connectedController(this)
+        hub.knowsDevice = false
+        controller.check(quietly = true)
+        assertEquals(connected(), controller.state.value)
+        runCurrent()
+        assertEquals(connected(HubHealth.Removed), controller.state.value)
+    }
+
+    @Test
+    fun `a check that the user asks for shows also during a quiet one`() = runTest {
+        val controller = connectedController(this)
+        controller.check(quietly = true)
+        controller.check()
+        assertEquals(connected().copy(isChecking = true), controller.state.value)
+        runCurrent()
+        assertEquals(connected(), controller.state.value)
     }
 
     @Test
@@ -319,12 +363,18 @@ class HubControllerTest {
         scope.runCurrent()
     }
 
+    private fun HubController.type(number: String, scope: TestScope) {
+        enter(number)
+        scope.runCurrent()
+    }
+
+    private fun enterNumber(problem: NumberProblem? = null) =
+        HubState.EnterNumber(NEAR, "Studio", problem)
+
     private fun connectedController(scope: TestScope): HubController {
-        hub.isApproved = true
         val controller = scope.controller()
         controller.startPairing(scope)
-        controller.enter(hub.number())
-        scope.runCurrent()
+        controller.type(NUMBER, scope)
         assertEquals(connected(), controller.state.value)
         return controller
     }
@@ -341,6 +391,8 @@ class HubControllerTest {
 private const val NEAR = "192.168.1.5:8750"
 private const val FAR = "hub.local:8750"
 private const val TOKEN = "the token"
+private const val NUMBER = "012345"
+private const val WRONG_NUMBER = "543210"
 
 private val link =
     PairingLink(
@@ -378,17 +430,16 @@ private class FakeHub : HubConnector {
         }
 
     var refusal: PairRefusal? = null
-    var isApproved = false
+    var deviceName = "Studio"
+    private var isPaired = false
+    private var triesLeft = 3
     var knowsDevice = true
     var isAway = false
+
+    /** It hears the app, but the app does not hear it. */
+    var losesAnswers = false
     var leftWith: String? = null
     val calls = mutableListOf<String>()
-    private var request: PairRequest? = null
-
-    fun number(): String =
-        request!!.let { pairingNumber(link.hubId, link.fingerprint, it.code, it.nonce) }
-
-    fun wrongNumber(): String = if (number() == "000000") "000001" else "000000"
 
     override fun connect(address: HubAddress, fingerprint: String): HubConnection {
         assertEquals(link.fingerprint, fingerprint)
@@ -406,21 +457,29 @@ private class FakeHub : HubConnector {
 
         override suspend fun pair(request: PairRequest): HubAnswer<PairAnswer> {
             call("pair")
-            this@FakeHub.request = request
             refusal?.let {
                 return HubAnswer.CodeRefused(it)
             }
-            return HubAnswer.Ok(PairAnswer(TOKEN, secondsToApprove = 600))
+            return HubAnswer.Ok(PairAnswer(TOKEN, deviceName, secondsToConfirm = 600))
         }
 
         override suspend fun device(token: String): HubAnswer<HubDevice> {
             call("device")
             assertEquals(TOKEN, token)
             return when {
-                isAway -> HubAnswer.Unreachable
-                knowsDevice -> HubAnswer.Ok(HubDevice("Studio", isApproved))
+                isAway || losesAnswers -> HubAnswer.Unreachable
+                knowsDevice -> HubAnswer.Ok(HubDevice(deviceName, isPaired))
                 else -> HubAnswer.UnknownDevice
             }
+        }
+
+        override suspend fun confirm(token: String, number: String): HubAnswer<NumberAnswer> {
+            call("confirm")
+            assertEquals(TOKEN, token)
+            if (isAway) return HubAnswer.Unreachable
+            if (number == NUMBER) isPaired = true else triesLeft--
+            return if (losesAnswers) HubAnswer.Unreachable
+            else HubAnswer.Ok(NumberAnswer(number == NUMBER, triesLeft))
         }
 
         override suspend fun leave(token: String): HubAnswer<Unit> {

@@ -1,9 +1,6 @@
 package dev.sebastiano.headroom.hub.server
 
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
+import kotlin.time.Duration
 import kotlinx.html.ButtonType
 import kotlinx.html.FlowContent
 import kotlinx.html.FormMethod
@@ -21,7 +18,6 @@ import kotlinx.html.input
 import kotlinx.html.label
 import kotlinx.html.li
 import kotlinx.html.noScript
-import kotlinx.html.ol
 import kotlinx.html.p
 import kotlinx.html.role
 import kotlinx.html.section
@@ -29,7 +25,10 @@ import kotlinx.html.span
 import kotlinx.html.ul
 
 /** The devices on the hub's first page. */
-internal fun FlowContent.devicesSection(devices: List<DeviceEntity>) = section {
+internal fun FlowContent.devicesSection(
+    devices: List<DeviceEntity>,
+    age: (Long) -> Duration,
+) = section {
     div("heading") {
         h2 { +"Devices" }
         if (devices.isNotEmpty()) addDeviceForm("Add device", "secondary")
@@ -41,20 +40,34 @@ internal fun FlowContent.devicesSection(devices: List<DeviceEntity>) = section {
             addDeviceForm("Add device", "primary")
         }
     } else {
-        ul("devices") { devices.forEach { li { device(it) } } }
+        ul("devices") { devices.forEach { li { device(it, age(it.seenAt)) } } }
+    }
+    // Empty while the hub answers.
+    p("offline") {
+        role = "status"
+        attributes["data-watch"] = "${DashboardDevices.LIST}/state"
+        attributes["data-state"] = devices.listKey
     }
 }
 
-private fun FlowContent.device(device: DeviceEntity) {
+private fun FlowContent.device(device: DeviceEntity, age: Duration) {
     val number = device.number
     div {
         h3 { +device.name }
         p("hint") {
-            +if (number != null) "Waiting for you to approve it" else "Added on ${device.day}"
+            if (number != null) {
+                +"Waiting for its number"
+            } else {
+                +"Last seen "
+                span {
+                    attributes["data-seen"] = device.id
+                    +agoText(age.inWholeSeconds)
+                }
+            }
         }
     }
     if (number != null) {
-        a(href = "${DashboardDevices.APPROVE}?id=${device.id}", classes = "button primary") {
+        a(href = "${DashboardDevices.NUMBER}?id=${device.id}", classes = "button primary") {
             +"Continue"
         }
     } else {
@@ -114,45 +127,53 @@ internal fun HTML.linkPage(open: Invitation.Open, link: String, warnAbout: Strin
             watch("${DashboardDevices.ADD}/state", open.key, "Waiting for Headroom")
             p("hint") {
                 +"The link works once, for "
-                span {
-                    attributes["data-left"] = open.left.inWholeSeconds.toString()
-                    +minutesText(open.left.inWholeSeconds)
-                }
+                minutes(open.left)
                 +". Do not send it to other people."
             }
             postButton("${DashboardDevices.ADD}/cancel", "Cancel", "secondary")
         }
     }
 
-internal fun HTML.approvalPage(device: DeviceEntity, number: String) =
-    page("Approve ${device.name}", signedIn = true, narrow = true) {
-        h1 { +"Approve this device?" }
+internal fun HTML.numberPage(device: DeviceEntity, number: String, left: Duration) {
+    val triesLeft = Pairing.MAX_TRIES - device.wrongNumbers
+    val isWrong = device.wrongNumbers > 0
+    page("Connect ${device.name}", signedIn = true, narrow = true, hasProblem = isWrong) {
+        h1 { +"Connect this device?" }
         // Not in the heading: a name can be long.
         p("name") { +device.name }
-        ol("steps numbered") {
-            li {
-                h2 { +"Type this number into Headroom" }
-                p("number") {
-                    // Read digit by digit, as the user types it.
-                    attributes["aria-label"] = number.toList().joinToString(" ")
-                    role = "text"
-                    number.chunked(NUMBER_GROUP).forEach { span { +it } }
-                }
+        p("task") { +"To connect it, type this number into Headroom." }
+        p("number") {
+            // Read digit by digit, as the user types it.
+            attributes["aria-label"] = number.toList().joinToString(" ")
+            role = "text"
+            number.chunked(NUMBER_GROUP).forEach { span { +it } }
+        }
+        if (isWrong) {
+            p("problem") {
+                role = "alert"
+                +"Headroom sent a wrong number. "
+                +if (triesLeft == 1) "You can try one more time." else "Look again."
             }
-            li {
-                h2 { +"Approve when Headroom says so" }
-                div("buttons") {
-                    postButton(DashboardDevices.APPROVE, "Approve", "primary", device.id)
-                    postButton(DashboardDevices.REFUSE, "Refuse", "secondary", device.id)
-                }
+        }
+        div("status") {
+            watch(
+                "${DashboardDevices.NUMBER}/state?id=${device.id}",
+                device.numberKey,
+                "Waiting for the number",
+            )
+            p("hint") {
+                +"You have "
+                minutes(left)
+                +"."
             }
+            postButton(DashboardDevices.REFUSE, "Refuse", "secondary", device.id)
         }
         p("hint") {
             +"If your own Headroom does not ask for a number, somebody else has used the link. "
-            +"Then select Refuse."
+            +"Then select Refuse, and give the number to nobody."
         }
-        watch("${DashboardDevices.APPROVE}/state?id=${device.id}", DashboardDevices.WAITING)
     }
+}
 
 internal fun HTML.invitationOverPage(state: Invitation) {
     val isExpired = state == Invitation.Expired
@@ -163,8 +184,9 @@ internal fun HTML.invitationOverPage(state: Invitation) {
             if (isExpired) {
                 +"Nobody used it in time, or you cancelled it."
             } else {
-                +"Headroom stopped waiting, somebody refused the device, or nobody approved it "
-                +"within ${Pairing.lifetime.inWholeMinutes} minutes."
+                +"Headroom stopped waiting, somebody refused the device, or the right "
+                +"number did not come within ${Pairing.lifetime.inWholeMinutes} minutes and three "
+                +"tries."
             }
         }
         div("buttons") {
@@ -196,11 +218,11 @@ private fun FlowContent.postButton(
     }
 
 /** The script asks [path] for its state, and loads the page again when it is not [state]. */
-private fun FlowContent.watch(path: String, state: String, text: String? = null) {
-    p(if (text != null) "waiting" else null) {
+private fun FlowContent.watch(path: String, state: String, text: String) {
+    p("waiting") {
         attributes["data-watch"] = path
         attributes["data-state"] = state
-        text?.let { +it }
+        +text
     }
     noScript { p("hint") { a(href = "") { +"Load this page again to see what has changed" } } }
 }
@@ -210,10 +232,22 @@ private fun minutesText(seconds: Long): String {
     return if (minutes == 1L) "1 minute" else "$minutes minutes"
 }
 
-private val DeviceEntity.day: String
-    get() = Instant.ofEpochMilli(addedAt).atZone(ZoneId.systemDefault()).format(dayFormat)
+/** The script counts this down. */
+private fun FlowContent.minutes(left: Duration) = span {
+    attributes["data-left"] = left.inWholeSeconds.toString()
+    +minutesText(left.inWholeSeconds)
+}
 
-private val dayFormat = DateTimeFormatter.ofPattern("d MMMM uuuu", Locale.ENGLISH)
+/** The same words as in `dashboard.js`. */
+internal fun agoText(seconds: Long): String {
+    val units = listOf("day" to DAY, "hour" to HOUR, "minute" to SECONDS)
+    val (unit, size) = units.find { seconds >= it.second } ?: return "just now"
+    val count = seconds / size
+    return if (count == 1L) "1 $unit ago" else "$count ${unit}s ago"
+}
+
 private const val RELEASES = "https://github.com/rock3r/headroom/releases/latest"
 private const val NUMBER_GROUP = 3
 private const val SECONDS = 60
+private const val HOUR = 3_600
+private const val DAY = 86_400

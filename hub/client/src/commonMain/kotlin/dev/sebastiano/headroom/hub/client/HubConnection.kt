@@ -3,6 +3,7 @@ package dev.sebastiano.headroom.hub.client
 import dev.sebastiano.headroom.hub.protocol.HubAddress
 import dev.sebastiano.headroom.hub.protocol.HubDevice
 import dev.sebastiano.headroom.hub.protocol.HubHello
+import dev.sebastiano.headroom.hub.protocol.NumberAnswer
 import dev.sebastiano.headroom.hub.protocol.PairAnswer
 import dev.sebastiano.headroom.hub.protocol.PairRefusal
 import dev.sebastiano.headroom.hub.protocol.PairRequest
@@ -21,6 +22,9 @@ public interface HubConnection : AutoCloseable {
     public suspend fun pair(request: PairRequest): HubAnswer<PairAnswer>
 
     public suspend fun device(token: String): HubAnswer<HubDevice>
+
+    /** Sends the [number] that the user read in the dashboard. */
+    public suspend fun confirm(token: String, number: String): HubAnswer<NumberAnswer>
 
     public suspend fun leave(token: String): HubAnswer<Unit>
 }

@@ -148,11 +148,13 @@ enum WindowScenes {
             ("remove-in-dashboard", HubStateNotConnected(notice: .removeindashboard)),
             ("confirm", HubStateConfirm(addresses: [near, "hub.local:8750"])),
             ("contacting", HubStateContacting(address: near)),
-            ("number", HubStateEnterNumber(address: near, deviceName: "Studio", wrong: 0)),
-            ("number-wrong", HubStateEnterNumber(address: near, deviceName: "Studio", wrong: 2)),
-            ("approval", HubStateWaitForApproval(address: near, deviceName: "Studio")),
+            ("number", HubStateEnterNumber(address: near, deviceName: "Studio", problem: nil, isChecking: false)),
+            ("number-checking", HubStateEnterNumber(address: near, deviceName: "Studio", problem: nil, isChecking: true)),
             ("leaving", HubStateLeaving.shared),
         ]
+        hub += NumberProblem.entries.map {
+            ("number-\($0.name)", HubStateEnterNumber(address: near, deviceName: "Studio", problem: $0, isChecking: false))
+        }
         hub += HubFailure.entries.map { ("failed-\($0.name)", HubStateFailed(address: near, reason: $0)) }
         hub += HubHealth.entries.map {
             ("connected-\($0.name)", HubStateConnected(address: near, version: "1.8.0", health: $0, isChecking: false, notice: nil))

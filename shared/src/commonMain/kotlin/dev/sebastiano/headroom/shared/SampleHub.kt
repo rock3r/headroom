@@ -11,14 +11,15 @@ import dev.sebastiano.headroom.hub.protocol.HubAddress
 import dev.sebastiano.headroom.hub.protocol.HubDevice
 import dev.sebastiano.headroom.hub.protocol.HubHello
 import dev.sebastiano.headroom.hub.protocol.HubProtocol
+import dev.sebastiano.headroom.hub.protocol.NumberAnswer
 import dev.sebastiano.headroom.hub.protocol.PairAnswer
 import dev.sebastiano.headroom.hub.protocol.PairRefusal
 import dev.sebastiano.headroom.hub.protocol.PairRequest
 import dev.sebastiano.headroom.hub.protocol.PairingLink
 import dev.sebastiano.headroom.hub.protocol.ProtocolVersion
-import dev.sebastiano.headroom.hub.protocol.pairingNumber
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
 
 /**
@@ -58,9 +59,11 @@ internal fun sampleHub(moment: HubMoment, scope: CoroutineScope): HubController 
         val step = controller.state.first { it !is HubState.Contacting }
         if (step !is HubState.EnterNumber) return@launch
         if (moment.failure == HubFailure.WrongNumber) {
-            while (controller.state.value is HubState.EnterNumber) controller.enter(hub.wrongNumber)
-        } else if (moment.failure == null || moment.failure == HubFailure.CouldNotSave) {
-            controller.enter(hub.number)
+            controller.state
+                .takeWhile { it is HubState.EnterNumber }
+                .collect { controller.enter(SAMPLE_NUMBER) }
+        } else if (moment.failure in setOf(null, HubFailure.CouldNotSave, HubFailure.Refused)) {
+            controller.enter(SAMPLE_NUMBER)
         }
         if (moment.health != null) {
             controller.state.first { it is HubState.Connected }
@@ -84,6 +87,7 @@ private fun HubHealth.toFailure(): HubFailure? =
     }
 
 private const val TOKEN = "sample"
+private const val SAMPLE_NUMBER = "123456"
 
 private val sampleLink =
     PairingLink(
@@ -95,10 +99,7 @@ private val sampleLink =
 
 /** It answers so that the app runs into [trouble]. */
 private class ScriptedHub(var trouble: HubFailure?) : HubConnector {
-    var number: String = ""
-
-    val wrongNumber: String
-        get() = if (number == "000000") "111111" else "000000"
+    private var triesLeft = 3
 
     override fun connect(address: HubAddress, fingerprint: String): HubConnection =
         Connection(address)
@@ -118,25 +119,25 @@ private class ScriptedHub(var trouble: HubFailure?) : HubConnector {
         }
 
         override suspend fun pair(request: PairRequest): HubAnswer<PairAnswer> {
-            number =
-                pairingNumber(
-                    sampleLink.hubId,
-                    sampleLink.fingerprint,
-                    request.code,
-                    request.nonce,
-                )
-            val isLate = trouble == HubFailure.NotApprovedInTime
+            val isLate = trouble == HubFailure.TooLate
             return when (trouble) {
                 HubFailure.LinkUnknown -> HubAnswer.CodeRefused(PairRefusal.UnknownCode)
                 HubFailure.LinkExpired -> HubAnswer.CodeRefused(PairRefusal.ExpiredCode)
                 HubFailure.LinkUsed -> HubAnswer.CodeRefused(PairRefusal.UsedCode)
-                else -> HubAnswer.Ok(PairAnswer(TOKEN, if (isLate) 0 else MINUTES))
+                else -> HubAnswer.Ok(PairAnswer(TOKEN, "Studio", if (isLate) 0 else SECONDS))
             }
         }
 
         override suspend fun device(token: String): HubAnswer<HubDevice> =
             if (trouble == HubFailure.Refused) HubAnswer.UnknownDevice
-            else HubAnswer.Ok(HubDevice("Studio", approved = trouble != HubFailure.WrongNumber))
+            else HubAnswer.Ok(HubDevice("Studio", paired = trouble != HubFailure.WrongNumber))
+
+        override suspend fun confirm(token: String, number: String): HubAnswer<NumberAnswer> {
+            if (trouble == HubFailure.Refused) return HubAnswer.UnknownDevice
+            val isRight = trouble != HubFailure.WrongNumber
+            if (!isRight) triesLeft--
+            return HubAnswer.Ok(NumberAnswer(isRight, triesLeft))
+        }
 
         override suspend fun leave(token: String): HubAnswer<Unit> = HubAnswer.Ok(Unit)
 
@@ -144,7 +145,7 @@ private class ScriptedHub(var trouble: HubFailure?) : HubConnector {
     }
 
     private companion object {
-        const val MINUTES = 600
+        const val SECONDS = 600
     }
 }
 
@@ -163,6 +164,8 @@ internal class LocalOnlyConnector(private val real: HubConnector) : HubConnector
         override suspend fun pair(request: PairRequest) = HubAnswer.Unreachable
 
         override suspend fun device(token: String) = HubAnswer.Unreachable
+
+        override suspend fun confirm(token: String, number: String) = HubAnswer.Unreachable
 
         override suspend fun leave(token: String) = HubAnswer.Unreachable
 

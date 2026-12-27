@@ -46,8 +46,12 @@ internal class HubClient(private val port: Int, private val host: String? = null
         }
     }
 
-    fun postJson(path: String, json: String): HttpResponse<String> =
-        send(path, mapOf("Content-Type" to "application/json")) {
+    fun postJson(
+        path: String,
+        json: String,
+        vararg headers: Pair<String, String>,
+    ): HttpResponse<String> =
+        send(path, mapOf("Content-Type" to "application/json") + headers) {
             POST(HttpRequest.BodyPublishers.ofString(json))
         }
 

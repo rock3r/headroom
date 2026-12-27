@@ -3,7 +3,6 @@ package dev.sebastiano.headroom.hub.server
 import dev.sebastiano.headroom.hub.protocol.HubAddress
 import dev.sebastiano.headroom.hub.protocol.PairingLink
 import io.ktor.http.HttpHeaders
-import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.response.header
@@ -29,8 +28,9 @@ internal class DashboardDevices(
             get(ADD) { signedIn { call.showInvitation() } }
             // The page asks this again and again, and loads itself again when the answer changes.
             get("$ADD/state") { signedIn { call.state(pairing.invitation().key) } }
-            get(APPROVE) { signedIn { call.showApproval(call.id()) } }
-            get("$APPROVE/state") { signedIn { call.state(stateOf(call.id())) } }
+            get(NUMBER) { signedIn { call.showNumber(call.id()) } }
+            get("$NUMBER/state") { signedIn { call.state(pairing.device(call.id()).numberKey) } }
+            get("$LIST/state") { signedIn { call.state(listState()) } }
             get(REMOVE) {
                 signedIn {
                     val device = pairing.device(call.id())?.takeIf { it.number == null }
@@ -50,12 +50,12 @@ internal class DashboardDevices(
                     call.goTo()
                 }
             }
-            post(APPROVE) { signedInForm { call.approve(it["id"].orEmpty()) } }
-            listOf(REFUSE, REMOVE).forEach { path ->
+            listOf(REFUSE to HomeNotice.Refused, REMOVE to HomeNotice.Removed).forEach {
+                (path, notice) ->
                 post(path) {
                     signedInForm {
                         pairing.remove(it["id"].orEmpty())
-                        call.goTo()
+                        call.goTo("/?${notice.key}")
                     }
                 }
             }
@@ -70,26 +70,31 @@ internal class DashboardDevices(
                     PairingLink(about.hubId, linkAddresses(), now.code, about.plainFingerprint)
                 page { linkPage(now, link.text, warnAbout = host().takeUnless { isUsable }) }
             }
-            is Invitation.Used -> goTo("$APPROVE?id=${now.device.id}")
+            is Invitation.Used -> goTo("$NUMBER?id=${now.device.id}")
             Invitation.Expired,
             Invitation.Gone -> page { invitationOverPage(now) }
             Invitation.None -> goTo()
         }
     }
 
-    private suspend fun ApplicationCall.showApproval(id: String) {
+    private suspend fun ApplicationCall.showNumber(id: String) {
         val device = pairing.device(id)
         val number = device?.number
         when {
             device == null -> page { invitationOverPage(Invitation.Gone) }
             number == null -> goTo("/?added=${device.id}")
-            else -> page { approvalPage(device, number) }
+            else -> {
+                val left = Pairing.lifetime - pairing.age(device.addedAt)
+                page { numberPage(device, number, left) }
+            }
         }
     }
 
-    private suspend fun stateOf(id: String): String {
-        val device = pairing.device(id)
-        return if (device == null) "gone" else if (device.number == null) "approved" else WAITING
+    /** The key of the list, and then how many seconds ago the hub heard from each device. */
+    private suspend fun listState(): String {
+        val devices = pairing.devices()
+        val ages = devices.map { "${it.id} ${pairing.age(it.seenAt).inWholeSeconds}" }
+        return (listOf(devices.listKey) + ages).joinToString("\n")
     }
 
     private suspend fun ApplicationCall.state(text: String) {
@@ -98,17 +103,6 @@ internal class DashboardDevices(
     }
 
     private fun ApplicationCall.id(): String = request.queryParameters["id"].orEmpty()
-
-    private suspend fun ApplicationCall.approve(id: String) {
-        val device = pairing.approve(id)
-        if (device != null) return goTo("/?added=${device.id}")
-        refuse(
-            "This device is not waiting any more",
-            "Headroom stopped waiting, or more than ${Pairing.lifetime.inWholeMinutes} minutes " +
-                "have passed. Add the device again.",
-            HttpStatusCode.Conflict,
-        )
-    }
 
     /** The address that this browser uses comes first, because it works at least here. */
     private fun ApplicationCall.linkAddresses(): List<HubAddress> =
@@ -130,11 +124,9 @@ internal class DashboardDevices(
     companion object {
         const val ADD = "/add-device"
         const val REMOVE = "/remove-device"
-        const val APPROVE = "/approve-device"
+        const val NUMBER = "/connect-device"
         const val REFUSE = "/refuse-device"
-
-        /** What a page says while the device waits. */
-        const val WAITING = "waiting"
+        const val LIST = "/devices"
         private const val MAX_ADDRESSES = 5
     }
 }
@@ -149,3 +141,11 @@ internal val Invitation.key: String
             Invitation.Expired -> "expired"
             Invitation.Gone -> "gone"
         }
+
+/** Changes exactly when the page with the number must change. */
+internal val DeviceEntity?.numberKey: String
+    get() = if (this == null) "gone" else if (number == null) "paired" else "waiting $wrongNumbers"
+
+/** Changes exactly when the list of devices must change. */
+internal val List<DeviceEntity>.listKey: String
+    get() = "devices " + joinToString(",") { it.id + if (it.number == null) "" else "?" }

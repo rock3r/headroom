@@ -238,17 +238,18 @@ h3 { margin: 0; font-size: 1rem; line-height: 1.4; font-weight: 680; font-variat
 .status form { margin-top: .75rem; }
 .waiting { font-weight: 620; }
 
-.numbered { counter-reset: step; margin-top: 2rem; }
-.numbered li { counter-increment: step; }
-.numbered h2::before { content: counter(step) ". "; }
+.offline { margin-top: .75rem; color: var(--quiet); }
+.offline:empty { display: none; }
+.name { margin-top: .5rem; font-size: 1.25rem; font-weight: 620; overflow-wrap: anywhere; }
+.task { margin-top: 1.5rem; }
 .number {
   display: flex; gap: .35em; justify-content: center; margin-top: .75rem; padding: 1rem;
   border-radius: 1.5rem; background: var(--container);
   font-size: clamp(2.5rem, 14vw, 3.5rem); line-height: 1.2; font-weight: 700; font-stretch: 112%;
   font-variant-numeric: tabular-nums; letter-spacing: .04em; user-select: all;
 }
-.steps .number { color: var(--text); }
-.numbered + .hint { margin-top: 1.75rem; }
+.number + .problem { margin-top: .75rem; }
+.status + .hint { margin-top: 1.25rem; }
 
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 

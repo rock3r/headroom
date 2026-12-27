@@ -5,6 +5,7 @@ import SwiftUI
 /// Connecting this Mac to a hub of the user's own, one step at a time, and what became of it.
 struct HubSettings: View {
     @Environment(AppModel.self) private var model
+    @State private var window: NSWindow?
 
     var body: some View {
         Form {
@@ -13,7 +14,6 @@ struct HubSettings: View {
             case let state as HubStateConfirm: HubConfirmation(addresses: state.addresses, hub: hub)
             case let state as HubStateContacting: HubSearch(address: state.address, hub: hub)
             case let state as HubStateEnterNumber: HubNumber(state: state, hub: hub)
-            case let state as HubStateWaitForApproval: HubApproval(deviceName: state.deviceName, hub: hub)
             case let state as HubStateFailed: HubProblem(address: state.address, reason: state.reason, hub: hub)
             case let state as HubStateConnected: HubConnected(state: state, hub: hub)
             case is HubStateLeaving: Section { WaitingLine(text: "Leaving the hub") }
@@ -25,9 +25,43 @@ struct HubSettings: View {
         .onAppear { hub.check() }
         // The user may come back from the dashboard, or from turning the hub on.
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in hub.check() }
+        // The hub can go away, or somebody can remove this Mac, while the user looks at this page.
+        .task {
+            while (try? await Task.sleep(for: .seconds(15))) != nil {
+                if isOnScreen { hub.checkQuietly() }
+            }
+        }
+        .background(WindowReader(window: $window))
     }
 
+    /// The Settings window keeps its pages when it closes.
+    private var isOnScreen: Bool { window?.occlusionState.contains(.visible) == true }
+
     private var hub: HeadroomHub { model.openHub() }
+}
+
+/// Tells a view which window it is in.
+private struct WindowReader: NSViewRepresentable {
+    @Binding var window: NSWindow?
+
+    func makeNSView(context _: Context) -> ReaderView {
+        let view = ReaderView()
+        view.onMove = { window = $0 }
+        return view
+    }
+
+    func updateNSView(_: ReaderView, context _: Context) {}
+
+    final class ReaderView: NSView {
+        var onMove: (NSWindow?) -> Void = { _ in }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            let window = window
+            // Not during the update of the view that this changes.
+            Task { @MainActor in onMove(window) }
+        }
+    }
 }
 
 /// One step: what it is, what to do, and the buttons that lead on.
@@ -151,8 +185,6 @@ private struct HubSearch: View {
 }
 
 private struct HubNumber: View {
-    private static let tries: Int32 = 3
-
     let state: HubStateEnterNumber
     let hub: HeadroomHub
     @State private var number = ""
@@ -169,45 +201,34 @@ private struct HubNumber: View {
                 .focused($isFocused)
                 .onSubmit(send)
         } buttons: {
+            if state.isChecking { WaitingLine(text: "Asking the hub") }
             Button("Cancel", role: .cancel, action: hub.cancel)
                 .keyboardShortcut(.cancelAction)
-            Button("Continue", action: send)
+            Button("Connect", action: send)
                 .keyboardShortcut(.defaultAction)
-                .disabled(!isComplete)
+                .disabled(!isComplete || state.isChecking)
         }
         .onAppear { isFocused = true }
-        .onChange(of: state.wrong) {
-            number = ""
+        .onChange(of: state.problem) {
+            // Without an answer the number can still be right, so it stays.
+            if state.problem == .wrong || state.problem == .wrongwithonetryleft { number = "" }
             isFocused = true
         }
     }
 
     private var problem: LocalizedStringKey? {
-        switch Self.tries - state.wrong {
-        case Self.tries: nil
-        case 1: "This is not the number in the dashboard. You can try one more time."
-        default: "This is not the number in the dashboard. Look again and type it once more."
+        switch state.problem {
+        case .wrong: "This is not the number in the dashboard. Look again and type it once more."
+        case .wrongwithonetryleft: "This is not the number in the dashboard. You can try one more time."
+        case .noanswer: "The hub did not answer. Check that it is on, then select Connect again."
+        default: nil
         }
     }
 
     private var isComplete: Bool { number.filter(\.isNumber).count == Int(hub.numberDigits) }
 
     private func send() {
-        if isComplete { hub.enter(number: number) }
-    }
-}
-
-private struct HubApproval: View {
-    let deviceName: String
-    let hub: HeadroomHub
-
-    var body: some View {
-        HubStep(title: "The number is right", detail: "Now select Approve in the dashboard. It calls this Mac “\(deviceName)”.") {
-            WaitingLine(text: "Waiting for your approval")
-        } buttons: {
-            Button("Cancel", role: .cancel, action: hub.cancel)
-                .keyboardShortcut(.cancelAction)
-        }
+        if isComplete, !state.isChecking { hub.enter(number: number) }
     }
 }
 
@@ -317,13 +338,13 @@ enum HubTexts {
         case .linkexpired:
             ("This link is too old", "A link works for 10 minutes. Select Add device in the dashboard to make a new one.")
         case .linkused:
-            ("This link was used already", "Each link works once. If you did not use it, look at the devices in the dashboard and refuse the one that is not yours. Then make a new link.")
+            ("This link was used already", "Each link works once. If you did not use it, another app did. It cannot connect without the number. Select Refuse in the dashboard, then make a new link.")
         case .wrongnumber:
             ("The number was wrong three times", "To be safe, Headroom stopped. Make a new link in the dashboard and use the number that it shows.")
         case .refused:
             ("The hub did not add this Mac", "Somebody refused this Mac in the dashboard. If that was a mistake, make a new link there.")
-        case .notapprovedintime:
-            ("Nobody approved this Mac", "The hub waits for 10 minutes. Make a new link in the dashboard to start again.")
+        case .toolate:
+            ("The number came too late", "The hub waits for 10 minutes. Make a new link in the dashboard to start again.")
         case .couldnotsave:
             ("Headroom could not save the connection", "Your Keychain did not accept it. Unlock the Keychain, then make a new link in the dashboard.")
         default:

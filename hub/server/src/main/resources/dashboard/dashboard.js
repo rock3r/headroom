@@ -116,20 +116,37 @@ if (left) {
   }, 1000);
 }
 
+// These words are true once. After the next load they would be old news.
+if (location.pathname === "/" && location.search) history.replaceState(null, "", "/");
+
 const watch = document.querySelector("[data-watch]");
 if (watch) {
   const text = watch.textContent;
+  const pause = text ? 1500 : 5000;
+  // The same words as in DevicePages.kt.
+  const ago = (seconds) => {
+    for (const [unit, size] of [["day", 86_400], ["hour", 3_600], ["minute", 60]]) {
+      const count = Math.floor(seconds / size);
+      if (count > 0) return count === 1 ? `1 ${unit} ago` : `${count} ${unit}s ago`;
+    }
+    return "just now";
+  };
   const ask = async () => {
     try {
       const answer = await fetch(watch.dataset.watch, { cache: "no-store" });
-      const state = await answer.text();
+      const [state, ...ages] = (await answer.text()).split("\n");
       // Without a session the hub answers with its first page, and this page must go too.
       if (state !== watch.dataset.state) return location.reload();
-      if (text) watch.textContent = text;
+      for (const line of ages) {
+        const [id, seconds] = line.split(" ");
+        const seen = document.querySelector(`[data-seen="${CSS.escape(id)}"]`);
+        if (seen) seen.textContent = ago(Number(seconds));
+      }
+      if (watch.textContent !== text) watch.textContent = text;
     } catch {
-      if (text) watch.textContent = "The hub does not answer. Trying again";
+      watch.textContent = "The hub does not answer. Trying again";
     }
-    setTimeout(ask, 1500);
+    setTimeout(ask, pause);
   };
-  setTimeout(ask, 1500);
+  setTimeout(ask, pause);
 }

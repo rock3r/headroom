@@ -9,3 +9,8 @@ import java.security.SecureRandom
 private val random = SecureRandom()
 
 internal fun randomBytes(count: Int): ByteArray = ByteArray(count).also(random::nextBytes)
+
+internal fun randomDigits(count: Int): String =
+    (1..count).joinToString("") { random.nextInt(DIGITS).toString() }
+
+private const val DIGITS = 10

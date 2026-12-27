@@ -10,20 +10,24 @@ public sealed interface HubState {
 
     public data class Contacting(val address: String) : HubState
 
-    /** The hub's dashboard shows a number. @property wrong how many wrong ones the user typed. */
+    /**
+     * The hub's dashboard shows a number, and the hub checks what the user types here.
+     *
+     * @property deviceName what the dashboard calls this device.
+     * @property problem what was wrong with the last number, or null.
+     * @property isChecking true until the hub has answered.
+     */
     public data class EnterNumber(
         val address: String,
         val deviceName: String,
-        val wrong: Int = 0,
+        val problem: NumberProblem? = null,
+        val isChecking: Boolean = false,
     ) : HubState
-
-    /** The number was right. The rest happens in the dashboard. */
-    public data class WaitForApproval(val address: String, val deviceName: String) : HubState
 
     /** This app is not connected. @property address where it tried last. */
     public data class Failed(val address: String, val reason: HubFailure) : HubState
 
-    /** The hub has approved this app. That does not mean that it answers now: see [health]. */
+    /** The hub has accepted this app. That does not mean that it answers now: see [health]. */
     public data class Connected(
         val address: String,
         val version: String,
@@ -33,6 +37,16 @@ public sealed interface HubState {
     ) : HubState
 
     public data object Leaving : HubState
+}
+
+public enum class NumberProblem {
+    Wrong,
+
+    /** Another wrong number ends the pairing. */
+    WrongWithOneTryLeft,
+
+    /** The hub did not answer. The same number can still be right. */
+    NoAnswer,
 }
 
 public enum class HubNotice {
@@ -70,7 +84,9 @@ public enum class HubFailure {
 
     /** Somebody selected "Refuse" in the dashboard. */
     Refused,
-    NotApprovedInTime,
+
+    /** The right number did not come in time. */
+    TooLate,
 
     /** The device's safe storage did not take the token. */
     CouldNotSave;

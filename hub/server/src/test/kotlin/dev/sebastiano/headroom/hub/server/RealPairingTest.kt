@@ -32,10 +32,12 @@ class RealPairingTest {
                 app.confirm("Studio")
                 app.awaitState<HubState.EnterNumber>()
 
-                val waiting = owner.get("/add-device").headers().firstValue("Location").get()
-                val page = owner.get(waiting).body().withoutTags()
-                app.enter(Regex("""\b\d{3}\s?\d{3}\b""").find(page)!!.value)
-                owner.post("/approve-device", "id" to waiting.substringAfter('='))
+                val number = owner.number()
+                app.enter(number.reversed().takeIf { it != number } ?: "x")
+                withTimeout(20.seconds) {
+                    app.state.first { (it as? HubState.EnterNumber)?.problem != null }
+                }
+                app.enter(number)
                 val connected = app.awaitState<HubState.Connected>()
                 assertEquals(HubHealth.Fine, connected.health)
                 assertEquals("127.0.0.1:${hub.port}", connected.address)

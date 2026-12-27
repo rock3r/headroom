@@ -2,50 +2,27 @@ package dev.sebastiano.headroom.hub.protocol
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotEquals
-import kotlin.test.assertTrue
 
 class PairingTest {
-    private val nonce = "00112233445566778899aabbccddeeff"
-
-    @Test
-    fun `both sides get the same number and it can never change`() {
-        // Calculated with Python's hashlib, so not with the code that this tests.
-        assertEquals("340370", pairingNumber("hub-1", FINGERPRINT, CODE, nonce))
-    }
-
-    @Test
-    fun `each part changes the number`() {
-        val number = pairingNumber("hub-1", FINGERPRINT, CODE, nonce)
-        val others =
-            listOf(
-                pairingNumber("hub-2", FINGERPRINT, CODE, nonce),
-                pairingNumber("hub-1", FINGERPRINT.reversed(), CODE, nonce),
-                pairingNumber("hub-1", FINGERPRINT, CODE.reversed(), nonce),
-                pairingNumber("hub-1", FINGERPRINT, CODE, nonce.reversed()),
-            )
-        others.forEach { assertNotEquals(number, it) }
-    }
-
-    @Test
-    fun `a number always has six digits`() {
-        repeat(200) {
-            val number = pairingNumber("hub-$it", FINGERPRINT, CODE, nonce)
-            assertTrue(Regex("[0-9]{6}").matches(number), number)
-        }
-    }
-
     @Test
     fun `messages of protocol 1 point 0`() {
-        val request = """{"code":"$CODE","deviceName":"Studio","nonce":"$nonce"}"""
-        assertEquals(PairRequest(CODE, "Studio", nonce), HubJson.decodeFromString(request))
-        assertEquals(request, HubJson.encodeToString(PairRequest(CODE, "Studio", nonce)))
+        val request = """{"code":"$CODE","deviceName":"Studio"}"""
+        assertEquals(PairRequest(CODE, "Studio"), HubJson.decodeFromString(request))
+        assertEquals(request, HubJson.encodeToString(PairRequest(CODE, "Studio")))
 
-        val answer = """{"token":"t","secondsToApprove":600}"""
-        assertEquals(PairAnswer("t", 600), HubJson.decodeFromString(answer))
-        assertEquals(answer, HubJson.encodeToString(PairAnswer("t", 600)))
+        val answer = """{"token":"t","deviceName":"Studio 2","secondsToConfirm":600}"""
+        assertEquals(PairAnswer("t", "Studio 2", 600), HubJson.decodeFromString(answer))
+        assertEquals(answer, HubJson.encodeToString(PairAnswer("t", "Studio 2", 600)))
 
-        val device = """{"name":"Studio","approved":false}"""
+        val number = """{"number":"012345"}"""
+        assertEquals(NumberRequest("012345"), HubJson.decodeFromString(number))
+        assertEquals(number, HubJson.encodeToString(NumberRequest("012345")))
+
+        val result = """{"correct":false,"triesLeft":2}"""
+        assertEquals(NumberAnswer(false, 2), HubJson.decodeFromString(result))
+        assertEquals(result, HubJson.encodeToString(NumberAnswer(false, 2)))
+
+        val device = """{"name":"Studio","paired":false}"""
         assertEquals(HubDevice("Studio", false), HubJson.decodeFromString(device))
         assertEquals(device, HubJson.encodeToString(HubDevice("Studio", false)))
 
@@ -68,8 +45,9 @@ class PairingTest {
     }
 
     @Test
-    fun `nothing prints the code or the token`() {
-        assertEquals(false, CODE in PairRequest(CODE, "Studio", nonce).toString())
-        assertEquals(false, "secret" in PairAnswer("secret", 600).toString())
+    fun `nothing prints a code or a token or a number`() {
+        assertEquals(false, CODE in PairRequest(CODE, "Studio").toString())
+        assertEquals(false, "secret" in PairAnswer("secret", "Studio", 600).toString())
+        assertEquals(false, "012345" in NumberRequest("012345").toString())
     }
 }

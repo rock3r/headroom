@@ -62,8 +62,11 @@ internal class Dashboard(
             access.setup == null -> page { setupPage() }
             guard.isSignedIn(this) -> {
                 val all = pairing.devices()
-                val added = request.queryParameters["added"]
-                page { dashboardPage(about, all, all.find { it.id == added && it.number == null }) }
+                val query = request.queryParameters
+                val added = all.find { it.id == query["added"] && it.number == null }
+                val notice = HomeNotice.entries.find { it.key in query }
+                val text = added?.let { "${it.name} is connected." } ?: notice?.text
+                page { dashboardPage(about, all, text, pairing::age) }
             }
             else -> page { signInPage() }
         }

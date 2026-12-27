@@ -1,5 +1,6 @@
 package dev.sebastiano.headroom.hub.server
 
+import kotlin.time.Duration
 import kotlinx.html.ButtonType
 import kotlinx.html.DD
 import kotlinx.html.DL
@@ -109,21 +110,31 @@ internal fun HTML.signInPage(
         }
     }
 
-/** @param added the device that the user has just approved, or null. */
+/** What the hub's first page says once, after the user has done something. */
+internal enum class HomeNotice(val key: String, val text: String) {
+    Refused("refused", "The device was refused. It cannot use this hub."),
+    Removed("removed", "The device was removed. It cannot use this hub any more."),
+}
+
+/**
+ * @param notice what has just happened, or null.
+ * @param age how long ago a time was.
+ */
 internal fun HTML.dashboardPage(
     about: HubAbout,
     devices: List<DeviceEntity>,
-    added: DeviceEntity?,
+    notice: String?,
+    age: (Long) -> Duration,
 ) =
     page("Your hub", signedIn = true) {
         h1 { +"Your hub" }
-        if (added != null) {
+        if (notice != null) {
             div("notice good") {
                 role = "status"
-                +"${added.name} is connected."
+                +notice
             }
         }
-        devicesSection(devices)
+        devicesSection(devices, age)
         section {
             h2 { +"Accounts" }
             div("empty") { p { +"This version of the hub cannot have accounts yet." } }

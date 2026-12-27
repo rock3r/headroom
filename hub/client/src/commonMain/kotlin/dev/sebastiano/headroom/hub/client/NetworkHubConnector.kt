@@ -6,6 +6,8 @@ import dev.sebastiano.headroom.hub.protocol.HubDevicePaths
 import dev.sebastiano.headroom.hub.protocol.HubHello
 import dev.sebastiano.headroom.hub.protocol.HubJson
 import dev.sebastiano.headroom.hub.protocol.HubProtocol
+import dev.sebastiano.headroom.hub.protocol.NumberAnswer
+import dev.sebastiano.headroom.hub.protocol.NumberRequest
 import dev.sebastiano.headroom.hub.protocol.PairAnswer
 import dev.sebastiano.headroom.hub.protocol.PairRefused
 import dev.sebastiano.headroom.hub.protocol.PairRequest
@@ -67,6 +69,19 @@ private class NetworkHubConnection(override val address: HubAddress, fingerprint
 
     override suspend fun device(token: String): HubAnswer<HubDevice> =
         call(HttpMethod.Get, HubDevicePaths.DEVICE, { bearerAuth(token) }) {
+            HubJson.decodeFromString(it)
+        }
+
+    override suspend fun confirm(token: String, number: String): HubAnswer<NumberAnswer> =
+        call(
+            HttpMethod.Post,
+            HubDevicePaths.NUMBER,
+            {
+                bearerAuth(token)
+                contentType(ContentType.Application.Json)
+                setBody(HubJson.encodeToString(NumberRequest(number)))
+            },
+        ) {
             HubJson.decodeFromString(it)
         }
 

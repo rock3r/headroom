@@ -51,13 +51,7 @@ private constructor(
                 val setup = SetupStore(database.hubDao(), box)
                 val access = DashboardAccess(setup, setup.load(), clock)
                 val about = HubAbout(identity.hubId, hubVersion, identity.fingerprint)
-                val pairing =
-                    Pairing(
-                        identity.hubId,
-                        about.plainFingerprint,
-                        database.deviceDao(),
-                        clock,
-                    )
+                val pairing = Pairing(database.deviceDao(), clock)
                 val guard = DashboardGuard(access, config.addresses)
                 val devices = DashboardDevices(about, guard, pairing, config::linkHosts)
                 val dashboard = Dashboard(about, access, guard, pairing, devices)

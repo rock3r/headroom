@@ -43,6 +43,11 @@ internal constructor(private val controller: HubController, private val scope: C
         controller.check()
     }
 
+    /** Asks too, but shows only when something has changed. */
+    public fun checkQuietly() {
+        controller.check(quietly = true)
+    }
+
     public fun leave() {
         controller.leave()
     }
