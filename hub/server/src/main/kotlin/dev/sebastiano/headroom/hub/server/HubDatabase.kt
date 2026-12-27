@@ -1,0 +1,68 @@
+package dev.sebastiano.headroom.hub.server
+
+import androidx.room3.Dao
+import androidx.room3.Database
+import androidx.room3.Entity
+import androidx.room3.Insert
+import androidx.room3.PrimaryKey
+import androidx.room3.Query
+import androidx.room3.Room
+import androidx.room3.RoomDatabase
+import androidx.room3.Transaction
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import java.nio.file.Path
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.Dispatchers
+
+/** One value that the hub has only once, and that is not secret. */
+@Entity(tableName = "hub_values")
+internal class HubValueEntity(@PrimaryKey val name: String, val value: String)
+
+/** One secret, encrypted by [SecretBox] before it gets here. */
+@Entity(tableName = "secrets", primaryKeys = ["type", "id"])
+internal class SecretEntity(val type: String, val id: String, val sealed: ByteArray)
+
+@Dao
+internal interface HubDao {
+    @Query("SELECT value FROM hub_values WHERE name = :name")
+    suspend fun value(name: String): String?
+
+    @Query("SELECT sealed FROM secrets WHERE type = :type AND id = :id")
+    suspend fun secret(type: String, id: String): ByteArray?
+
+    @Query("SELECT (SELECT COUNT(*) FROM hub_values) + (SELECT COUNT(*) FROM secrets)")
+    suspend fun rowCount(): Int
+
+    @Insert suspend fun insertValues(values: List<HubValueEntity>)
+
+    @Insert suspend fun insertSecrets(secrets: List<SecretEntity>)
+
+    /** Saves all of it or nothing, so a hub that stops at first start begins again. */
+    @Transaction
+    suspend fun insertAll(values: List<HubValueEntity>, secrets: List<SecretEntity>) {
+        insertValues(values)
+        insertSecrets(secrets)
+    }
+}
+
+@Database(
+    entities = [HubValueEntity::class, SecretEntity::class],
+    version = 1,
+    exportSchema = false,
+)
+internal abstract class HubDatabase : RoomDatabase() {
+    abstract fun hubDao(): HubDao
+
+    companion object {
+        const val NAME = "hub.db"
+
+        fun open(folder: Path, io: CoroutineContext = Dispatchers.IO): HubDatabase =
+            Room.databaseBuilder<HubDatabase>(name = folder.resolve(NAME).toString())
+                .setDriver(BundledSQLiteDriver())
+                // Room runs this mode with `synchronous=FULL`, and write-ahead logging with less.
+                // What the hub saves must survive a power failure.
+                .setJournalMode(JournalMode.TRUNCATE)
+                .setQueryCoroutineContext(io)
+                .build()
+    }
+}

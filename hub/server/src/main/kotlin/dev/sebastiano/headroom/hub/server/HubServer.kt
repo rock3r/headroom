@@ -1,0 +1,61 @@
+package dev.sebastiano.headroom.hub.server
+
+import dev.sebastiano.headroom.hub.protocol.HubHello
+import dev.sebastiano.headroom.hub.protocol.HubJson
+import dev.sebastiano.headroom.hub.protocol.HubProtocol
+import io.ktor.http.ContentType
+import io.ktor.server.application.Application
+import io.ktor.server.engine.EmbeddedServer
+import io.ktor.server.engine.embeddedServer
+import io.ktor.server.engine.sslConnector
+import io.ktor.server.netty.Netty
+import io.ktor.server.netty.NettyApplicationEngine
+import io.ktor.server.response.respondText
+import io.ktor.server.routing.get
+import io.ktor.server.routing.routing
+import java.security.KeyStore
+
+/** The HTTPS server, not started. It has no HTTP port. With port 0 the system chooses one. */
+internal fun hubServer(
+    identity: HubIdentity,
+    hubVersion: String,
+    host: String,
+    port: Int,
+): EmbeddedServer<NettyApplicationEngine, NettyApplicationEngine.Configuration> {
+    val alias = "hub"
+    // Java wants a password for a key store. This one is only in memory.
+    val password = CharArray(0)
+    val keyStore =
+        KeyStore.getInstance("PKCS12").apply {
+            load(null, null)
+            setKeyEntry(alias, identity.privateKey, password, arrayOf(identity.certificate))
+        }
+    return embeddedServer(
+        Netty,
+        configure = {
+            sslConnector(keyStore, alias, { password }, { password }) {
+                this.host = host
+                this.port = port
+            }
+        },
+    ) {
+        hubModule(identity.hubId, hubVersion)
+    }
+}
+
+internal fun Application.hubModule(hubId: String, hubVersion: String) {
+    val hello =
+        HubJson.encodeToString(
+            HubHello(
+                product = HubProtocol.PRODUCT,
+                hubId = hubId,
+                hubVersion = hubVersion,
+                protocol = HubProtocol.VERSION,
+                // Updates come with the hub's packages, in step 8 of the design.
+                canUpdate = false,
+            ),
+        )
+    routing {
+        get(HubProtocol.HELLO_PATH) { call.respondText(hello, ContentType.Application.Json) }
+    }
+}

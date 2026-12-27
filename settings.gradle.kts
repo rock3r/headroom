@@ -35,5 +35,6 @@ include(
     ":third-party:material3-wavy",
     ":desktop:daemon",
     ":hub:protocol",
+    ":hub:server",
 )
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")

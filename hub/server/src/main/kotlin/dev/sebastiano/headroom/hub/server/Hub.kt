@@ -1,0 +1,69 @@
+package dev.sebastiano.headroom.hub.server
+
+import java.io.IOException
+import java.util.Properties
+import org.slf4j.LoggerFactory
+
+private val log = LoggerFactory.getLogger("dev.sebastiano.headroom.hub")
+
+/** A running hub. */
+internal class Hub
+private constructor(
+    val identity: HubIdentity,
+    val port: Int,
+    private val stopServer: () -> Unit,
+    private val database: HubDatabase,
+    private val lock: FolderLock,
+) : AutoCloseable {
+    /** Stops the server before the database, and lets go of the folder last. */
+    override fun close() {
+        stopServer()
+        database.close()
+        lock.close()
+    }
+
+    companion object {
+        suspend fun start(config: HubConfig, hubVersion: String = readHubVersion()): Hub {
+            // Before anything is written, so a hub without a key leaves no trace.
+            val box = SecretBox(readMasterKey(config.keyFile))
+            val opened = mutableListOf<AutoCloseable>()
+            try {
+                val lock = FolderLock.acquire(config.dataFolder).also(opened::add)
+                if (config.keyFile.toRealPath().startsWith(config.dataFolder.toRealPath())) {
+                    log.warn(
+                        "The master key is in the hub's data folder. A backup of the folder then " +
+                            "contains the key to all sign-ins. Move the key to another place.",
+                    )
+                }
+                val database = HubDatabase.open(config.dataFolder)
+                opened += AutoCloseable { database.close() }
+                val identity = HubIdentityStore(database.hubDao(), box).loadOrCreate()
+                val server = hubServer(identity, hubVersion, config.host, config.port)
+                opened += AutoCloseable { server.stop() }
+                try {
+                    server.start(wait = false)
+                } catch (error: IOException) {
+                    throw HubStartException(
+                        "The hub cannot listen on ${config.host}, port ${config.port}. " +
+                            "Another program may use the port.",
+                        error,
+                    )
+                }
+                val port = server.engine.resolvedConnectors().first().port
+                log.info("Headroom Hub $hubVersion is ready on port $port.")
+                log.info("SHA-256 fingerprint of its certificate: ${identity.fingerprint}")
+                return Hub(identity, port, { server.stop() }, database, lock)
+            } catch (@Suppress("TooGenericExceptionCaught") error: Throwable) {
+                // Whatever went wrong, the folder must be free for the next start.
+                opened.asReversed().forEach { it.close() }
+                throw error
+            }
+        }
+    }
+}
+
+internal fun readHubVersion(): String {
+    val properties = Properties()
+    Hub::class.java.getResourceAsStream("/hub.properties")!!.use(properties::load)
+    return properties.getProperty("version")
+}
