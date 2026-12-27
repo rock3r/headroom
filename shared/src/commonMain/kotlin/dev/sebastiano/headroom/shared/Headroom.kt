@@ -175,19 +175,19 @@ internal constructor(parts: HeadroomParts, private val scope: CoroutineScope) {
     private fun overview(): Flow<OverviewUi> =
         combine(
                 delights.tracked,
-                sources.isDemo,
+                sources.origin,
                 settingsRepository.settings,
                 AlertStates.of(sources.accounts, alertPreferences),
                 ticks(),
-            ) { tracked, demo, settings, alerts, now ->
+            ) { tracked, origin, settings, alerts, now ->
                 UiMapping.overview(
                     tracked.accounts,
-                    demo,
+                    origin == Sources.Origin.Demo,
                     now,
                     settings,
                     alerts,
                     tracked.justReset,
-                    isHub = sources.isHub,
+                    isHub = origin == Sources.Origin.Hub,
                 )
             }
             .distinctUntilChanged()

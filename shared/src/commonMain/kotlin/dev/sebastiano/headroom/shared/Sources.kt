@@ -37,19 +37,30 @@ internal class Sources(
 ) {
     private val demo = FakeQuotaRepository(clock)
 
-    private class Shown(val accounts: List<AccountState>, val isDemo: Boolean)
+    /** Whose accounts the app shows. */
+    enum class Origin {
+        Demo,
+        Own,
+        Hub,
+    }
+
+    private class Shown(val accounts: List<AccountState>, val origin: Origin)
 
     private val shown: Flow<Shown> =
         (hub?.isOnFlow ?: flowOf(false)).flatMapLatest { isHub ->
-            if (hub != null && isHub) hub.accounts.map { Shown(it, isDemo = false) }
+            if (hub != null && isHub) hub.accounts.map { Shown(it, Origin.Hub) }
             else
                 combine(own.loadedAccounts(), demo.accounts) { ownAccounts, demoAccounts ->
-                    Shown(ownAccounts.ifEmpty { demoAccounts }, isDemo = ownAccounts.isEmpty())
+                    if (ownAccounts.isEmpty()) Shown(demoAccounts, Origin.Demo)
+                    else Shown(ownAccounts, Origin.Own)
                 }
         }
 
+    /** What to watch for whatever depends on the source, as the user can connect to a hub. */
+    val origin: Flow<Origin> = shown.map { it.origin }.distinctUntilChanged()
+
     /**
-     * True while the user's hub has the accounts. The app's own accounts then wait: nothing syncs
+     * True now if the user's hub has the accounts. The app's own accounts then wait: nothing syncs
      * them, and nothing uses their resets.
      */
     val isHub: Boolean
@@ -59,7 +70,7 @@ internal class Sources(
     val real: AccountsRepository
         get() = hub?.takeIf { it.isOn } ?: own
 
-    val isDemo: Flow<Boolean> = shown.map { it.isDemo }.distinctUntilChanged()
+    val isDemo: Flow<Boolean> = origin.map { it == Origin.Demo }.distinctUntilChanged()
 
     val accounts: Flow<List<AccountState>> = shown.map { it.accounts }.distinctUntilChanged()
 
@@ -81,13 +92,13 @@ internal class Sources(
     /** The usage history of [window], oldest point first. */
     fun history(accountId: String, window: QuotaWindow): Flow<List<UsagePoint>> =
         combine(
-                isDemo,
+                origin,
                 settings.settings.map { it.historyRetention }.distinctUntilChanged(),
-            ) { demoMode, retention ->
-                demoMode to retention
+            ) { origin, retention ->
+                origin to retention
             }
-            .flatMapLatest { (demoMode, retention) ->
-                if (demoMode) {
+            .flatMapLatest { (origin, retention) ->
+                if (origin == Origin.Demo) {
                     flowOf(
                         DemoUsage.points(
                             window,
@@ -98,20 +109,26 @@ internal class Sources(
                         ),
                     )
                 } else {
-                    real.history(accountId, window.id)
+                    repository(origin).history(accountId, window.id)
                 }
             }
 
     /** How much of the window was used when it reset, oldest first. */
     fun resetPeaks(accountId: String, windowId: String): Flow<List<Double>> =
-        isDemo.flatMapLatest { demoMode ->
-            if (demoMode) flowOf(DemoData.resetPeaks(accountId, windowId))
-            else real.history(accountId, windowId).map(ResetPeaks::usedAtResets)
+        origin.flatMapLatest { origin ->
+            if (origin == Origin.Demo) flowOf(DemoData.resetPeaks(accountId, windowId))
+            else repository(origin).history(accountId, windowId).map(ResetPeaks::usedAtResets)
         }
 
-    /** The resets used and expired since [since]. */
-    fun resetEvents(since: Instant): Flow<List<ResetEvent>> = isDemo.flatMapLatest { demoMode ->
-        if (demoMode) flowOf(DemoData.resetEvents(clock()).filter { it.at >= since })
-        else if (isHub) flowOf(emptyList()) else events.events(since)
+    /** The resets used and expired since [since]. The hub does not send its own yet. */
+    fun resetEvents(since: Instant): Flow<List<ResetEvent>> = origin.flatMapLatest { origin ->
+        when (origin) {
+            Origin.Demo -> flowOf(DemoData.resetEvents(clock()).filter { it.at >= since })
+            Origin.Own -> events.events(since)
+            Origin.Hub -> flowOf(emptyList())
+        }
     }
+
+    private fun repository(origin: Origin): AccountsRepository =
+        hub?.takeIf { origin == Origin.Hub } ?: own
 }

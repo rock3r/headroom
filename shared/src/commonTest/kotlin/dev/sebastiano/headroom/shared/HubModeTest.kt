@@ -4,6 +4,7 @@ import dev.sebastiano.headroom.auth.InMemoryTokenStore
 import dev.sebastiano.headroom.hub.client.HubAnswer
 import dev.sebastiano.headroom.hub.client.HubConnection
 import dev.sebastiano.headroom.hub.client.HubConnector
+import dev.sebastiano.headroom.hub.client.HubController
 import dev.sebastiano.headroom.hub.client.HubRequest
 import dev.sebastiano.headroom.hub.protocol.HubAddress
 import dev.sebastiano.headroom.hub.protocol.HubDevice
@@ -33,11 +34,16 @@ import dev.sebastiano.headroom.model.AuthFailureReason
 import dev.sebastiano.headroom.model.InMemorySettingsRepository
 import dev.sebastiano.headroom.model.Provider
 import dev.sebastiano.headroom.model.QuotaErrorKind
+import dev.sebastiano.headroom.model.QuotaWindow
+import dev.sebastiano.headroom.model.ResetEvent
+import dev.sebastiano.headroom.model.ResetEventKind
+import dev.sebastiano.headroom.model.ResetEventLog
 import dev.sebastiano.headroom.model.ResetPool
 import dev.sebastiano.headroom.model.ResetPoolStatus
 import dev.sebastiano.headroom.model.ResetScope
 import dev.sebastiano.headroom.model.ResetTiming
 import dev.sebastiano.headroom.model.SyncFrequency
+import dev.sebastiano.headroom.model.UsagePoint
 import dev.sebastiano.headroom.model.WindowKind
 import dev.sebastiano.headroom.model.WindowPart
 import kotlin.test.Test
@@ -53,7 +59,9 @@ import kotlin.time.Instant
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.transformWhile
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -132,6 +140,38 @@ class HubModeTest {
         val shown = app.overview(this).accounts.single()
         assertEquals("theirs", shown.id)
         assertFalse(shown.isRefreshing)
+    }
+
+    @Test
+    fun `open stats follow the accounts to the hub and back`() = runTest {
+        own.add(Account("mine", Provider.Claude, "me@example.com"))
+        hub.history = LiveHistory(listOf(LivePoint(now.toEpochMilliseconds(), 10.0)))
+        val used = ResetEvent("mine", Provider.Claude, "pool", "Resets", ResetEventKind.Used, now)
+        val log =
+            object : ResetEventLog by ResetEventLog.None {
+                override fun events(since: Instant) = flowOf(listOf(used))
+            }
+        val hubLink = HubLink(hub, ForgetfulHubMemory(), ForgetfulHubState(), backgroundScope)
+        val accounts = HubAccounts(hubLink.live, backgroundScope)
+        val sources = Sources(own, log, { now }, { TimeZone.UTC }, ownSettings, accounts)
+        var events: List<ResetEvent>? = null
+        var points: List<UsagePoint>? = null
+        val week = QuotaWindow("seven_day", "Weekly", WindowKind.Weekly, 10.0, now + 2.days, 7.days)
+        backgroundScope.launch { sources.resetEvents(now).collect { events = it } }
+        backgroundScope.launch { sources.history("mine", week).collect { points = it } }
+        runCurrent()
+        assertEquals(listOf(used), events)
+        assertEquals(emptyList(), points)
+
+        hubLink.controller.connect(this)
+        send(state(account("mine")))
+        assertEquals(emptyList(), events)
+        assertEquals(listOf(10.0), points?.map { it.usedPercent })
+
+        hubLink.controller.leave()
+        settle()
+        assertEquals(listOf(used), events)
+        assertEquals(emptyList(), points)
     }
 
     @Test
@@ -259,6 +299,14 @@ class HubModeTest {
         hub.confirm("Studio")
         scope.settle()
         hub.enter("123456")
+        scope.settle()
+    }
+
+    private fun HubController.connect(scope: TestScope) {
+        open(link.text)
+        confirm("Studio")
+        scope.settle()
+        enter("123456")
         scope.settle()
     }
 
