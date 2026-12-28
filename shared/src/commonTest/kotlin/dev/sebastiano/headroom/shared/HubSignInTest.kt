@@ -24,12 +24,16 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HubSignInTest {
     private val requests = mutableListOf<HubSignInRequest>()
     private val answers = ArrayDeque<HubAnswer<SignInProgress?>>()
     private val steps = FakeRemoteSteps()
+
+    /** Happens while the hub looks at a result. */
+    private var whileAsking = {}
 
     private val browser =
         SignInProgress("s", SignInStage.Browser, 600, url = PAGE, state = "state-1")
@@ -84,6 +88,30 @@ class HubSignInTest {
         steps.comeBack()
         runCurrent()
         assertEquals("success", signIn.step())
+    }
+
+    @Test
+    fun `a browser that comes back after a pasted text goes to the app too`() = runTest {
+        val signIn = signIn(browser)
+        signIn.start(Provider.Claude, null)
+        runCurrent()
+        answers += HubAnswer.Ok(done)
+        whileAsking = { steps.comeBack() }
+        signIn.submit("the right code")
+        runCurrent()
+        assertEquals("success", signIn.step())
+        assertEquals("app", steps.page)
+        assertEquals(1, requests.count { it is HubSignInRequest.Prove })
+    }
+
+    @Test
+    fun `a hub that refuses to start did answer`() = runTest {
+        val signIn = signIn()
+        answers += HubAnswer.Ok(null)
+        signIn.start(Provider.Claude, "gone")
+        runCurrent()
+        assertEquals("unknown", signIn.error())
+        assertTrue(steps.isClosed)
     }
 
     @Test
@@ -218,6 +246,8 @@ class HubSignInTest {
         answers += script.map { HubAnswer.Ok(it) }
         return HubSignIn(steps, backgroundScope) { request ->
             requests += request
+            if (request is HubSignInRequest.Prove) whileAsking()
+            yield()
             answers.removeFirstOrNull() ?: HubAnswer.Unreachable
         }
     }

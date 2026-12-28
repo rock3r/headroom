@@ -13,6 +13,7 @@ import dev.sebastiano.headroom.hub.protocol.SignInStage
 import dev.sebastiano.headroom.model.Provider
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
@@ -93,7 +94,8 @@ internal class HubSignIn(
             val receiver = steps.receive(provider)
             try {
                 val request = SignInRequest(provider.id, accountId, receiver?.port)
-                val answer = hub(HubSignInRequest.Start(request)).orStop() ?: throw Stopped("hub")
+                val answer =
+                    hub(HubSignInRequest.Start(request)).orStop() ?: throw Stopped("unknown")
                 id = answer.id
                 follow(answer, receiver)
             } finally {
@@ -152,12 +154,14 @@ internal class HubSignIn(
                 val answer =
                     when (arrival) {
                         is Arrival.Back -> hand(now, arrival.browser)
-                        is Arrival.Pasted -> prove(now, arrival.text)
+                        is Arrival.Pasted ->
+                            prove(now, arrival.text).also { answer ->
+                                if (answer.stage != SignInStage.Browser) back.finish(answer)
+                            }
                     }
                 isWrong = answer.stage == SignInStage.Browser
                 if (!isWrong) next = answer
             }
-            back.cancel()
             next
         }
 
@@ -292,6 +296,14 @@ internal class HubSignIn(
     private companion object {
         const val TRIES = 5
         val pause = 2.seconds
+    }
+}
+
+/** A browser that came back while the hub took a pasted text still waits for its page. */
+private suspend fun Deferred<BrowserReturn>.finish(answer: SignInProgress) {
+    if (!isCompleted) return cancel()
+    await().use {
+        if (answer.stage == SignInStage.Failed) it.showFailure() else it.sendToApp()
     }
 }
 

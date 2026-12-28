@@ -36,6 +36,8 @@ final class BrowserPages {
     }
 
     private func showSignIn() {
+        // While a pasted code is tested. If it is wrong, the user is still on the same page.
+        if model.signInStep is SignInUiFinishing { return }
         let page = (model.signInStep as? SignInUiBrowser)?.authorizationUrl
         defer { signInPage = page }
         if let page, page != signInPage, let url = URL(string: page) { open(url) }
