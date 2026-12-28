@@ -126,8 +126,10 @@ internal val ResetAttemptEntity.actions: Set<String>
         if (state != LiveAttemptState.Unconfirmed) return emptySet()
         val provider = Provider.fromId(provider)
         return buildSet {
-            if (provider?.canCheckReset() == true) add(LiveAttemptAction.CHECK)
-            if (provider?.canSendResetAgain() == true) add(LiveAttemptAction.RETRY)
+            // An old app did not save which reset it was.
+            if (targetId != null && provider?.canCheckReset() == true) add(LiveAttemptAction.CHECK)
+            if (targetId != null && provider?.canSendResetAgain() == true)
+                add(LiveAttemptAction.RETRY)
             add(LiveAttemptAction.CLOSE)
         }
     }

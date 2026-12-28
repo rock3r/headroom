@@ -24,6 +24,8 @@ import kotlinx.coroutines.flow.Flow
  * @property targetId the reset that it uses. Null when nothing was sent.
  * @property availableBefore see [ResetTarget.availableBefore].
  * @property changedAt when [state] became what it is.
+ * @property wasOverBefore whether an app has brought this attempt when it was over. That app has
+ *   told the user what it did.
  * @property isGone whether the provider has stopped showing the used reset.
  */
 @Entity(tableName = "reset_attempts")
@@ -45,6 +47,7 @@ internal data class ResetAttemptEntity(
     val retryAt: Long? = null,
     val isGone: Boolean = false,
     val isAutomatic: Boolean = false,
+    val wasOverBefore: Boolean = false,
 ) {
     /** The account takes no other attempt before this one is clear. */
     val isOpen: Boolean

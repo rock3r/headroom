@@ -14,6 +14,8 @@ internal enum class SecretType(val key: String) {
     Password("password"),
     /** The tokens or the API key of one account at its provider. */
     Credential("credential"),
+    /** The accounts of one move, while it is prepared. */
+    Move("move"),
 }
 
 /**

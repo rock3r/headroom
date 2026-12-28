@@ -24,6 +24,12 @@ public object HubResetPaths {
     public fun close(accountId: String, key: String): String = "${attempt(accountId, key)}/close"
 
     /**
+     * `POST` without a body, when the user has looked at the resets of an account with
+     * [LiveAccount.needsCheck]. The hub may then use them by itself again.
+     */
+    public fun confirm(accountId: String): String = "/v1/accounts/$accountId/resets/confirm"
+
+    /**
      * `PUT` without a body, with a new random key for each decision of the user. The hub asks the
      * provider for another reset. The answer is a [LiveAsk], or a [ResetRefusal] with status 409.
      * An app that got no answer sends the same request again, and the provider does not count it as

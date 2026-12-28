@@ -64,6 +64,7 @@ internal class ProviderAccess(
  * One account, as the dashboard shows it.
  *
  * @property isUnsure see [CredentialEntity.unsure].
+ * @property needsCheck see [UncheckedAccountEntity].
  * @property wasInterrupted whether the provider refuses the sign-in, and the hub stopped while it
  *   renewed that one.
  * @property resets only [HubResets.all] fills it.
@@ -72,6 +73,7 @@ internal data class HubAccount(
     val state: AccountState,
     val isUnsure: Boolean = false,
     val wasInterrupted: Boolean = false,
+    val needsCheck: Boolean = false,
     val resets: AccountResets = AccountResets(),
 )
 
@@ -130,6 +132,7 @@ internal class HubAccounts(
         sync.start(work)
         resets.start()
         automatic.start(work)
+        moves.start(work)
     }
 
     /** All accounts, now and after each change. */
@@ -171,6 +174,13 @@ internal class HubAccounts(
             clock,
         )
 
+    private val moveDao = database.moveDao()
+
+    val moves: HubMoves =
+        HubMoves(database, box, tokens, resets, clock) { ids ->
+            ids.forEach { work.launch { repository.refresh(it) } }
+        }
+
     suspend fun list(): List<HubAccount> =
         withMarks(repository.current(), signIns.observeMarks().first())
 
@@ -179,7 +189,7 @@ internal class HubAccounts(
             val mark = marks.find { it.id == state.account.id }
             // During a refresh the mark is there too, and then it says nothing.
             val wasInterrupted = mark?.refreshing == true && state.isSignInExpired
-            HubAccount(state, mark?.unsure == true, wasInterrupted)
+            HubAccount(state, mark?.unsure == true, wasInterrupted, mark?.needsCheck == true)
         }
 
     /** Syncs one account, or all. Returns false when there is no such account. */
@@ -258,6 +268,9 @@ internal class HubAccounts(
 
     /** The user has found out that this is no account that the hub already had. */
     suspend fun setSure(accountId: String) = signIns.setSure(accountId)
+
+    /** The user has looked at the account's resets, and the hub may use them by itself. */
+    suspend fun confirmResets(accountId: String) = moveDao.setChecked(accountId)
 
     /** Deletes the account with its history and all its sign-ins. */
     suspend fun remove(accountId: String) {

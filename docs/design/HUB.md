@@ -1,6 +1,6 @@
 # Headroom Hub: design of milestone 1
 
-**Status:** in progress, 2026-12-28. Steps 1 to 6 of the [order of work](#order-of-work) are done. The Hub page is not in released Mac apps yet, because there is no released hub.
+**Status:** in progress, 2026-12-28. Steps 1 to 6 of the [order of work](#order-of-work) are done, and the hub's side of step 7. The Hub page is not in released Mac apps yet, because there is no released hub.
 The product decisions are in the epic, [rock3r/headroom#122](https://github.com/rock3r/headroom/issues/122). This document says how to build its first milestone.
 
 Milestone 1 is a hub on Linux that owns the accounts, reads the quotas and uses the resets, and a Mac app that connects to it over the local network or Tailscale.
@@ -96,6 +96,7 @@ All of these need a device token, except `POST /v1/pair`.
 | `PUT /v1/accounts/{id}/resets/attempts/{key}` | Use a reset |
 | `POST …/attempts/{key}/check`, `/retry`, `/close` | Deal with an unconfirmed attempt |
 | `PUT /v1/accounts/{id}/resets/asks/{key}` | Ask Z.AI for another reset |
+| `POST /v1/accounts/{id}/resets/confirm` | Say that the resets of a moved account are right, and clear its `needs check` mark |
 | `PATCH /v1/settings` | Automatic resets, sync interval and history length. The state holds the current values |
 | `POST /v1/sign-ins`, then `/{id}`, `/{id}/proof` and `/{id}/choice` | Sign in to a provider: start, look or cancel, send the result, and say if it is the same account |
 | `PUT /v1/moves/{id}`, then `/commit`, `/abort` | Move accounts to the hub |
@@ -115,7 +116,7 @@ Notices, such as "Headroom used a reset", have a growing number and are kept for
 
 The hub sends a list of names for each account, and one for the hub itself.
 
-- **Account:** `refresh`, `useReset`, `askForReset`, `signInAgain`, `rename`, `remove`, `linkZCode`, `linkCursor`
+- **Account:** `refresh`, `useReset`, `askForReset`, `confirmResets`, `signInAgain`, `rename`, `remove`, `linkZCode`, `linkCursor`
 - **Hub:** `addAccount`, `sortAccounts`, `moveAccounts`, `changeSettings`, `updateHub`
 
 A name is in the list when the provider supports it **and** this device may do it. The dashboard sets what each device may do. The hub checks this again on every request.
@@ -415,6 +416,9 @@ sequenceDiagram
 
 - On the hub, a move is `prepared`, then `committed` **or** `aborted`. The first of the two wins, for good. All calls can be repeated.
 - Only the device that prepared a move can commit it, and its content cannot change.
+- If the hub refuses a commit, it has changed nothing, and the move stays `prepared`. The app can try again, or abort.
+- An abort of a move that the hub does not know is saved too. So a request that arrives late cannot start it.
+- The hub also aborts a prepared move when its device is removed.
 - **Before "commit pending"** the app never sent a commit. The user can cancel, also when the hub cannot be reached. The app first saves that this move ID is finished and can never be committed. Then it opens the gate.
 - **After "commit pending"** a timeout proves nothing. The app opens the gate only if the hub says `aborted`.
 - If the hub is lost after "commit pending", nobody can know who owns the sign-ins. The app offers to wait, or to delete them and sign in again. It never uses the old ones.
@@ -434,6 +438,7 @@ The export must be complete, or it stops with the reason. A locked Keychain or a
 ### Accounts that the hub already has
 
 - The hub **always** keeps its own sign-in, as the epic says. The one from the app is deleted. If the hub's sign-in no longer works, the user signs in again through the hub.
+- Sometimes the hub cannot know if it has the account, for example when both sides have different API keys of one provider. It then adds a new account, marks it as unsure and uses no resets for it, as after a [sign-in](#when-is-it-the-same-account) where the user is not sure.
 - Usage points are merged by window and time.
 - Open attempts from both sides stay open. The account takes no new attempt until all of them are finished. Opportunities that one side has handled count as handled. The hub activates the account with the same lock that resets use.
 - If the two sides have different ZCode or Cursor sign-ins, the hub keeps its own and tells the user. If the app has an open attempt for the other ZCode sign-in, the account cannot move until that attempt is finished.
@@ -565,7 +570,7 @@ The certificate check also runs from the Mac app's real network code. CI runs th
 4. Pairing, leaving, `:hub:client`, and the Hub page in the Mac app. Done.
 5. Provider sign-in through the hub, syncing and live state. Done.
 6. Resets and automatic use. **From here the owner can use the hub**, with a container built from source.
-7. Moving accounts.
+7. Moving accounts. The hub's side is done. Next are the shared code of the apps, and then the screens of the Mac app.
 8. Packages, signed updates and rollback.
 
 After step 6 there is no move yet. The owner finishes or closes each open attempt on every Mac. The app shows when nothing is open. The owner then signs in to each account on the hub, and connects every Mac, so that the accounts there [wait](#before-the-move-exists). Only then does the owner turn on automatic use on the hub. A new sign-in does not make a second subscription, so a Mac that is not connected and still uses resets by itself would compete with the hub.

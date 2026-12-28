@@ -1,0 +1,126 @@
+package dev.sebastiano.headroom.hub.server
+
+import dev.sebastiano.headroom.hub.protocol.HubJson
+import dev.sebastiano.headroom.hub.protocol.HubMovePaths
+import dev.sebastiano.headroom.hub.protocol.HubResetPaths
+import dev.sebastiano.headroom.hub.protocol.LiveCapability
+import dev.sebastiano.headroom.hub.protocol.MoveAnswer
+import dev.sebastiano.headroom.hub.protocol.MoveProblem
+import dev.sebastiano.headroom.hub.protocol.MoveRefusal
+import dev.sebastiano.headroom.hub.protocol.MoveRequest
+import dev.sebastiano.headroom.hub.protocol.MoveState
+import dev.sebastiano.headroom.hub.protocol.MovedAccount
+import dev.sebastiano.headroom.hub.protocol.MovedPoint
+import dev.sebastiano.headroom.hub.protocol.MovedSignIn
+import java.net.http.HttpResponse
+import java.nio.file.Files
+import java.nio.file.Path
+import kotlin.test.Test
+import kotlin.test.assertContains
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import org.junit.jupiter.api.io.TempDir
+
+class MoveApiTest {
+    @TempDir lateinit var temp: Path
+
+    @Test
+    fun `only a paired device can move accounts`() = withOwner { owner ->
+        val waiting = Device(owner, owner.app.pair(owner.newLink()).token)
+        val calls =
+            listOf(
+                "PUT" to HubMovePaths.move(MOVE),
+                "GET" to HubMovePaths.move(MOVE),
+                "POST" to HubMovePaths.commit(MOVE),
+                "POST" to HubMovePaths.abort(MOVE),
+                "POST" to HubResetPaths.confirm("a"),
+            )
+        calls.forEach { (method, path) ->
+            assertEquals(401, Device(owner, "wrong").send(method, path).statusCode(), path)
+            assertEquals(403, waiting.send(method, path).statusCode(), path)
+        }
+    }
+
+    @Test
+    fun `a device moves its accounts and the user confirms the resets`() = withOwner { owner ->
+        val device = Device(owner, owner.connect())
+        val other = Device(owner, owner.connect())
+        assertEquals(404, device.send("GET", HubMovePaths.move(MOVE)).statusCode())
+        assertEquals(400, device.send("PUT", HubMovePaths.move("a.b"), json()).statusCode())
+        assertEquals(400, device.send("PUT", HubMovePaths.move(MOVE)).statusCode())
+
+        val prepared = device.send("PUT", HubMovePaths.move(MOVE), json()).answer()
+        assertEquals(MoveState.Prepared, prepared.state)
+        assertEquals(3_000, prepared.receipts.single().points)
+        assertEquals(404, other.send("GET", HubMovePaths.move(MOVE)).statusCode())
+        val changed = device.send("PUT", HubMovePaths.move(MOVE), json("Other"))
+        assertEquals(409, changed.statusCode())
+        assertEquals(
+            MoveRefusal(MoveProblem.OtherContent),
+            HubJson.decodeFromString<MoveRefusal>(changed.body()),
+        )
+
+        val committed = device.send("POST", HubMovePaths.commit(MOVE)).answer()
+        assertEquals(MoveState.Committed, committed.state)
+        assertEquals(committed, device.send("POST", HubMovePaths.abort(MOVE)).answer())
+        val id = committed.receipts.single().hubId!!
+
+        owner.stream(device.token).use { stream ->
+            val state = stream.next { it.accounts.isNotEmpty() }
+            assertContains(state.can, LiveCapability.MOVE_ACCOUNTS)
+            assertTrue(state.accounts.single().needsCheck)
+            assertContains(state.accounts.single().can, LiveCapability.CONFIRM_RESETS)
+            assertContains(owner.get("/").body(), QUESTION)
+            assertEquals(204, device.send("POST", HubResetPaths.confirm(id)).statusCode())
+            val after = stream.next { !it.accounts.single().needsCheck }.accounts.single()
+            assertFalse(LiveCapability.CONFIRM_RESETS in after.can)
+            assertFalse(QUESTION in owner.get("/").body())
+        }
+    }
+
+    @Test
+    fun `the user confirms the resets in the dashboard`() = withOwner { owner ->
+        val device = Device(owner, owner.connect())
+        device.send("PUT", HubMovePaths.move(MOVE), json()).answer()
+        val id = device.send("POST", HubMovePaths.commit(MOVE)).answer().receipts.single().hubId!!
+        assertEquals(303, owner.post(DashboardAccounts.CHECKED, "id" to id).statusCode())
+        assertFalse(QUESTION in owner.get("/").body())
+    }
+
+    @Test
+    fun `no sign-in of a move is on the disk in clear text`() = withOwner { owner ->
+        val device = Device(owner, owner.connect())
+        device.send("PUT", HubMovePaths.move(MOVE), json()).answer()
+        device.send("POST", HubMovePaths.commit(MOVE)).answer()
+        val files =
+            Files.walk(temp.resolve("data")).use { it.filter(Files::isRegularFile).toList() }
+        assertTrue(files.isNotEmpty())
+        files.forEach { file ->
+            assertFalse(SECRET in String(Files.readAllBytes(file), Charsets.ISO_8859_1), "$file")
+        }
+    }
+
+    private fun json(label: String = "mac@example.com"): String {
+        val signIn = MovedSignIn(MovedSignIn.OAUTH, SECRET, "$SECRET-refresh")
+        val points = List(3_000) { MovedPoint("weekly", it.toLong(), 1.0) }
+        val account = MovedAccount("mac-1", "claude", label, signIn, points = points)
+        return HubJson.encodeToString(MoveRequest(listOf(account)))
+    }
+
+    private fun HttpResponse<String>.answer(): MoveAnswer {
+        assertEquals(200, statusCode(), body())
+        return HubJson.decodeFromString(body())
+    }
+
+    private fun withOwner(test: (Owner) -> Unit) =
+        withHub(temp, providers = FakeProviders().access) { hub ->
+            test(Owner(hub, HubClient(hub.port).setUp(hub)))
+        }
+
+    private companion object {
+        const val MOVE = "11111111-2222-3333-4444-555555555555"
+        const val SECRET = "fake-secret-of-a-moved-account"
+        const val QUESTION = "This account came from a device."
+    }
+}

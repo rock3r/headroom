@@ -50,11 +50,15 @@ internal data class KnownAccount(
         get() = nickname ?: label
 }
 
-/** What the hub knows about a sign-in without decrypting it: see [CredentialEntity]. */
+/**
+ * What the hub knows about a sign-in without decrypting it: see [CredentialEntity], and
+ * [UncheckedAccountEntity] for [needsCheck].
+ */
 internal data class CredentialMarks(
     val id: String,
     val unsure: Boolean,
     val refreshing: Boolean,
+    val needsCheck: Boolean,
 )
 
 internal sealed interface SavedSignIn {
@@ -88,7 +92,14 @@ internal interface SignInDao : AccountOrderDao, CredentialDao {
     )
     suspend fun linked(provider: String, suffix: String): List<KnownAccount>
 
-    @Query("SELECT id, unsure, refreshing FROM credentials")
+    /** The credential with this [identity]: the account's ID, or that of a linked sign-in. */
+    @Query("SELECT id FROM credentials WHERE identity = :identity")
+    suspend fun idOf(identity: String): String?
+
+    @Query(
+        "SELECT id, unsure, refreshing, " +
+            "id IN (SELECT accountId FROM unchecked_accounts) AS needsCheck FROM credentials",
+    )
     fun observeMarks(): Flow<List<CredentialMarks>>
 
     @Query("UPDATE credentials SET unsure = 0 WHERE id = :id") suspend fun setSure(id: String)

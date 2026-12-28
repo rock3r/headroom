@@ -86,6 +86,7 @@ internal class LiveFeed(
                 if (!canUseResets) remove(LiveCapability.USE_RESET)
                 val canAsk = state.snapshot?.resets?.canAskForMore == true
                 if (!canUseResets || !canAsk) remove(LiveCapability.ASK_FOR_RESET)
+                if (!needsCheck) remove(LiveCapability.CONFIRM_RESETS)
                 LinkedService.of(state.account.provider)?.let { add(it.capability) }
             }
 
@@ -97,6 +98,7 @@ internal class LiveFeed(
                 LiveCapability.SIGN_IN_AGAIN,
                 LiveCapability.USE_RESET,
                 LiveCapability.ASK_FOR_RESET,
+                LiveCapability.CONFIRM_RESETS,
             )
         val hubCapabilities: Set<String> =
             setOf(
@@ -104,6 +106,7 @@ internal class LiveFeed(
                 LiveCapability.SORT_ACCOUNTS,
                 LiveCapability.CHANGE_SETTINGS,
                 LiveCapability.ADD_ACCOUNT,
+                LiveCapability.MOVE_ACCOUNTS,
             )
     }
 }

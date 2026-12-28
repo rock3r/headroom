@@ -81,7 +81,7 @@ internal class ResetTeller(
         val account = list().find { it.state.account.id == accountId }
         if (account != null) {
             dao.ofAccount(accountId)
-                .filter { it.isAutomatic && clock.now() - it.time < LATEST }
+                .filter { it.isAutomatic && !it.wasOverBefore && clock.now() - it.time < LATEST }
                 .forEach { attempt ->
                     val kind = attempt.kind ?: return@forEach
                     val isSaid = said.any { it.kind == kind && it.isAbout(attempt) }

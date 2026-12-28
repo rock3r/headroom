@@ -80,6 +80,16 @@ private fun FlowContent.account(account: HubAccount, age: (Long) -> Duration) {
             postButton(DashboardAccounts.SURE, "It is another account", "secondary", id)
         }
     }
+    if (account.needsCheck) {
+        div {
+            p("hint") {
+                +"This account came from a device. That device may have used a reset that the hub "
+                +"does not know. Look at the resets of this account in Headroom. Until you say "
+                +"that they are right, the hub uses none by itself."
+            }
+            postButton(DashboardAccounts.CHECKED, "The resets are right", "secondary", id)
+        }
+    }
     if (snapshot == null) {
         if (state.lastError == null) p("hint") { +"The hub reads the quota now." }
         return

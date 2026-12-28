@@ -37,6 +37,7 @@ internal fun HubAccount.toMessage(can: Set<String>): LiveAccount {
         isKeyExpired = state.authReason == AuthFailureReason.KeyExpired,
         wasInterrupted = wasInterrupted,
         isUnsure = isUnsure,
+        needsCheck = needsCheck,
         isRefreshing = state.isRefreshing,
         can = can,
         attempts = resets.attempts.map { it.toMessage() },
