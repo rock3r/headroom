@@ -146,11 +146,13 @@ internal class HubResets(private val live: HubLive, private val accountId: Strin
      */
     private val unclear: LiveAttempt?
         get() {
-            val attempts = hubAccount?.attempts.orEmpty()
-            val newer = last?.takeIf { told -> attempts.none { it.key == told.key } }
-            return (attempts + listOfNotNull(newer)).find {
-                it.state == LiveAttemptState.Unconfirmed
-            }
+            val shown = hubAccount?.attempts.orEmpty()
+            val told = last
+            val same = shown.find { it.key == told?.key }
+            val attempts =
+                if (told == null || (same != null && same.state.step >= told.state.step)) shown
+                else shown - setOfNotNull(same) + told
+            return attempts.find { it.state == LiveAttemptState.Unconfirmed }
         }
 
     private suspend fun use(request: HubResetRequest.Use): RedeemOutcome {
@@ -241,6 +243,17 @@ private class HubResult(val outcome: RedeemOutcome, val problem: HubResetProblem
 
 private fun nothingUsed(problem: HubResetProblem?) =
     HubResult(RedeemOutcome.Failed(QuotaErrorKind.Unknown), problem)
+
+/** An attempt goes through these steps in this order, except when the user sends it again. */
+private val LiveAttemptState.step: Int
+    get() =
+        when (this) {
+            LiveAttemptState.Sending -> 0
+            LiveAttemptState.Unconfirmed -> 1
+            LiveAttemptState.Used,
+            LiveAttemptState.NotUsed,
+            LiveAttemptState.Closed -> 2
+        }
 
 private fun HubResetAnswer.toResult(): HubResult =
     when (this) {

@@ -253,6 +253,33 @@ class HubResetsTest {
         assertEquals("in doubt", sent.content.ticket)
     }
 
+    @Test
+    fun `an unclear answer counts although the state still says that the hub sends`() = runTest {
+        val session = open(pool(2, "first"))
+        answer {
+            show(pool(2, null), attempt(it.key, LiveAttemptState.Sending))
+            HubResetAnswer.Attempt(attempt(it.key, UNCLEAR, setOf(LiveAttemptAction.CHECK)))
+        }
+        session.redeem.confirm()
+        assertEquals(RedeemOutcome.Unconfirmed, session.outcome)
+        assertTrue(session.finished.canCheckAgain)
+
+        // The state is the newer one as soon as the attempt has ended.
+        show(pool(1, "second"), attempt(hub.resetRequests.last().key, LiveAttemptState.Used))
+        assertNull(session.resets.openAttempt(account))
+    }
+
+    @Test
+    fun `a settled attempt is not open although the state still says that it is unclear`() =
+        runTest {
+            val unclear = attempt("k", UNCLEAR, setOf(LiveAttemptAction.CHECK))
+            val session = open(pool(2, null), unclear)
+            answer { HubResetAnswer.Attempt(attempt("k", LiveAttemptState.Used)) }
+            session.redeem.checkAgain()
+            assertIs<RedeemOutcome.Success>(session.outcome)
+            assertNull(session.resets.openAttempt(account))
+        }
+
     private class Open(val resets: HubResets, val redeem: RedeemSession) {
         val finished
             get() = assertIs<RedeemStep.Finished>(redeem.step.value)
