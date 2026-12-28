@@ -19,6 +19,12 @@ final class AppModel {
     var hubState: (any HubState)?
     /// What the hub sends, or nil without a hub. While there is one, the accounts are the hub's.
     var hubLive: HubLiveUi?
+    /// Where a move of this Mac's accounts to the hub is.
+    var hubMove: HubMoveUi?
+    /// The accounts of the last move whose result the user has seen.
+    var seenMove: [MovedAccountUi] = []
+    /// The resets that automatic use has dealt with on this Mac. A hub must know them too.
+    @ObservationIgnored var handledResets: () -> [String] = { [] }
     /// The account that Cursor is being connected to.
     var cursorAccountId: String?
     let providers: [ProviderUi]
@@ -61,6 +67,7 @@ final class AppModel {
         watch(headroom.watchDelights) { $0.play($1) }
         watch(headroom.hub.watch) { $0.hubState = $1 }
         watch(headroom.hub.watchLive) { $0.hubLive = $1 }
+        watch(headroom.moves.watch) { $0.hubMove = $1 }
     }
 
     /// Opens Headroom with its database in Application Support and the sign-ins in the Keychain.
@@ -121,9 +128,18 @@ final class AppModel {
 
     /// Why the hub sends nothing, or nil when it does.
     var hubTrouble: HubTrouble? {
+        if let trouble = hubMove.flatMap(HubTrouble.move) { return trouble }
         guard isHub, let state = hubState as? HubStateConnected else { return nil }
         return .health(state.health, hubVersion: state.version, obstacle: nil, canUpdate: false)
     }
+
+    /// A hub that nobody can ask may still use this account's resets, so Headroom does not.
+    func isHeld(_ account: AccountUi) -> Bool {
+        !isHub && hubMove?.lostProviders.contains(account.providerName) == true
+    }
+
+    /// The user must look at the resets of this account before the hub uses them by itself.
+    func isUnchecked(_ account: AccountUi) -> Bool { hubLive?.uncheckedAccounts.contains(account.id) == true }
 
     func provider(id: String) -> ProviderUi? { providers.first { $0.id == id } }
 

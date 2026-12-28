@@ -268,6 +268,23 @@ class HubModeTest {
     }
 
     @Test
+    fun `the user confirms the resets of an account that came from a device`() = runTest {
+        val app = headroom(this)
+        app.connect(this)
+        var live: HubLiveUi? = null
+        app.hub.watchLive { live = it }
+        val checked = account("checked", 10.0)
+        send(
+            state(account("moved", 10.0).copy(can = setOf(LiveCapability.CONFIRM_RESETS)), checked),
+        )
+        settle()
+        assertEquals(setOf("moved"), live?.uncheckedAccounts)
+        app.hub.confirmResets("moved")
+        settle()
+        assertEquals(listOf<HubRequest>(HubRequest.ConfirmResets("moved")), hub.requests)
+    }
+
+    @Test
     fun `an offered reset opens with new numbers from the hub`() = runTest {
         val app = headroom(this)
         app.connect(this)

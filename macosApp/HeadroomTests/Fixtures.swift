@@ -24,11 +24,30 @@ enum Fixtures {
     static let stranger = UnknownAccountUi(id: "new", providerName: "Tomorrow AI", name: "ada@example.com")
 
     /// The same accounts on a hub.
-    static func onHub(_ accounts: [AccountUi], health: HubHealth = .fine, hasState: Bool = true, canSignIn: Bool = true, unknown: [UnknownAccountUi] = [], useResets: Int32 = 0) -> AppModel {
+    static func onHub(_ accounts: [AccountUi], health: HubHealth = .fine, hasState: Bool = true, canSignIn: Bool = true, unknown: [UnknownAccountUi] = [], useResets: Int32 = 0, unchecked: Set<String> = []) -> AppModel {
         let model = model(accounts)
         model.hubState = HubStateConnected(address: "192.168.1.20:8750", version: "1.8.0", health: health, checkedAt: nil, isChecking: false, notice: nil)
-        model.hubLive = HubLiveUi(isLive: health == .fine, hasState: hasState, canSignIn: canSignIn, canChangeSettings: true, useResetsMinutes: useResets, hubId: "hub", lastNotice: 0, unknownAccounts: unknown)
+        model.hubLive = HubLiveUi(isLive: health == .fine, hasState: hasState, canSignIn: canSignIn, canChangeSettings: true, useResetsMinutes: useResets, hubId: "hub", lastNotice: 0, unknownAccounts: unknown, uncheckedAccounts: unchecked)
         return model
+    }
+
+    static let waiting = [
+        WaitingAccountUi(id: "claude", providerId: "claude", name: "Claude"),
+        WaitingAccountUi(id: "codex", providerId: "codex", name: "Work"),
+        WaitingAccountUi(id: "zai", providerId: "zai", name: "a-very-long-name-for-an-account@example.com"),
+    ]
+
+    /// Where a move of the accounts to the hub is.
+    static func move(
+        _ step: HubMoveStep = .none, problem: HubMoveProblem? = nil, account: String? = nil,
+        waiting: [WaitingAccountUi] = waiting, moved: [MovedAccountUi] = [], lost: [String] = []
+    ) -> HubMoveUi {
+        HubMoveUi(step: step, canStart: step == .none && !waiting.isEmpty, waiting: waiting, problem: problem,
+                  problemAccount: account, moved: moved, lostProviders: lost)
+    }
+
+    static func moved(_ name: String, wasOnHub: Bool = false, isUnsure: Bool = false, keptLinks: [String] = []) -> MovedAccountUi {
+        MovedAccountUi(name: name, hubId: "hub-\(name)", wasOnHub: wasOnHub, isUnsure: isUnsure, keptLinks: keptLinks)
     }
 
     static func model(
@@ -300,6 +319,9 @@ enum Fixtures {
             resetScene("reset-confirm-in-doubt", RedeemUiConfirm(pool: resets(2).pools[0], canGoBack: false, keepsWeeklyDay: false, mayHaveUsedOne: false, usedAtEpochSeconds: KotlinLong(longLong: Int64(now.timeIntervalSince1970) - 600))),
             resetScene("reset-changed", RedeemUiFinished(outcome: "changed", resetsLeft: nil, retryAfterEpochSeconds: nil, canTryAgain: true, canCheckAgain: false, canUseAnother: false)),
             resetScene("reset-hub-away", RedeemUiFinished(outcome: "hubAway", resetsLeft: nil, retryAfterEpochSeconds: nil, canTryAgain: true, canCheckAgain: false, canUseAnother: false)),
+            Scene(name: "hub-resets-unchecked", model: onHub(typical, unchecked: [typical[1].id]), configure: { $0.toggle(typical[1].id) }),
+            Scene(name: "resets-held", model: { let model = model(typical); model.hubMove = move(lost: [typical[1].providerName]); return model }(), configure: { $0.toggle(typical[1].id) }),
+            Scene(name: "hub-move-stuck", model: { let model = onHub(typical); model.hubMove = move(.asking, problem: .unreachable); return model }()),
             Scene(name: "hub-uses-resets", model: onHub(typical, useResets: 30), configure: { $0.toggle(typical[1].id) }),
             resetScene("reset-unconfirmed", RedeemUiFinished(outcome: "unconfirmed", resetsLeft: nil, retryAfterEpochSeconds: nil, canTryAgain: true, canCheckAgain: false, canUseAnother: true)),
             resetScene("reset-working", RedeemUiResetting(pool: resets(2).pools[0])),

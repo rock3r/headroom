@@ -14,5 +14,8 @@ public sealed interface HubRequest {
 
     public data class Sort(val accountIds: List<String>) : HubRequest
 
+    /** The user has looked at the resets of an account that an app moved to the hub. */
+    public data class ConfirmResets(val accountId: String) : HubRequest
+
     public data class Settings(val change: SettingsChange) : HubRequest
 }

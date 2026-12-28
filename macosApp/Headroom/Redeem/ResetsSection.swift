@@ -73,8 +73,9 @@ extension AppModel {
         if resets.requiresSignIn { return [.signIn] }
         guard resets.canRedeem, automaticResetAccountId != account.id, !isSettling(account) else { return [] }
         // It comes before another reset, and the last one may be gone from the list.
-        if resets.hasUnclearAttempt { return [.check] + (resets.canAskForMore ? [.ask] : []) }
+        if resets.hasUnclearAttempt { return [.check] + (resets.canAskForMore && !isHeld(account) ? [.ask] : []) }
         guard resets.hasFooter else { return [] }
+        if isHeld(account) { return [] }
         let canUse = resets.pools.contains { $0.isOffered && $0.canUseNow }
         return (canUse ? [.use] : []) + (resets.canAskForMore ? [.ask] : [])
     }
@@ -119,6 +120,12 @@ private struct ResetsSummary: View {
                     notes
                 }
             }
+            if showsPools {
+                if model.isHeld(account) {
+                    ResetDetail(Text("A hub may still use these resets, so Headroom does not. To change that, open Hub in Settings."))
+                }
+                if model.isUnchecked(account) { UncheckedResets(account: account) }
+            }
             if let failure = model.automaticFailures[account.id] { ResetDetail(Text(failure)) }
             if let used = model.automaticResets[account.id], used.timeIntervalSinceNow > -7 * 86_400 {
                 ResetDetail(Text("Headroom used a spare reset for you on \(Formats.long(used))."))
@@ -136,6 +143,7 @@ private struct ResetsSummary: View {
     private func isUsedBeforeExpiry(_ pool: ResetPoolUi) -> Bool {
         !model.isDemo && !account.signInExpired && resets.canRedeem && ResetHabits.choices.contains(useBefore)
             && model.automaticResetAccountId != account.id && !model.isSettling(account)
+            && !model.isHeld(account) && !model.isUnchecked(account)
             && pool.canUseNow && pool.soonestExpiryEpochSeconds != nil
     }
 
@@ -183,6 +191,21 @@ private struct ResetsSummary: View {
                 .accessibilityLabel("Ask \(account.providerName) for a spare reset")
         case .signIn:
             Button("Sign In to \(service)…") { model.signInForResets(accountId: account.id) }
+        }
+    }
+}
+
+/// This account came from a device, which may have used a reset that the hub does not know.
+private struct UncheckedResets: View {
+    let account: AccountUi
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ResetDetail(Text("Your hub does not use these resets by itself yet, because another device may have used one of them. Is this list right?"))
+            Button("The List Is Right") { model.headroom.hub.confirmResets(accountId: account.id) }
+                .buttonStyle(CardButtonStyle())
+                .accessibilityLabel("The list of spare resets for \(account.title) is right")
         }
     }
 }

@@ -10,16 +10,9 @@ struct HubSettings: View {
 
     var body: some View {
         Form {
-            switch model.hubState {
-            case let state as HubStateNotConnected: HubStart(notice: state.notice, address: state.address, hub: hub)
-            case let state as HubStateConfirm: HubConfirmation(addresses: state.addresses, hub: hub)
-            case let state as HubStateContacting: HubSearch(address: state.address, hub: hub)
-            case let state as HubStateEnterNumber: HubNumber(state: state, hub: hub)
-            case let state as HubStateFailed: HubProblem(state: state, hub: hub, updates: updates)
-            case let state as HubStateConnected: HubConnected(state: state, hub: hub, updates: updates)
-            case is HubStateLeaving: Section { WaitingLine(text: "Leaving the hub") }
-            default: EmptyView()
-            }
+            if let move = model.hubMove { HubMoveStatus(move: move) }
+            // Until the hub has the accounts, there is nothing else to do here.
+            if model.hubMove?.isUnderway != true { connection }
         }
         .formStyle(.grouped)
         .fixedSize(horizontal: false, vertical: true)
@@ -33,6 +26,20 @@ struct HubSettings: View {
             }
         }
         .background(WindowReader(window: $window))
+    }
+
+    @ViewBuilder
+    private var connection: some View {
+        switch model.hubState {
+        case let state as HubStateNotConnected: HubStart(notice: state.notice, address: state.address, hub: hub)
+        case let state as HubStateConfirm: HubConfirmation(addresses: state.addresses, hub: hub)
+        case let state as HubStateContacting: HubSearch(address: state.address, hub: hub)
+        case let state as HubStateEnterNumber: HubNumber(state: state, hub: hub)
+        case let state as HubStateFailed: HubProblem(state: state, hub: hub, updates: updates)
+        case let state as HubStateConnected: HubConnected(state: state, hub: hub, updates: updates)
+        case is HubStateLeaving: Section { WaitingLine(text: "Leaving the hub") }
+        default: EmptyView()
+        }
     }
 
     /// The Settings window keeps its pages when it closes.
@@ -67,7 +74,7 @@ private struct WindowReader: NSViewRepresentable {
 
 /// One step: what it is, what to do, and at the bottom the buttons that lead on. All steps are at least
 /// as tall as the short ones, so the buttons stay where they are from one to the next.
-private struct HubStep<Content: View, Buttons: View>: View {
+struct HubStep<Content: View, Buttons: View>: View {
     let title: LocalizedStringKey
     let detail: LocalizedStringKey
     @ViewBuilder let content: Content
@@ -193,7 +200,7 @@ private struct HubConfirmation: View {
     var body: some View {
         HubStep(
             title: "Connect to this hub?",
-            detail: "Continue only if you got the link from your own hub. Headroom then shows the accounts of the hub. The accounts on this Mac wait until you leave the hub."
+            detail: "Continue only if you got the link from your own hub. Headroom then shows the accounts of the hub. The accounts on this Mac wait until you move them to the hub or leave it."
         ) {
             LabeledContent("Address") {
                 VStack(alignment: .trailing) {
@@ -349,6 +356,8 @@ private struct HubConnected: View {
     let updates: Updates?
     @State private var asksToLeave = false
     @State private var takesLink = false
+    @State private var isMoving = false
+    @Environment(AppModel.self) private var model
     @State private var obstacle: HubObstacle?
     @Environment(\.openURL) private var openURL
     @Environment(\.looksAtNetwork) private var looksAtNetwork
@@ -357,6 +366,8 @@ private struct HubConnected: View {
         Group {
             if takesLink {
                 HubStart(hub: hub) { takesLink = false }
+            } else if isMoving, let move = model.hubMove, move.canStart {
+                HubMoveChoice(accounts: move.waiting) { isMoving = false }
             } else if let trouble {
                 HubCard(trouble: trouble, address: state.address, isBusy: state.isChecking, action: act)
             } else {
@@ -367,7 +378,9 @@ private struct HubConnected: View {
             Button("Leave Hub", role: .destructive, action: hub.leave)
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Headroom then shows the accounts on this Mac again. To use the hub again, you must connect this Mac again.")
+            Text(waiting.isEmpty
+                ? "No accounts are left on this Mac, so you must sign in to them again. To use the hub again, you must connect this Mac again."
+                : "Headroom then shows the accounts on this Mac again. To use the hub again, you must connect this Mac again.")
         }
         // Also after a check with the same result: the user may have removed the obstacle, and the hub may still be off.
         .task(id: [state.health, state.checkedAt] as [NSObject?]) {
@@ -382,6 +395,8 @@ private struct HubConnected: View {
             warning("Headroom could not remove the hub from the Keychain. Unlock your Keychain and leave again.")
         }
     }
+
+    private var waiting: [WaitingAccountUi] { model.hubMove?.waiting ?? [] }
 
     private var trouble: HubTrouble? {
         .health(state.health, hubVersion: state.version, obstacle: obstacle, canUpdate: updates != nil)
@@ -439,11 +454,14 @@ private struct HubConnected: View {
             LabeledContent("Address") { Text(verbatim: state.address).textSelection(.enabled) }
             LabeledContent("Version") { Text(verbatim: state.version) }
         } footer: {
-            Text("Headroom shows the accounts of your hub. The accounts on this Mac wait until you leave: Headroom does not refresh them or use their spare resets.")
+            Text("Headroom shows the accounts of your hub.")
                 .font(.callout)
                 .foregroundStyle(.quietInk)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        if let move = model.hubMove, !move.waiting.isEmpty {
+            HubWaitingAccounts(move: move) { isMoving = true }
         }
         Section {
             HStack {

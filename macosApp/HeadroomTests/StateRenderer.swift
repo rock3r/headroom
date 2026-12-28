@@ -184,6 +184,29 @@ enum WindowScenes {
             model.hubState = state
             return Scene(name: "hub-\(name)", size: CGSize(width: 500, height: name == "remove-in-dashboard" ? 460 : 330), view: framed(HubSettings(), model))
         }
+        let moves: [(String, HubMoveUi, Double)] = [
+            ("waiting", Fixtures.move(), 420),
+            ("sending", Fixtures.move(.sending), 260),
+            ("asking", Fixtures.move(.asking), 260),
+            ("asking-stuck", Fixtures.move(.asking, problem: .unreachable), 260),
+            ("removing", Fixtures.move(.removing, waiting: []), 340),
+            ("removing-stuck", Fixtures.move(.removing, problem: .couldnotremove, waiting: []), 420),
+            ("not-moved", Fixtures.move(problem: .couldnotread, account: "Claude"), 500),
+            ("done", Fixtures.move(waiting: [], moved: [Fixtures.moved("Claude")]), 420),
+            ("done-notes", Fixtures.move(waiting: [], moved: [
+                Fixtures.moved("Claude", wasOnHub: true), Fixtures.moved("Work", isUnsure: true), Fixtures.moved("Z.AI", keptLinks: ["zcode"]),
+            ]), 560),
+            ("lost", Fixtures.move(waiting: [], lost: ["Claude", "ChatGPT Codex"]), 460),
+        ]
+        scenes += moves.map { name, move, height in
+            let model = Fixtures.onHub(Fixtures.typical())
+            model.hubMove = move
+            return Scene(name: "move-\(name)", size: CGSize(width: 500, height: height), view: framed(HubSettings(), model))
+        }
+        for (name, off) in [("choice", Set<String>()), ("choice-some", ["codex", "zai"])] {
+            let choice = Form { HubMoveChoice(accounts: Fixtures.waiting, off: off) {} }.formStyle(.grouped)
+            scenes.append(Scene(name: "move-\(name)", size: CGSize(width: 500, height: 380), view: framed(choice, Fixtures.onHub([]))))
+        }
         scenes += [("general", CGSize(width: 500, height: 600), AnyView(GeneralSettings())),
                    ("accounts", CGSize(width: 500, height: 420), AnyView(AccountsSettings(onAdd: {}, onSignIn: { _ in })))].map { name, size, view in
             Scene(name: "settings-\(name)-hub", size: size, view: framed(view, Fixtures.onHub(Fixtures.typical())))

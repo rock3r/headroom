@@ -21,6 +21,7 @@ final class ResetKeeper {
         self.model = model
         self.defaults = defaults
         ResetHabits.register(in: defaults)
+        model.handledResets = { defaults.stringArray(forKey: Keys.handled) ?? [] }
         model.automaticResets = defaults.dictionary(forKey: Keys.used) as? [String: Date] ?? [:]
     }
 
