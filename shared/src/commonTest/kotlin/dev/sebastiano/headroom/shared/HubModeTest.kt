@@ -134,8 +134,7 @@ class HubModeTest {
         send(state(account("theirs").copy(isRefreshing = true)))
         assertTrue(app.overview(this).accounts.single().isRefreshing)
 
-        hub.isAway = true
-        hub.states.emit(HubAnswer.Unreachable)
+        hub.goAway()
         advanceTimeBy(5.seconds)
         val shown = app.overview(this).accounts.single()
         assertEquals("theirs", shown.id)
@@ -241,6 +240,59 @@ class HubModeTest {
         hub.history = LiveHistory(listOf(LivePoint(at, 20.0), LivePoint(at + 1, 40.0)))
         assertNotNull(latest(this) { app.accounts.watchHistory("theirs", it) })
         assertTrue("theirs/weekly" in hub.histories)
+    }
+
+    @Test
+    fun `an open history comes back with the hub and stays while the hub is away`() = runTest {
+        val hubLink = HubLink(hub, ForgetfulHubMemory(), ForgetfulHubState(), backgroundScope)
+        val accounts = HubAccounts(hubLink.live, backgroundScope)
+        hubLink.controller.connect(this)
+        send(state(account("theirs")))
+        hub.goAway()
+        advanceTimeBy(5.seconds)
+
+        var points: List<Double>? = null
+        backgroundScope.launch {
+            accounts.history("theirs", "weekly").collect { all ->
+                points = all.map { it.usedPercent }
+            }
+        }
+        runCurrent()
+        assertEquals(emptyList(), points)
+
+        hub.history = LiveHistory(listOf(LivePoint(now.toEpochMilliseconds(), 20.0)))
+        hub.isAway = false
+        hub.states.emit(HubAnswer.Ok(state(account("theirs"))))
+        advanceTimeBy(1.minutes)
+        assertEquals(listOf(20.0), points)
+
+        hub.goAway()
+        advanceTimeBy(1.minutes)
+        assertEquals(listOf(20.0), points)
+    }
+
+    @Test
+    fun `a history that fails once is read again`() = runTest {
+        val hubLink = HubLink(hub, ForgetfulHubMemory(), ForgetfulHubState(), backgroundScope)
+        val accounts = HubAccounts(hubLink.live, backgroundScope)
+        hubLink.controller.connect(this)
+        send(state(account("theirs")))
+        hub.history = LiveHistory(listOf(LivePoint(now.toEpochMilliseconds(), 20.0)))
+        hub.failingHistories = 1
+
+        var points: List<Double>? = null
+        backgroundScope.launch {
+            accounts.history("theirs", "weekly").collect { all ->
+                points = all.map { it.usedPercent }
+            }
+        }
+        runCurrent()
+        assertEquals(emptyList(), points)
+        advanceTimeBy(5.seconds)
+        assertEquals(listOf(20.0), points)
+        assertEquals(2, hub.histories.size)
+        advanceTimeBy(5.minutes)
+        assertEquals(2, hub.histories.size)
     }
 
     @Test
@@ -391,6 +443,12 @@ private class FakeHub : HubConnector {
     val histories = mutableListOf<String>()
     var history = LiveHistory(emptyList())
     var isAway = false
+    var failingHistories = 0
+
+    suspend fun goAway() {
+        isAway = true
+        states.emit(HubAnswer.Unreachable)
+    }
 
     override fun connect(address: HubAddress, fingerprint: String): HubConnection =
         object : HubConnection {
@@ -430,6 +488,7 @@ private class FakeHub : HubConnector {
                 windowId: String,
             ): HubAnswer<LiveHistory> {
                 histories += "$accountId/$windowId"
+                if (failingHistories-- > 0) return HubAnswer.Unreachable
                 return HubAnswer.Ok(history)
             }
 
