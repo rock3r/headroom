@@ -4,6 +4,7 @@ import dev.sebastiano.headroom.hub.protocol.HubResetPaths
 import dev.sebastiano.headroom.hub.protocol.LiveAttemptAction
 import dev.sebastiano.headroom.hub.protocol.LiveCapability
 import dev.sebastiano.headroom.hub.protocol.ResetRefusal
+import dev.sebastiano.headroom.hub.protocol.ResetRefusalReason
 import dev.sebastiano.headroom.hub.protocol.UseReset
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
@@ -12,8 +13,14 @@ import io.ktor.server.routing.Route
 import io.ktor.server.routing.post
 import io.ktor.server.routing.put
 
-/** Lets a paired device use a reset, and settle an attempt that is not clear. */
-internal class ResetApi(private val devices: KnownDevices, private val resets: HubResets) {
+/**
+ * Lets a paired device use a reset, settle an attempt that is not clear, and ask for another reset.
+ */
+internal class ResetApi(
+    private val devices: KnownDevices,
+    private val resets: HubResets,
+    private val asks: HubAsks,
+) {
     fun install(route: Route) {
         with(route) {
             put(HubResetPaths.attempt("{id}", "{key}")) {
@@ -21,6 +28,12 @@ internal class ResetApi(private val devices: KnownDevices, private val resets: H
                     val request = receiveJson<UseReset>()
                     if (request == null || !KEY.matches(key)) respond(HttpStatusCode.BadRequest)
                     else reply(resets.use(accountId, key, request))
+                }
+            }
+            put(HubResetPaths.ask("{id}", "{key}")) {
+                call.withAttempt(LiveCapability.ASK_FOR_RESET) { accountId, key ->
+                    if (!KEY.matches(key)) respond(HttpStatusCode.BadRequest)
+                    else reply(asks.ask(accountId, key))
                 }
             }
             val actions =
@@ -38,9 +51,10 @@ internal class ResetApi(private val devices: KnownDevices, private val resets: H
     }
 
     private suspend fun ApplicationCall.withAttempt(
+        capability: String = LiveCapability.USE_RESET,
         answer: suspend ApplicationCall.(accountId: String, key: String) -> Unit,
     ) =
-        pairedDevice(devices, LiveCapability.USE_RESET) {
+        pairedDevice(devices, capability) {
             answer(parameters["id"].orEmpty(), parameters["key"].orEmpty())
         }
 
@@ -49,6 +63,14 @@ internal class ResetApi(private val devices: KnownDevices, private val resets: H
             is ResetReply.Attempt -> json(reply.attempt.toMessage())
             is ResetReply.Refused -> json(ResetRefusal(reply.reason), HttpStatusCode.Conflict)
             ResetReply.Unknown -> respond(HttpStatusCode.NotFound)
+        }
+    }
+
+    private suspend fun ApplicationCall.reply(reply: AskReply) {
+        when (reply) {
+            is AskReply.Answer -> json(reply.ask)
+            AskReply.Busy -> json(ResetRefusal(ResetRefusalReason.Busy), HttpStatusCode.Conflict)
+            AskReply.Unknown -> respond(HttpStatusCode.NotFound)
         }
     }
 

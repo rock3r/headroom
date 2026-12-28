@@ -93,7 +93,7 @@ private constructor(
                             listOf(
                                 DeviceApi(pairing)::install,
                                 live::install,
-                                ResetApi(pairing.known, accounts.resets)::install,
+                                ResetApi(pairing.known, accounts.resets, accounts.asks)::install,
                                 SignInApi(pairing.known, accounts, signIns)::install,
                             ),
                         )

@@ -226,6 +226,19 @@ class HubModeTest {
     }
 
     @Test
+    fun `the app asks for another reset only when the hub can do it`() = runTest {
+        val app = headroom(this)
+        app.connect(this)
+        val resets = expiringReset("ticket").copy(canAskForMore = true)
+        val out = account("theirs", used = 100.0, resets = resets).copy(can = canUseResets)
+        send(state(out))
+        assertEquals(false, app.overview(this).accounts.single().resets?.canAskForMore)
+
+        send(state(out.copy(can = canUseResets + LiveCapability.ASK_FOR_RESET)).copy(number = 2))
+        assertEquals(true, app.overview(this).accounts.single().resets?.canAskForMore)
+    }
+
+    @Test
     fun `the user sees the new resets when they have changed`() = runTest {
         val app = headroom(this)
         app.connect(this)

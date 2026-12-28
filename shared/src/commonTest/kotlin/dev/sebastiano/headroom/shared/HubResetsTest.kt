@@ -5,6 +5,8 @@ import dev.sebastiano.headroom.hub.client.HubLive
 import dev.sebastiano.headroom.hub.client.HubResetAnswer
 import dev.sebastiano.headroom.hub.client.HubResetRequest
 import dev.sebastiano.headroom.hub.protocol.LiveAccount
+import dev.sebastiano.headroom.hub.protocol.LiveAsk
+import dev.sebastiano.headroom.hub.protocol.LiveAskAnswer
 import dev.sebastiano.headroom.hub.protocol.LiveAttempt
 import dev.sebastiano.headroom.hub.protocol.LiveAttemptAction
 import dev.sebastiano.headroom.hub.protocol.LiveAttemptAnswer
@@ -20,6 +22,7 @@ import dev.sebastiano.headroom.hub.protocol.LiveState
 import dev.sebastiano.headroom.hub.protocol.ResetRefusalReason
 import dev.sebastiano.headroom.hub.protocol.UseReset
 import dev.sebastiano.headroom.model.Account
+import dev.sebastiano.headroom.model.AskOutcome
 import dev.sebastiano.headroom.model.Provider
 import dev.sebastiano.headroom.model.QuotaErrorKind
 import dev.sebastiano.headroom.model.RedeemOutcome
@@ -279,6 +282,44 @@ class HubResetsTest {
             assertIs<RedeemOutcome.Success>(session.outcome)
             assertNull(session.resets.openAttempt(account))
         }
+
+    @Test
+    fun `each answer to an ask has its outcome`() = runTest {
+        val resets = open(pool(2, "first")).resets
+        suspend fun outcome(answer: LiveAskAnswer): AskOutcome {
+            answer { HubResetAnswer.Asked(LiveAsk(answer, retryAt = 5000)) }
+            return resets.askForMore(account)
+        }
+        val later = AskOutcome.NotYet(Instant.fromEpochSeconds(5))
+        assertEquals(AskOutcome.Granted(null), outcome(LiveAskAnswer.Granted))
+        assertEquals(later, outcome(LiveAskAnswer.NotYet))
+        assertEquals(AskOutcome.Throttled, outcome(LiveAskAnswer.Throttled))
+        assertEquals(AskOutcome.Unsupported, outcome(LiveAskAnswer.Unsupported))
+        assertEquals(failed(QuotaErrorKind.Auth), outcome(LiveAskAnswer.SignInAgain))
+        assertEquals(failed(QuotaErrorKind.Network), outcome(LiveAskAnswer.Network))
+        assertEquals(failed(QuotaErrorKind.Unknown), outcome(LiveAskAnswer.Unknown))
+        answer { HubResetAnswer.Refused(ResetRefusalReason.Busy) }
+        assertEquals(AskOutcome.Throttled, resets.askForMore(account))
+        assertEquals(8, hub.resetRequests.map { it.key }.toSet().size)
+    }
+
+    @Test
+    fun `an ask without an answer is sent again with the same key`() = runTest {
+        val resets = open(pool(2, "first")).resets
+        var tries = 0
+        hub.onReset = {
+            if (++tries < 3) HubAnswer.Unreachable
+            else HubAnswer.Ok(HubResetAnswer.Asked(LiveAsk(LiveAskAnswer.Granted)))
+        }
+        assertEquals(AskOutcome.Granted(null), resets.askForMore(account))
+        assertEquals(3, hub.resetRequests.size)
+        assertEquals(1, hub.resetRequests.toSet().size)
+
+        hub.onReset = { HubAnswer.Unreachable }
+        assertEquals(failed(QuotaErrorKind.Network), resets.askForMore(account))
+    }
+
+    private fun failed(kind: QuotaErrorKind) = AskOutcome.Failed(kind)
 
     private class Open(val resets: HubResets, val redeem: RedeemSession) {
         val finished

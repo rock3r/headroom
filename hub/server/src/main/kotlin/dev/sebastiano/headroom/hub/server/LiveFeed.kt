@@ -84,6 +84,8 @@ internal class LiveFeed(
             get() = buildSet {
                 addAll(accountCapabilities)
                 if (!canUseResets) remove(LiveCapability.USE_RESET)
+                val canAsk = state.snapshot?.resets?.canAskForMore == true
+                if (!canUseResets || !canAsk) remove(LiveCapability.ASK_FOR_RESET)
                 LinkedService.of(state.account.provider)?.let { add(it.capability) }
             }
 
@@ -94,6 +96,7 @@ internal class LiveFeed(
                 LiveCapability.REMOVE,
                 LiveCapability.SIGN_IN_AGAIN,
                 LiveCapability.USE_RESET,
+                LiveCapability.ASK_FOR_RESET,
             )
         val hubCapabilities: Set<String> =
             setOf(

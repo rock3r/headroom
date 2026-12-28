@@ -116,34 +116,56 @@ internal class ZAiResets(
 
     override suspend fun ask(credentials: ProviderCredentials): AskOutcome {
         val signIn =
-            when (val zCode = credentials.zCode ?: ZCodeSignIn.Missing) {
-                ZCodeSignIn.Missing -> return AskOutcome.Failed(QuotaErrorKind.Auth)
-                ZCodeSignIn.Unavailable -> return AskOutcome.Failed(QuotaErrorKind.Network)
-                is ZCodeSignIn.Ready -> zCode
+            when (val found = askerOf(credentials)) {
+                is Asker.Ready -> found.zCode
+                is Asker.Missing -> return found.outcome
             }
         val held = holds.until(signIn, clock.now())
         if (held != null || !holds.startAsking(signIn)) return AskOutcome.NotYet(held)
         return try {
             val key = holds.retryKey(signIn) ?: Uuid.random().toString()
-            val ask = api.opportunity(signIn, key)
-            holds.keepKey(signIn, key.takeIf { ask.passing })
-            val now = clock.now()
-            when (val outcome = ask.outcome) {
-                is AskOutcome.Granted -> outcome.also { holds.hold(signIn, until = null, now) }
-                is AskOutcome.NotYet -> {
-                    // As ZCode: never sooner than 5 minutes, and 10 when the server names no time.
-                    val until =
-                        maxOf(outcome.retryAfter ?: now.plus(DECLINE_HOLD), now.plus(MIN_HOLD))
-                    holds.hold(signIn, until, now)
-                    AskOutcome.NotYet(until)
-                }
-                AskOutcome.Throttled ->
-                    outcome.also { holds.hold(signIn, now.plus(THROTTLED_HOLD), now) }
-                else -> outcome
-            }
+            val answer = send(signIn, key)
+            holds.keepKey(signIn, key.takeIf { answer.canSendAgain })
+            holds.hold(signIn, answer.nextAt, clock.now())
+            answer.outcome
         } finally {
             holds.stopAsking(signIn)
         }
+    }
+
+    override suspend fun askOnce(credentials: ProviderCredentials, key: String): AskAnswer =
+        when (val found = askerOf(credentials)) {
+            is Asker.Ready -> send(found.zCode, key)
+            // Nothing was sent, so an older request with this key can still be open.
+            is Asker.Missing -> AskAnswer(found.outcome, canSendAgain = true)
+        }
+
+    private suspend fun send(signIn: ZCodeSignIn.Ready, key: String): AskAnswer {
+        val ask = api.opportunity(signIn, key)
+        val now = clock.now()
+        return when (val outcome = ask.outcome) {
+            is AskOutcome.NotYet -> {
+                // As ZCode: never sooner than 5 minutes, and 10 when the server names no time.
+                val until = maxOf(outcome.retryAfter ?: now.plus(DECLINE_HOLD), now.plus(MIN_HOLD))
+                AskAnswer(AskOutcome.NotYet(until), nextAt = until)
+            }
+            AskOutcome.Throttled -> AskAnswer(outcome, nextAt = now.plus(THROTTLED_HOLD))
+            else -> AskAnswer(outcome, canSendAgain = ask.passing)
+        }
+    }
+
+    /** The ZCode sign-in to ask with, or why there is none. */
+    private fun askerOf(credentials: ProviderCredentials): Asker =
+        when (val zCode = credentials.zCode ?: ZCodeSignIn.Missing) {
+            ZCodeSignIn.Missing -> Asker.Missing(AskOutcome.Failed(QuotaErrorKind.Auth))
+            ZCodeSignIn.Unavailable -> Asker.Missing(AskOutcome.Failed(QuotaErrorKind.Network))
+            is ZCodeSignIn.Ready -> Asker.Ready(zCode)
+        }
+
+    private sealed interface Asker {
+        class Ready(val zCode: ZCodeSignIn.Ready) : Asker
+
+        class Missing(val outcome: AskOutcome) : Asker
     }
 
     private fun availability(status: ZCodeStatus.Read) =

@@ -80,7 +80,26 @@ public interface ResetAsker {
 
     /** Only runs when the user asks: it is never polled. */
     public suspend fun ask(credentials: ProviderCredentials): AskOutcome
+
+    /**
+     * Sends one request with this [key]. It remembers nothing, so the caller must save the [key]
+     * and the [AskAnswer], and must not ask before [AskAnswer.nextAt].
+     */
+    public suspend fun askOnce(credentials: ProviderCredentials, key: String): AskAnswer
 }
+
+/**
+ * The answer to one request for another reset.
+ *
+ * @property canSendAgain whether the next request must have the same key, because this one failed
+ *   in a way that may pass, or was not sent.
+ * @property nextAt the provider takes no other request before this time. Null when it can come now.
+ */
+public data class AskAnswer(
+    val outcome: AskOutcome,
+    val canSendAgain: Boolean = false,
+    val nextAt: Instant? = null,
+)
 
 /** The reset readers, redeemers and askers of every provider that has resets. */
 public class ResetClients(

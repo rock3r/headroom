@@ -35,7 +35,7 @@ internal fun LiveAccount.toState(): AccountState? {
     val provider = Provider.fromId(provider) ?: return null
     return AccountState(
         account = Account(id, provider, label, nickname),
-        snapshot = quota?.toSnapshot(provider, id, unclearAttempt),
+        snapshot = quota?.toSnapshot(provider, this),
         lastError = error?.toModel(),
         isRefreshing = isRefreshing,
         authReason = if (isKeyExpired) AuthFailureReason.KeyExpired else null,
@@ -50,17 +50,16 @@ private val LiveAccount.unclearAttempt: LiveAttempt?
 
 private fun LiveQuota.toSnapshot(
     provider: Provider,
-    accountId: String,
-    unclear: LiveAttempt?,
+    account: LiveAccount,
 ) =
     QuotaSnapshot(
         provider = provider,
-        accountId = accountId,
+        accountId = account.id,
         planLabel = plan,
         windows = windows.map { it.toModel() },
         fetchedAt = fetchedAt.toInstant(),
         balance = balance?.let { QuotaBalance(it.amount, it.unit) },
-        resets = resets?.toModel(unclear),
+        resets = resets?.toModel(account),
         resetsReadFailed = resetsReadFailed,
         cursorLinked = cursorLinked,
         cursorReadFailed = cursorReadFailed,
@@ -86,14 +85,15 @@ private fun LiveWindow.toModel() =
         parts = parts.map { WindowPart(it.id, it.label, it.usedPercent, it.colorSlot) },
     )
 
-private fun LiveResets.toModel(unclear: LiveAttempt?): ResetAvailability {
+private fun LiveResets.toModel(account: LiveAccount): ResetAvailability {
+    val unclear = account.unclearAttempt
     // The provider can stop listing a pool with its last reset.
     val gone = unclear?.takeIf { attempt -> pools.none { it.id == attempt.poolId } }
     val gonePool = gone?.let { ResetPool(it.poolId, it.poolLabel, 0, ResetScope.Unknown) }
     return ResetAvailability(
         pools = pools.map { it.toModel(unclear != null) } + listOfNotNull(gonePool),
         requiresSignIn = requiresSignIn,
-        canAskForMore = canAskForMore,
+        canAskForMore = canAskForMore && LiveCapability.ASK_FOR_RESET in account.can,
         ineligibleReason = ineligibleReason,
     )
 }
