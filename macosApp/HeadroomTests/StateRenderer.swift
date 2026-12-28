@@ -144,6 +144,8 @@ enum WindowScenes {
         scenes += cursor.map { name, step in
             Scene(name: "cursor-\(name)", size: signIn, view: framed(SignInView(mode: .add, height: signIn.height) {}, Fixtures.connectingCursor(step)))
         }
+        let hubCursor = Fixtures.onHub([Fixtures.grok(cursor: "notLinked")])
+        scenes.append(Scene(name: "hub-signin-picker-cursor", size: signIn, view: framed(SignInView(mode: .add, height: signIn.height) {}, hubCursor)))
         let model = Fixtures.model(Fixtures.typical())
         scenes.append(Scene(name: "settings-notifications", size: CGSize(width: 500, height: 520), view: framed(NotificationSettings(), model)))
         scenes.append(Scene(name: "settings-menubar", size: CGSize(width: 500, height: 390), view: framed(MenuBarSettings(), model)))

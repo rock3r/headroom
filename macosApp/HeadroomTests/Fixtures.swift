@@ -153,7 +153,7 @@ enum Fixtures {
         Limit(id: "session", label: "Session", kind: "session", used: used, resetsIn: hours)
     }
 
-    static func resets(_ count: Int32, isUnclear: Bool = false) -> AccountResetsUi {
+    static func resets(_ count: Int32, isUnclear: Bool = false, canSignIn: Bool = true) -> AccountResetsUi {
         let pool = ResetPoolUi(
             id: "codex", label: "Full reset", available: count, status: "available", scope: "codex",
             scopeWindows: ["Session", "Weekly"], soonestExpiryEpochSeconds: epoch(24 * 9, now: now), canUseNow: count > 0,
@@ -162,7 +162,7 @@ enum Fixtures {
         )
         return AccountResetsUi(availableNow: count, queued: 0, pools: [pool], canAskForMore: false, requiresSignIn: false,
                                canRedeem: true, ineligibleReason: nil, showsSummary: true, holdsNone: count == 0, notes: [], hasFooter: count > 0,
-                               hasUnclearAttempt: isUnclear)
+                               hasUnclearAttempt: isUnclear, canSignIn: canSignIn)
     }
 
     /// As Claude gave them out in December 2026: long names, and more than one in line.
@@ -182,7 +182,7 @@ enum Fixtures {
             pool("fable-6", "New model launch: one more Fable reset at 6 months' tenure", clears: "weekly_scoped_fable", in: 1800),
         ]
         return AccountResetsUi(availableNow: 1, queued: 3, pools: pools, canAskForMore: false, requiresSignIn: false, canRedeem: true,
-                               ineligibleReason: nil, showsSummary: true, holdsNone: false, notes: ["queued"], hasFooter: true, hasUnclearAttempt: false)
+                               ineligibleReason: nil, showsSummary: true, holdsNone: false, notes: ["queued"], hasFooter: true, hasUnclearAttempt: false, canSignIn: true)
     }
 
     static func epoch(_ hours: Double, now: Date) -> KotlinLong {
@@ -241,6 +241,16 @@ enum Fixtures {
         model.resetFlow.begin(accountId: accounts[1].id, askForMore: false)
         model.redeemStep = step
         return Scene(name: name, model: model, configure: { $0.show(accounts[1].id) })
+    }
+
+    /// A Z.AI account on a hub, at one step of the sign-in to ZCode that its resets need.
+    private static func zCodeScene(_ name: String, _ step: any ServiceSignInUi) -> Scene {
+        let zai = account("zai", title: "Z.AI", limits: [Limit(used: 55, resetsIn: 30)], resets: resets(0))
+        let model = onHub([zai])
+        model.resetFlow.begin(accountId: zai.id, askForMore: false)
+        model.redeemStep = RedeemUiSignInRequired.shared
+        model.zCodeStep = step
+        return Scene(name: name, model: model, configure: { $0.show(zai.id) })
     }
 
     static func grok(_ title: String = "Grok", cursor: String?, signInExpired: Bool = false, sharesCursor: Bool = false) -> AccountUi {
@@ -316,6 +326,9 @@ enum Fixtures {
             Scene(name: "resets-unclear", model: onHub([
                 account("codex", title: "ChatGPT Codex", plan: "Pro", limits: [Limit(used: 21, resetsIn: 118, pace: 33)], resets: resets(0, isUnclear: true)),
             ]), configure: { $0.toggle($0.model.accounts[0].id) }),
+            zCodeScene("hub-zcode", ServiceSignInUiIdle.shared),
+            zCodeScene("hub-zcode-waiting", ServiceSignInUiWaiting(url: "https://example.com", opened: 1)),
+            zCodeScene("hub-zcode-failed", ServiceSignInUiFailed(error: "unsafePage")),
             Scene(name: "cursor-included", model: model([grok(cursor: nil, sharesCursor: true)]), configure: { $0.toggle($0.model.accounts[0].id) }),
             Scene(name: "cursor-unread", model: model([grok(cursor: "readFailed")]), configure: { $0.toggle($0.model.accounts[0].id) }),
             Scene(name: "ahead", model: model(typical), configure: { $0.lookAhead(to: now.addingTimeInterval(95 * 3600)) }),

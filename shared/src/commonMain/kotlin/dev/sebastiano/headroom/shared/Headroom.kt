@@ -130,6 +130,16 @@ internal constructor(parts: HeadroomParts, private val scope: CoroutineScope) {
                 signInManager.signInToCursor(accountId, tokens)
                 sources.refresh(accountId)
             },
+            onHub = { service ->
+                HubServiceSignIn(
+                    service,
+                    { parts.remoteSignInSteps.isPageOf(service, it) },
+                    scope,
+                    // The hub reads them too, but does not say when it is done.
+                    { sources.syncOnHub(it) },
+                    hubLink.live::signIn,
+                )
+            },
         )
 
     public val horizon: HeadroomHorizon = HeadroomHorizon(sources, scope, clock)
@@ -191,7 +201,6 @@ internal constructor(parts: HeadroomParts, private val scope: CoroutineScope) {
                     settings,
                     alerts,
                     tracked.justReset,
-                    isHub = origin == Sources.Origin.Hub,
                 )
             }
             .distinctUntilChanged()

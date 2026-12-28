@@ -41,6 +41,7 @@ internal fun LiveAccount.toState(): AccountState? {
         authReason = if (isKeyExpired) AuthFailureReason.KeyExpired else null,
         canUseResets = LiveCapability.USE_RESET in can,
         hasUnclearAttempt = unclearAttempt != null,
+        canLinkService = LinkedServiceOnHub.of(provider)?.let { it.capability in can } == true,
     )
 }
 

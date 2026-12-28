@@ -128,6 +128,16 @@ class BrowserReceiverTest {
         assertFalse(methods.isCodePage(Provider.Claude, "https://claude.com"))
     }
 
+    @Test
+    fun `the second sign-ins have pages of their own`() {
+        assertTrue(methods.isZCodePage("https://chat.z.ai/api/oauth/authorize?x=1"))
+        assertFalse(methods.isZCodePage("http://chat.z.ai/api/oauth/authorize?x=1"))
+        assertFalse(methods.isZCodePage("https://notz.ai/"))
+        assertTrue(methods.isCursorPage("https://cursor.com/loginDeepControl?uuid=u"))
+        assertFalse(methods.isCursorPage("https://chat.z.ai/api/oauth/authorize?x=1"))
+        assertFalse(methods.isCursorPage("https://cursor.com.example.com/"))
+    }
+
     private suspend fun open(
         receiver: BrowserReceiver,
         query: String,

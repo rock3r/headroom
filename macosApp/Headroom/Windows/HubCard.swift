@@ -216,6 +216,11 @@ struct HubCard: View {
 enum HubTexts {
     static func dashboard(_ address: String) -> URL? { URL(string: "https://\(address)/") }
 
+    /// Why a sign-in to ZCode or Cursor failed, when it is something that only a hub can say.
+    static func signInError(_ id: String) -> LocalizedStringKey? {
+        ["hub", "hubNetwork", "unsafePage", "notSaved"].contains(id) ? Texts.signInError(id) : nil
+    }
+
     static func checked(_ date: Date?, now: Date) -> String {
         guard let date else { return String(localized: "Not checked yet") }
         let minutes = Int(now.timeIntervalSince(date) / 60)

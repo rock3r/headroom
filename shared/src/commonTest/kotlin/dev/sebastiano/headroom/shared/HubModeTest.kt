@@ -407,6 +407,52 @@ class HubModeTest {
     }
 
     @Test
+    fun `the second sign-ins are on the hub when it offers them`() = runTest {
+        val app = headroom(this)
+        app.connect(this)
+        val hidden = LiveResets(emptyList(), requiresSignIn = true)
+        val zai = account("z", resets = hidden).copy(provider = "zai")
+        val grok = account("g").copy(provider = "grok")
+        send(state(zai, grok))
+        val (plainZai, plainGrok) = app.overview(this).accounts
+        assertNull(plainZai.resets)
+        assertNull(plainGrok.cursorPrompt)
+
+        val linked =
+            state(
+                zai.copy(can = setOf(LiveCapability.LINK_ZCODE)),
+                grok.copy(can = setOf(LiveCapability.LINK_CURSOR)),
+            )
+        send(linked.copy(number = 2))
+        assertNull(app.overview(this).accounts.first().resets)
+        send(linked.copy(number = 3, can = setOf(LiveCapability.ADD_ACCOUNT)))
+        val (shownZai, shownGrok) = app.overview(this).accounts
+        assertEquals(true, shownZai.resets?.requiresSignIn)
+        assertEquals(true, shownZai.resets?.canSignIn)
+        assertEquals("notLinked", shownGrok.cursorPrompt)
+
+        app.resets.zCode.start("z")
+        app.resets.cursor.start("g")
+        settle()
+        assertEquals<List<HubSignInRequest>>(
+            listOf(
+                HubSignInRequest.Start(
+                    SignInRequest("zai", "z", link = SignInRequest.ZCODE),
+                ),
+                HubSignInRequest.Start(
+                    SignInRequest("grok", "g", link = SignInRequest.CURSOR),
+                ),
+            ),
+            hub.signIns,
+        )
+        val failed = latest<ServiceSignInUi>(this) { app.resets.zCode.watch(it) }
+        assertEquals(ServiceSignInUi.Failed("hub"), failed)
+        app.resets.zCode.cancel()
+        val ended = latest<ServiceSignInUi>(this) { app.resets.zCode.watch(it) }
+        assertEquals(ServiceSignInUi.Idle, ended)
+    }
+
+    @Test
     fun `an account of an unknown provider is in its own list`() = runTest {
         val app = headroom(this)
         app.connect(this)

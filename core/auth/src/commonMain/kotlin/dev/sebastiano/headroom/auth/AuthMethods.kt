@@ -146,6 +146,16 @@ public class AuthMethods(
      */
     public fun isCodePage(provider: Provider, url: String): Boolean {
         val site = codeSites[provider] ?: return false
+        return isOn(site, url)
+    }
+
+    /** The same for the page of [zCodeSignIn]. */
+    public fun isZCodePage(url: String): Boolean = isOn("z.ai", url)
+
+    /** The same for the page of [cursorSignIn]. */
+    public fun isCursorPage(url: String): Boolean = isOn("cursor.com", url)
+
+    private fun isOn(site: String, url: String): Boolean {
         val page = WebUri.parseOrNull(url)
         val host = page?.host?.lowercase() ?: return false
         return page.scheme == "https" && (host == site || host.endsWith(".$site"))

@@ -57,7 +57,8 @@ struct CursorStep: View {
     }
 
     private func failure(_ failed: ServiceSignInUiFailed) -> LocalizedStringKey {
-        switch failed.error {
+        if let hub = HubTexts.signInError(failed.error) { return hub }
+        return switch failed.error {
         case "network": "Headroom could not reach Cursor. Check your connection and try again."
         case "expired": "The sign-in to Cursor took too long. Try again."
         case "differentAccount":

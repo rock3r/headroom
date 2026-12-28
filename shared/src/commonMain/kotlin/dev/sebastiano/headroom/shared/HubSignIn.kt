@@ -312,7 +312,7 @@ private suspend fun Deferred<BrowserReturn>.finish(answer: SignInProgress) {
     }
 }
 
-private fun SignInProblem?.toError(): String =
+internal fun SignInProblem?.toError(): String =
     when (this) {
         SignInProblem.Denied -> "denied"
         SignInProblem.TooLate,

@@ -26,6 +26,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -143,7 +144,10 @@ public sealed interface ServiceSignInUi {
 
     public data object Done : ServiceSignInUi
 
-    /** [error] is `denied`, `expired`, `network`, `differentAccount` or `unknown`. */
+    /**
+     * [error] is `denied`, `expired`, `network`, `differentAccount` or `unknown`. With a hub, it
+     * can also be `hub`, `hubNetwork`, `unsafePage` or `notSaved`, as in [SignInUi.Failed].
+     */
     public data class Failed(
         val error: String,
         val otherAccount: String? = null,
@@ -167,6 +171,7 @@ internal constructor(
     saveZCode: suspend (accountId: String, tokens: TokenSet) -> Unit,
     startCursor: suspend () -> DeviceSession,
     saveCursor: suspend (accountId: String, tokens: TokenSet) -> Unit,
+    onHub: (LinkedServiceOnHub) -> HubServiceSignIn,
 ) {
     public val redeem: HeadroomRedeem = HeadroomRedeem(sources, provider, events, scope, clock)
 
@@ -174,10 +179,20 @@ internal constructor(
     public val automatic: HeadroomAutoResets = HeadroomAutoResets(sources, redeem, scope, clock)
 
     public val zCode: HeadroomServiceSignIn =
-        HeadroomServiceSignIn(ServiceSignIn("ZCode", startZCode, saveZCode, scope), scope)
+        HeadroomServiceSignIn(
+            ServiceSignIn("ZCode", startZCode, saveZCode, scope),
+            onHub(LinkedServiceOnHub.ZCode),
+            { sources.isHub },
+            scope,
+        )
 
     public val cursor: HeadroomServiceSignIn =
-        HeadroomServiceSignIn(ServiceSignIn("Cursor", startCursor, saveCursor, scope), scope)
+        HeadroomServiceSignIn(
+            ServiceSignIn("Cursor", startCursor, saveCursor, scope),
+            onHub(LinkedServiceOnHub.Cursor),
+            { sources.isHub },
+            scope,
+        )
 
     /** Calls [onChange] with the Resets tab now and at every change, until [Watch.cancel]. */
     public fun watchTab(onChange: (ResetsTabUi) -> Unit): Watch = scope.watch(tab(), onChange)
@@ -201,24 +216,39 @@ internal constructor(
 
 /**
  * The ZCode sign-in a Z.AI account's resets need, and the Cursor sign-in a Grok account's Cursor
- * windows need. A [ServiceSignIn] named "ZCode" or "Cursor".
+ * windows need. A [ServiceSignIn] named "ZCode" or "Cursor", or one that the hub makes while there
+ * is a hub.
  */
 public class HeadroomServiceSignIn
 internal constructor(
-    private val signIn: ServiceSignIn,
+    private val own: ServiceSignIn,
+    private val hub: HubServiceSignIn,
+    private val isHub: () -> Boolean,
     private val scope: CoroutineScope,
 ) {
+    /** Who does the sign-in that is open now. */
+    private val usesHub = MutableStateFlow(false)
+
     /** Calls [onChange] with the sign-in, until [Watch.cancel]. */
     public fun watch(onChange: (ServiceSignInUi) -> Unit): Watch =
-        scope.watch(signIn.state.map(::ui), onChange)
+        scope.watch(
+            combine(usesHub, hub.state, own.state) { usesHub, hub, own ->
+                    if (usesHub) hub else ui(own)
+                }
+                .distinctUntilChanged(),
+            onChange,
+        )
 
     /** Starts the sign-in of an account, or opens its page again. */
     public fun start(accountId: String) {
-        signIn.start(accountId)
+        if (usesHub.value != isHub()) cancel()
+        usesHub.value = isHub()
+        if (usesHub.value) hub.start(accountId) else own.start(accountId)
     }
 
     public fun cancel() {
-        signIn.cancel()
+        hub.cancel()
+        own.cancel()
     }
 
     private fun ui(state: ServiceSignInState): ServiceSignInUi =

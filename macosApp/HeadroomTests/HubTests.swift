@@ -64,6 +64,16 @@ struct HubTests {
         #expect(!Fixtures.onHub([], canSignIn: false).signsInHere)
     }
 
+    @Test @MainActor func cursorConnectsToAGrokAccountOnTheHub() {
+        #expect(Fixtures.onHub([Fixtures.grok(cursor: "notLinked")]).cursorOffer == .open)
+        #expect(Fixtures.onHub([]).cursorOffer == .needsGrok)
+    }
+
+    @Test func onlyAHubsOwnSignInErrorsHaveItsWords() {
+        for error in ["hub", "hubNetwork", "unsafePage", "notSaved"] { #expect(HubTexts.signInError(error) != nil) }
+        for error in ["network", "expired", "differentAccount", "unknown"] { #expect(HubTexts.signInError(error) == nil) }
+    }
+
     @Test func theNumberLooksAsInTheDashboard() {
         #expect(HubDigits.shown("742", count: 6) == "742")
         #expect(HubDigits.shown("7422", count: 6) == "742 2")

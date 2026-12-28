@@ -14,6 +14,9 @@ internal interface RemoteSignInSteps {
     /** Whether [url] is on a site where users of [provider] type a code. */
     fun isCodePage(provider: Provider, url: String): Boolean
 
+    /** Whether [url] is on the site of [service], where the user signs in. */
+    fun isPageOf(service: LinkedServiceOnHub, url: String): Boolean
+
     fun bringAppToFront()
 }
 
@@ -27,6 +30,12 @@ internal class AuthRemoteSignInSteps(
 
     override fun isCodePage(provider: Provider, url: String): Boolean =
         methods.isCodePage(provider, url)
+
+    override fun isPageOf(service: LinkedServiceOnHub, url: String): Boolean =
+        when (service) {
+            LinkedServiceOnHub.ZCode -> methods.isZCodePage(url)
+            LinkedServiceOnHub.Cursor -> methods.isCursorPage(url)
+        }
 
     override fun bringAppToFront() = toFront()
 }
