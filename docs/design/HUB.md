@@ -339,10 +339,11 @@ The hub runs one scheduler. It looks once a minute, and at once after a change o
 - The user gets a notice when a reset was used, when nobody knows, and when it could not be used. A failure that may pass is worth a notice after three tries, or when little time is left.
 - **Clock:** the hub compares its clock with the `Date` header of the answer in the prepare step, and adds the length of that request, and one second because the header has no fractions, as uncertainty. It uses the later time of the two, and counts on with a clock that does not jump. The whole send has a time limit, so a slow connection cannot carry it into the last minute. Without a `Date` header, it does not use the reset, and sends a notice.
 - Z.AI's request names only the type of reset, not one reset. If the user uses one in ZCode between the check and the send, the hub could use the next one, which expires later. The time between them is short. Today's app has the same risk, and this design keeps it. The setting must say so for Z.AI.
+- The owner changes the setting in the dashboard or in a connected app. The page in the dashboard says to turn automatic use off first in each app that is not connected.
 
 ### Asking Z.AI for another reset
 
-These requests get keys too. The hub saves the key for Z.AI and the time of the next allowed request, which today are only in memory. The hub never asks by itself.
+This is not built yet. It needs the ZCode sign-in on the hub, as every use of a Z.AI reset does. These requests get keys too. The hub saves the key for Z.AI and the time of the next allowed request, which today are only in memory. The hub never asks by itself.
 
 ### In the app
 

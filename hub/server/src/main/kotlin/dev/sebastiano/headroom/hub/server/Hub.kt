@@ -78,7 +78,12 @@ private constructor(
                 val links = LinkLog(config)
                 val reset = PasswordReset(config.dataFolder, access, guard, links)
                 val accountPages = DashboardAccounts(access, guard, accounts, signIns)
-                val parts = listOf(accountPages::install, reset::install)
+                val parts =
+                    listOf(
+                        accountPages::install,
+                        DashboardSettings(guard, settings)::install,
+                        reset::install,
+                    )
                 val dashboard = Dashboard(about, access, guard, accounts, devices, parts)
                 val server =
                     hubServer(identity, config.host, config.port) {
