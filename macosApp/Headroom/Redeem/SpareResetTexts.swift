@@ -30,9 +30,9 @@ enum SpareResetTexts {
         }
     }
 
-    /// A sign-in to ZCode cannot be renewed on a hub yet.
+    /// The hub does not let this Mac renew its sign-in to ZCode.
     static var zCodeOnHub: LocalizedStringKey {
-        "ZCode no longer accepts the sign-in on your hub. No spare reset was used. You cannot renew this sign-in on a hub yet."
+        "ZCode no longer accepts the sign-in on your hub. No spare reset was used. Sign in to ZCode again in the dashboard of your hub."
     }
 
     static func outcomeBody(_ finished: RedeemUiFinished, provider: String) -> LocalizedStringKey {

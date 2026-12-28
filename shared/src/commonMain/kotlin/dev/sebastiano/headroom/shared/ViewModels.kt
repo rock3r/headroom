@@ -196,6 +196,8 @@ public data class AccountResetsUi(
      * Nobody knows yet what the last attempt did. The user can open it, also when no reset is left.
      */
     val hasUnclearAttempt: Boolean,
+    /** The sign-in that [requiresSignIn] means can start in this app. */
+    val canSignIn: Boolean,
 )
 
 public data class ResetPoolUi(
@@ -368,12 +370,11 @@ internal object UiMapping {
         settings: AppSettings = AppSettings(),
         alerts: AlertStates = AlertStates.Defaults,
         justReset: Set<String> = emptySet(),
-        isHub: Boolean = false,
     ): OverviewUi =
         OverviewUi(
             accounts =
                 accounts.sortedFor(settings.overviewSort).map {
-                    account(it, now, alerts, it.account.id in justReset, isHub)
+                    account(it, now, alerts, it.account.id in justReset)
                 },
             yourOrder = accounts.map { it.account.id },
             nowEpochSeconds = now.epochSeconds,
@@ -408,7 +409,6 @@ internal object UiMapping {
         now: Instant,
         alerts: AlertStates = AlertStates.Defaults,
         justReset: Boolean = false,
-        isHub: Boolean = false,
     ): AccountUi {
         val snapshot = state.snapshot
         val primary = state.primaryWindow
@@ -452,8 +452,7 @@ internal object UiMapping {
             resets =
                 snapshot
                     ?.resets
-                    // The second sign-in that would show them happens on the hub.
-                    ?.takeUnless { isHub && it.requiresSignIn }
+                    ?.takeUnless { it.requiresSignIn && !state.canLinkService }
                     ?.let { resets(state, it) },
             balance = snapshot?.balance?.let { BalanceUi(it.amount, it.unit) },
             separateAllowances = state.account.provider.windowsAreSeparateAllowances,
@@ -461,7 +460,7 @@ internal object UiMapping {
             usesApiKey = state.account.provider.usesApiKey,
             authReason = state.authReason?.id(),
             cursorPrompt =
-                when (state.cursorPrompt.takeUnless { isHub }) {
+                when (state.cursorPrompt.takeIf { state.canLinkService }) {
                     CursorPrompt.NotLinked -> "notLinked"
                     CursorPrompt.ReadFailed -> "readFailed"
                     null -> null
@@ -496,6 +495,7 @@ internal object UiMapping {
                 },
             hasFooter = resets.hasFooter,
             hasUnclearAttempt = state.hasUnclearAttempt,
+            canSignIn = state.canLinkService,
         )
     }
 

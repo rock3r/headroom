@@ -329,6 +329,8 @@ private class FakeRemoteSteps : RemoteSignInSteps {
 
     override fun isCodePage(provider: Provider, url: String) = url.startsWith("https://github.com/")
 
+    override fun isPageOf(service: LinkedServiceOnHub, url: String) = false
+
     override fun bringAppToFront() {
         timesInFront++
     }

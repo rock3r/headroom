@@ -135,7 +135,7 @@ struct AlloTests {
         func width(_ count: Int32) -> CGFloat {
             let resets = AccountResetsUi(availableNow: count, queued: 0, pools: [], canAskForMore: false,
                 requiresSignIn: false, canRedeem: true, ineligibleReason: nil, showsSummary: true,
-                holdsNone: false, notes: [], hasFooter: false, hasUnclearAttempt: false)
+                holdsNone: false, notes: [], hasFooter: false, hasUnclearAttempt: false, canSignIn: true)
             let view = UIHostingController(rootView: ResetCount(resets: resets).dynamicTypeSize(.large))
             return view.sizeThatFits(in: CGSize(width: 1000, height: 1000)).width
         }

@@ -223,8 +223,7 @@ private struct FinishedStep: View {
 
     private var succeeded: Bool { step.outcome == "success" }
 
-    /// Here it would save the sign-in on this Mac, where the account is not.
-    private var cannotSignIn: Bool { step.outcome == "signInAgain" && model.isHub && account.providerId == "zai" }
+    private var cannotSignIn: Bool { step.outcome == "signInAgain" && account.signsInToZCodeElsewhere }
 
     private var isWarning: Bool { !["success", "nothingToReset"].contains(step.outcome) }
 
@@ -244,14 +243,14 @@ private struct AnsweredStep: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             StepTitle(Text(SpareResetTexts.answerTitle(step.answer)), symbol: granted ? "gift" : "info.circle", takesFocus: true)
-            ResetDetail(Text(SpareResetTexts.answerBody(step.answer, provider: account.providerName)))
+            ResetDetail(Text(cannotSignIn ? SpareResetTexts.zCodeOnHub : SpareResetTexts.answerBody(step.answer, provider: account.providerName)))
             if let retry = step.retryAfterEpochSeconds?.int64Value {
                 ResetDetail(Text("Ask again after \(Date(epochSeconds: retry), format: .dateTime.weekday().hour().minute())."))
             }
             HStack(spacing: 8) {
                 Spacer()
                 Button(granted ? "Later" : "Close", action: model.closeReset)
-                if step.answer == "signInAgain" {
+                if step.answer == "signInAgain", !cannotSignIn {
                     Button("Sign In Again…", action: onSignIn)
                 }
                 if granted {
@@ -263,6 +262,13 @@ private struct AnsweredStep: View {
     }
 
     private var granted: Bool { step.answer == "granted" }
+
+    private var cannotSignIn: Bool { step.answer == "signInAgain" && account.signsInToZCodeElsewhere }
+}
+
+private extension AccountUi {
+    /// The account is on a hub that does not let this Mac renew its sign-in to ZCode.
+    var signsInToZCodeElsewhere: Bool { providerId == "zai" && resets?.canSignIn == false }
 }
 
 /// Z.AI's resets need a sign-in to ZCode, separate from the API key the account uses. Its page opens
@@ -275,7 +281,7 @@ private struct ZCodeStep: View {
         switch model.zCodeStep {
         case is ServiceSignInUiStarting:
             BusyStep(text: "Getting the sign-in ready…")
-        case is ServiceSignInUiDone:
+        case is ServiceSignInUiReading, is ServiceSignInUiDone:
             BusyStep(text: "Signed in. Getting your spare resets…")
         case is ServiceSignInUiWaiting:
             step(
@@ -284,7 +290,7 @@ private struct ZCodeStep: View {
             )
         case let failed as ServiceSignInUiFailed:
             step(
-                text: Text(RedeemTexts.zCodeError(
+                text: Text(HubTexts.signInError(failed.error) ?? RedeemTexts.zCodeError(
                     failed.error, otherAccount: failed.otherAccount, expectedAccount: failed.expectedAccount
                 )),
                 button: "Try Again", isWarning: true

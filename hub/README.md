@@ -59,7 +59,7 @@ The log also has an address that starts with `172.`. It works only inside Docker
 
 First turn off automatic use in each Headroom app that is not connected to the hub, on every device. Otherwise the app and the hub can each use a reset. Then open **Settings** in the hub's dashboard.
 
-For Z.AI, first select **Sign in to ZCode** at the account in the dashboard. Z.AI shows its resets only there.
+For Z.AI, first select **Sign in to ZCode** at the account, in the dashboard or in the Mac app. Z.AI shows its resets only there.
 
 ## Keep it safe
 

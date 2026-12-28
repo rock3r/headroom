@@ -32,6 +32,8 @@ public data class AccountState(
      * The account is on a hub, which does not know yet what the last attempt to use a reset did.
      */
     val hasUnclearAttempt: Boolean = false,
+    /** False when a hub has the account and this app cannot start its ZCode or Cursor sign-in. */
+    val canLinkService: Boolean = true,
 ) {
     /**
      * The weekly window if there is one, otherwise the longest window. The UI leads with it. Never

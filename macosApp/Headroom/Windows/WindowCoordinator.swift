@@ -126,10 +126,9 @@ final class WindowCoordinator: NSObject {
     private func signInMoved() {
         let step = model.signInStep
         let cursor = model.cursorStep
-        defer { signIn?.wasInBrowser = step is SignInUiBrowser || step is SignInUiDeviceCode || cursor is ServiceSignInUiWaiting }
-        guard let signIn, signIn.wasInBrowser else { return }
-        if step is SignInUiFinishing || step is SignInUiSuccess || step is SignInUiFailed || step is SignInUiSameAccount
-            || cursor is ServiceSignInUiDone || cursor is ServiceSignInUiFailed { show(signIn.window) }
+        defer { signIn?.wasInBrowser = SignInWindow.isInBrowser(step, cursor: cursor) }
+        guard let signIn, signIn.wasInBrowser, SignInWindow.hasAnswer(step, cursor: cursor) else { return }
+        show(signIn.window)
     }
 
     // MARK: Showing and closing
@@ -192,6 +191,16 @@ struct SignInWindow {
     let window: NSWindow
     /// The user was on the provider's page when the step last changed.
     var wasInBrowser = false
+
+    static func isInBrowser(_ step: any SignInUi, cursor: any ServiceSignInUi) -> Bool {
+        step is SignInUiBrowser || step is SignInUiDeviceCode || cursor is ServiceSignInUiWaiting
+    }
+
+    /// There is nothing left to do in the browser.
+    static func hasAnswer(_ step: any SignInUi, cursor: any ServiceSignInUi) -> Bool {
+        step is SignInUiFinishing || step is SignInUiSuccess || step is SignInUiFailed || step is SignInUiSameAccount
+            || cursor is ServiceSignInUiReading || cursor is ServiceSignInUiDone || cursor is ServiceSignInUiFailed
+    }
 
     static func makeWindow() -> NSWindow {
         let window = NSWindow(

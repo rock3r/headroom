@@ -1,6 +1,6 @@
 # Headroom Hub: design of milestone 1
 
-**Status:** in progress, 2026-12-28. Steps 1 to 5 of the [order of work](#order-of-work) are done. Step 6 is done, except that a ZCode or Cursor sign-in cannot start in the Mac app yet. The Hub page is not in released Mac apps yet, because there is no released hub.
+**Status:** in progress, 2026-12-28. Steps 1 to 6 of the [order of work](#order-of-work) are done. The Hub page is not in released Mac apps yet, because there is no released hub.
 The product decisions are in the epic, [rock3r/headroom#122](https://github.com/rock3r/headroom/issues/122). This document says how to build its first milestone.
 
 Milestone 1 is a hub on Linux that owns the accounts, reads the quotas and uses the resets, and a Mac app that connects to it over the local network or Tailscale.
@@ -457,7 +457,7 @@ If the hub cannot be reached, the app leaves anyway, and tells the user to remov
 
 - `:shared` shows the hub's accounts in place of the app's own ones as long as the app is connected. The screens keep their types.
 - The hub also decides the time between two syncs. The setting on the Mac changes it for all devices.
-- "Add account" and "Sign in again" sign in to the provider on this Mac, and the hub gets the account. When the hub does not allow this, they open its dashboard. Cursor and ZCode sign-ins are not part of it yet: the user does them in the dashboard.
+- "Add account" and "Sign in again" sign in to the provider on this Mac, and the hub gets the account. When the hub does not allow this, they open its dashboard. It is the same for the ZCode sign-in of a Z.AI account and the Cursor sign-in of a Grok account. For these the hub gives the page, the Mac opens it only on the site of ZCode or Cursor, and the hub finds out by itself when the user is done.
 - An account whose provider this version of the app does not know has no row. The panel names the provider and asks for an update of the app.
 - The app uses a reset of a hub's account through the hub, with the ticket that belongs to the numbers on the screen. When the resets have changed since, it shows the new ones and asks the user again.
 - When the hub gives no answer to such a request, the app sends the same request again. The hub knows the key, so this uses no second reset. An unclear attempt is on the hub, so every device shows it. The user can check it also when no reset is left.

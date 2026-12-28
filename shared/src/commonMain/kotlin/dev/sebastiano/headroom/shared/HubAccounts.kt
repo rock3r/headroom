@@ -4,6 +4,7 @@ import dev.sebastiano.headroom.data.AccountsRepository
 import dev.sebastiano.headroom.hub.client.HubLive
 import dev.sebastiano.headroom.hub.client.HubRequest
 import dev.sebastiano.headroom.hub.client.HubView
+import dev.sebastiano.headroom.hub.protocol.LiveCapability
 import dev.sebastiano.headroom.hub.protocol.LivePoint
 import dev.sebastiano.headroom.hub.protocol.LiveSettings
 import dev.sebastiano.headroom.hub.protocol.SettingsChange
@@ -119,13 +120,18 @@ internal class HubAccounts(private val live: HubLive, scope: CoroutineScope) : A
 
     override suspend fun relabelAccount(accountId: String, label: String): Unit = Unit
 
-    private fun accountsOf(view: HubView?): List<AccountState> =
-        view?.state?.accounts.orEmpty().mapNotNull { account ->
-            // Nobody would say when a sync ends that ran as the hub went away.
+    private fun accountsOf(view: HubView?): List<AccountState> {
+        val canSignIn = LiveCapability.ADD_ACCOUNT in view?.state?.can.orEmpty()
+        return view?.state?.accounts.orEmpty().mapNotNull { account ->
             account.toState()?.let {
-                it.copy(isRefreshing = it.isRefreshing && view?.isLive == true)
+                it.copy(
+                    // Nobody would say when a sync ends that ran as the hub went away.
+                    isRefreshing = it.isRefreshing && view?.isLive == true,
+                    canLinkService = it.canLinkService && canSignIn,
+                )
             }
         }
+    }
 
     private companion object {
         val shortestPause = 1.seconds

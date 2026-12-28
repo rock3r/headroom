@@ -7,7 +7,7 @@ struct ProviderPicker: View {
 
     let providers: [ProviderUi]
     let cursor: CursorOffer
-    /// The user's hub gets the account. It cannot connect Cursor yet.
+    /// The user's hub gets the account.
     let isHub: Bool
     let onPick: (ProviderUi) -> Void
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 4)
@@ -25,10 +25,8 @@ struct ProviderPicker: View {
                 ForEach(providers) { provider in
                     ProviderTile(provider: provider, detail: method(provider)) { onPick(provider) }
                 }
-                if !isHub {
-                    ProviderTile(provider: .cursor, detail: cursor.detail) { onPick(.cursor) }
-                        .disabled(cursor != .open)
-                }
+                ProviderTile(provider: .cursor, detail: cursor.detail) { onPick(.cursor) }
+                    .disabled(cursor != .open)
             }
         }
         .padding(20)
