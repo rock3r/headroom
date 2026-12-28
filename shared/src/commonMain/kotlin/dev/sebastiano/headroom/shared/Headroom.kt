@@ -4,6 +4,7 @@ import dev.sebastiano.headroom.auth.TokenStore
 import dev.sebastiano.headroom.data.AccountsRepository
 import dev.sebastiano.headroom.data.account.SignInManager
 import dev.sebastiano.headroom.hub.client.NetworkHubConnector
+import dev.sebastiano.headroom.hub.protocol.SignInChoice
 import dev.sebastiano.headroom.model.AlertPreferences
 import dev.sebastiano.headroom.model.NoResets
 import dev.sebastiano.headroom.model.Provider
@@ -26,10 +27,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 
@@ -43,6 +44,7 @@ internal class HeadroomParts(
     val resetEvents: ResetEventLog = ResetEventLog.None,
     val resetProvider: ResetProvider = NoResets,
     val quotaFetchers: QuotaFetchers? = null,
+    val remoteSignInSteps: RemoteSignInSteps = AuthRemoteSignInSteps(),
     val startZCode: suspend () -> DeviceSession = { error("No ZCode sign-in here") },
     val startCursor: suspend () -> DeviceSession = { error("No Cursor sign-in here") },
     val clock: () -> Instant = Clock.System::now,
@@ -83,9 +85,11 @@ internal constructor(parts: HeadroomParts, private val scope: CoroutineScope) {
     private val onClose = parts.onClose
     private val delights = Delights(sources.accounts, clock(), scope)
 
-    /** Adding an account, or signing one in again. */
+    /** Adding an account, or signing one in again: on the hub while there is one. */
     public val signIn: HeadroomSignIn =
         HeadroomSignIn(
+            HubSignIn(parts.remoteSignInSteps, scope, hubLink.live::signIn),
+            { sources.isHub },
             RealSignInController(
                 steps = parts.signInSteps,
                 scope = scope,
@@ -210,10 +214,24 @@ internal constructor(parts: HeadroomParts, private val scope: CoroutineScope) {
  * keeps running.
  */
 public class HeadroomSignIn
-internal constructor(private val controller: SignInController, private val scope: CoroutineScope) {
+internal constructor(
+    private val hub: HubSignIn,
+    private val isHub: () -> Boolean,
+    private val own: SignInController,
+    private val scope: CoroutineScope,
+) {
+    /** Who does the sign-in that is open now. */
+    private val usesHub = MutableStateFlow(false)
+
     /** Calls [onChange] with the step now and at every change, until [Watch.cancel]. */
     public fun watch(onChange: (SignInUi) -> Unit): Watch =
-        scope.watch(controller.state.map(UiMapping::signIn), onChange)
+        scope.watch(
+            combine(usesHub, hub.state, own.state) { usesHub, hub, own ->
+                    if (usesHub) hub else UiMapping.signIn(own)
+                }
+                .distinctUntilChanged(),
+            onChange,
+        )
 
     /**
      * Starts signing in to the provider with [providerId]. With an [accountId], it signs that
@@ -221,24 +239,35 @@ internal constructor(private val controller: SignInController, private val scope
      */
     public fun start(providerId: String, accountId: String?) {
         val provider = Provider.fromId(providerId) ?: return
-        controller.start(provider, accountId)
+        cancel()
+        usesHub.value = isHub()
+        if (usesHub.value) hub.start(provider, accountId) else own.start(provider, accountId)
     }
 
     /** The code the provider's page showed, for when the browser could not return by itself. */
     public fun submitCode(code: String) {
-        controller.submitCode(code)
+        if (usesHub.value) hub.submit(code) else own.submitCode(code)
     }
 
     public fun submitApiKey(key: String) {
-        controller.submitApiKey(key)
+        if (usesHub.value) hub.submit(key) else own.submitApiKey(key)
+    }
+
+    /**
+     * The answer at [SignInUi.SameAccount]: the account that it is, or null when it is another one.
+     * When the user [isSure] of nothing, the hub uses no resets for the account.
+     */
+    public fun answerSameAccount(accountId: String?, isSure: Boolean) {
+        hub.choose(SignInChoice(accountId, isSure))
     }
 
     public fun retry() {
-        controller.retry()
+        if (usesHub.value) hub.retry() else own.retry()
     }
 
     public fun cancel() {
-        controller.cancel()
+        hub.cancel()
+        own.cancel()
     }
 }
 
