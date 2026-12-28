@@ -90,7 +90,7 @@ internal class SignInApi(
             if (signIn == null) respond(HttpStatusCode.NotFound) else answer(signIn)
         }
 
-    private fun ProviderSignIn.toMessage(problem: SignInTrouble?): SignInProgress {
+    private suspend fun ProviderSignIn.toMessage(problem: SignInTrouble?): SignInProgress {
         val empty =
             SignInProgress(id, SignInStage.Working, signIns.left(this).inWholeSeconds.toInt())
         return when (val now = step) {
@@ -115,15 +115,26 @@ internal class SignInApi(
                     stage = SignInStage.Done,
                     accountId = now.accountId,
                     isNew = now.isNew,
+                    accountName = nameOf(now.accountId),
                 )
             is SignInStep.Failed ->
                 empty.copy(
                     stage = SignInStage.Failed,
                     problem = now.trouble.problem,
-                    otherAccount = now.trouble.otherAccount,
+                    accountName = now.trouble.otherAccount,
                 )
         }
     }
+
+    private suspend fun nameOf(accountId: String): String? =
+        accounts
+            .list()
+            .find { it.state.account.id == accountId }
+            ?.state
+            ?.account
+            ?.let {
+                it.nickname ?: it.label
+            }
 
     private fun SignInChoice.toAnswer(): SignInAnswer {
         val same = accountId

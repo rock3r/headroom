@@ -62,6 +62,7 @@ class SignInApiTest {
         val done = answer.progress()
         assertEquals(SignInStage.Done, done.stage)
         assertTrue(done.isNew)
+        assertEquals("claude-1@example.com", done.accountName)
         assertEquals(done, device.look(started))
         val sent = providers.requests.first().body.orEmpty()
         assertTrue("54321" in sent, "The exchange needs the same address as the page")
@@ -152,7 +153,7 @@ class SignInApiTest {
         val wrong = device.addClaude(id)
         assertEquals(SignInStage.Failed, wrong.stage)
         assertEquals(SignInProblem.OtherAccount, wrong.problem)
-        assertEquals("claude-2@example.com", wrong.otherAccount)
+        assertEquals("claude-2@example.com", wrong.accountName)
 
         providers.claudeAccount = "claude-1"
         val again = device.addClaude(id)

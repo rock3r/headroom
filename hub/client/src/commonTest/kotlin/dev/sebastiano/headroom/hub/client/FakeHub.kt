@@ -153,6 +153,9 @@ internal class FakeHub : HubConnector {
             return HubAnswer.Ok(true)
         }
 
+        override suspend fun signIn(token: String, request: HubSignInRequest) =
+            HubAnswer.Unreachable
+
         override suspend fun history(
             token: String,
             accountId: String,

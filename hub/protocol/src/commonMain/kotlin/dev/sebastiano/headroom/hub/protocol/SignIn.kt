@@ -59,8 +59,8 @@ public data class SignInChoice(val accountId: String? = null, val isSure: Boolea
  * @property accountId the saved account, at [SignInStage.Done].
  * @property isNew whether the hub did not have that account before.
  * @property problem why it failed, or why the last [SignInProof] was not right.
- * @property otherAccount the name of the account that the user signed in to by mistake, if the hub
- *   has that one too.
+ * @property accountName the name of the saved account at [SignInStage.Done]. At
+ *   [SignInStage.Failed], the one that the user signed in to by mistake, if the hub has it too.
  */
 @Serializable
 public data class SignInProgress(
@@ -74,7 +74,7 @@ public data class SignInProgress(
     val accountId: String? = null,
     val isNew: Boolean = false,
     val problem: SignInProblem? = null,
-    val otherAccount: String? = null,
+    val accountName: String? = null,
 )
 
 @Serializable public data class SignInAccount(val id: String, val name: String)

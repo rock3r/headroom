@@ -3,6 +3,7 @@ package dev.sebastiano.headroom.hub.client
 import dev.sebastiano.headroom.hub.protocol.HubJson
 import dev.sebastiano.headroom.hub.protocol.LiveHistory
 import dev.sebastiano.headroom.hub.protocol.LiveState
+import dev.sebastiano.headroom.hub.protocol.SignInProgress
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.awaitCancellation
@@ -81,6 +82,10 @@ public class HubLive(
     /** @return true when the hub did it, and false when it refused or did not answer. */
     public suspend fun send(request: HubRequest): Boolean =
         ask { send(it, request) } == HubAnswer.Ok(true)
+
+    /** Does one step of a sign-in to a provider for the hub. */
+    public suspend fun signIn(request: HubSignInRequest): HubAnswer<SignInProgress?> =
+        ask { signIn(it, request) } ?: HubAnswer.Unreachable
 
     /** How much of a window was used over time, or null when the hub did not say it. */
     public suspend fun history(accountId: String, windowId: String): LiveHistory? =
