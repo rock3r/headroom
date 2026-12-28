@@ -53,7 +53,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             close: { [weak panel] in panel?.onDismiss() },
             openSettings: { [weak self] in self?.openSettings() },
             addAccount: { [weak self] in self?.addAccount() },
-            signIn: { [weak self] in self?.signIn(to: $0) }
+            signIn: { [weak self] in self?.signIn(to: $0) },
+            openHub: { [weak self] in self?.go(to: .hub(link: nil)) }
         )
         if surroundings.staysInBackground {
             // A reviewer may have no way to click the menu bar item.
@@ -147,7 +148,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             if let account = parts.model.account(id: id) { signIn(to: account) }
         case let .hub(link):
             closePanel()
-            if let link { parts.model.openHub().open(link: link) }
+            if let link { parts.model.headroom.hub.open(link: link) }
             parts.windows.showSettings(.hub)
         case .signedIn:
             if !parts.windows.bringSignInForward() { parts.statusItem.open() }

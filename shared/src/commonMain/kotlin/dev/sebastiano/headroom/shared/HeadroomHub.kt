@@ -1,20 +1,64 @@
 package dev.sebastiano.headroom.shared
 
+import dev.sebastiano.headroom.hub.client.HubConnector
 import dev.sebastiano.headroom.hub.client.HubController
+import dev.sebastiano.headroom.hub.client.HubLive
 import dev.sebastiano.headroom.hub.client.HubMemory
 import dev.sebastiano.headroom.hub.client.HubState
+import dev.sebastiano.headroom.hub.client.HubStateKeeper
+import dev.sebastiano.headroom.hub.client.HubView
 import dev.sebastiano.headroom.hub.protocol.PAIRING_DIGITS
 import dev.sebastiano.headroom.hub.protocol.PairingLink
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import okio.FileSystem
+import okio.IOException
+import okio.Path
 
 /** Connecting to a hub of the user's own, and leaving it again. */
-public class HeadroomHub
-internal constructor(private val controller: HubController, private val scope: CoroutineScope) {
+public class HeadroomHub internal constructor(link: HubLink, private val scope: CoroutineScope) {
+    private val controller = link.controller
+    private val live = link.live
+
     /** How long the number from the dashboard is. */
     public val numberDigits: Int = PAIRING_DIGITS
 
     /** Calls [onChange] with the state now and at every change, until [Watch.cancel]. */
     public fun watch(onChange: (HubState) -> Unit): Watch = scope.watch(controller.state, onChange)
+
+    /**
+     * Calls [onChange] with what the hub sends now and at every change, or with null while there is
+     * no hub, until [Watch.cancel].
+     */
+    public fun watchLive(onChange: (HubLiveUi?) -> Unit): Watch =
+        scope.watch(live.view.map(::liveUi).distinctUntilChanged(), onChange)
+
+    /** Connects again now, for example after the computer slept or changed its network. */
+    public fun wake() {
+        live.wake()
+    }
+
+    private fun liveUi(view: HubView?): HubLiveUi? = view?.let {
+        HubLiveUi(
+            isLive = it.isLive,
+            hasState = it.state != null,
+            unknownAccounts =
+                it.state
+                    ?.accounts
+                    .orEmpty()
+                    .filter { account ->
+                        account.toState() == null
+                    }
+                    .map { account ->
+                        UnknownAccountUi(
+                            account.id,
+                            account.providerName,
+                            account.nickname ?: account.label,
+                        )
+                    },
+        )
+    }
 
     /** Whether [text] is a whole pairing link. */
     public fun isPairingLink(text: String): Boolean = PairingLink.parse(text) != null
@@ -57,6 +101,31 @@ internal constructor(private val controller: HubController, private val scope: C
     }
 }
 
+/** What the app has from its hub, besides the accounts in the overview. */
+public data class HubLiveUi(
+    /** The hub is sending. If not, the accounts are as the hub sent them last. */
+    val isLive: Boolean,
+    /** The hub has sent its accounts at least once. */
+    val hasState: Boolean,
+    /** Accounts whose provider this app does not know. A newer app does. */
+    val unknownAccounts: List<UnknownAccountUi>,
+)
+
+public data class UnknownAccountUi(val id: String, val providerName: String, val name: String)
+
+/** The connection to a hub, and what comes through it. */
+internal class HubLink(val controller: HubController, val live: HubLive)
+
+internal fun HubLink(
+    connector: HubConnector,
+    memory: HubMemory,
+    keeper: HubStateKeeper,
+    scope: CoroutineScope,
+): HubLink {
+    val controller = HubController(connector, memory, scope)
+    return HubLink(controller, HubLive(connector, controller, keeper, scope))
+}
+
 /** Keeps the connection with the sign-ins, because it has a token too. */
 internal class SecureHubMemory(private val secrets: SecureValueStore) : HubMemory {
     override fun load(): String? = secrets.read(KEY)
@@ -84,5 +153,51 @@ internal class ForgetfulHubMemory(private val isFull: Boolean = false) : HubMemo
     override fun clear(): Boolean {
         text = null
         return true
+    }
+}
+
+/** The last state of a hub, gone when the app quits. */
+internal class ForgetfulHubState : HubStateKeeper {
+    private var text: String? = null
+
+    override fun load(): String? = text
+
+    override fun save(text: String) {
+        this.text = text
+    }
+
+    override fun clear() {
+        text = null
+    }
+}
+
+/** The last state of a hub, in the file at [path]. Losing it costs only a moment at the start. */
+internal class FileHubState(
+    private val path: Path,
+    private val fileSystem: FileSystem = FileSystem.SYSTEM,
+) : HubStateKeeper {
+    override fun load(): String? =
+        try {
+            if (fileSystem.exists(path)) fileSystem.read(path) { readUtf8() } else null
+        } catch (_: IOException) {
+            null
+        }
+
+    override fun save(text: String) {
+        try {
+            val temporary = checkNotNull(path.parent) / "${path.name}.tmp"
+            fileSystem.write(temporary) { writeUtf8(text) }
+            fileSystem.atomicMove(temporary, path)
+        } catch (_: IOException) {
+            // The hub sends it again at the next start.
+        }
+    }
+
+    override fun clear() {
+        try {
+            fileSystem.delete(path)
+        } catch (_: IOException) {
+            // The next hub has another ID, so nobody sees this one.
+        }
     }
 }

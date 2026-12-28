@@ -30,7 +30,10 @@ final class ResetKeeper {
     }
 
     private func look() {
-        guard let overview = model.overview, !overview.isDemo else { return }
+        guard let overview = model.overview, !overview.isDemo, !model.isHub else {
+            stayAwake(false)
+            return
+        }
         let minutes = ResetHabits.minutes(in: defaults)
         stayAwake(minutes > 0 && Self.expiresWithinADay(overview))
         guard minutes > 0, !isRunning else { return }

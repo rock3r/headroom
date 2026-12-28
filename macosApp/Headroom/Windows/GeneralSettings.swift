@@ -39,6 +39,8 @@ struct GeneralSettings: View {
                         Divider()
                         Text("Only when I open Headroom").tag("onOpen")
                     }
+                } footer: {
+                    if model.isHub { footnote("Your hub refreshes the limits, so this is the same for all your devices.") }
                 }
                 Section {
                     Picker("Use spare resets before they expire", selection: $useBefore) {
@@ -48,8 +50,9 @@ struct GeneralSettings: View {
                     }
                     // Headroom tells what it did, so macOS has to let it.
                     .onChange(of: useBefore) { if useBefore > 0 { allowNotifications() } }
+                    .disabled(model.isHub)
                 } footer: {
-                    footnote(useBefore == 0
+                    footnote(model.isHub ? "Headroom cannot use the spare resets of accounts on a hub yet." : useBefore == 0
                         ? "Headroom can use a spare reset by itself when it is about to expire, rather than let it go to waste."
                         : "Headroom uses a spare reset that is about to expire and tells you what you got back. This Mac must be awake then.")
                 }

@@ -38,7 +38,7 @@ struct HubSettings: View {
     /// The Settings window keeps its pages when it closes.
     private var isOnScreen: Bool { window?.occlusionState.contains(.visible) == true }
 
-    private var hub: HeadroomHub { model.openHub() }
+    private var hub: HeadroomHub { model.headroom.hub }
 }
 
 /// Tells a view which window it is in.
@@ -193,7 +193,7 @@ private struct HubConfirmation: View {
     var body: some View {
         HubStep(
             title: "Connect to this hub?",
-            detail: "Continue only if you got the link from your own hub. Headroom has not contacted it yet."
+            detail: "Continue only if you got the link from your own hub. Headroom then shows the accounts of the hub. The accounts on this Mac wait until you leave the hub."
         ) {
             LabeledContent("Address") {
                 VStack(alignment: .trailing) {
@@ -367,7 +367,7 @@ private struct HubConnected: View {
             Button("Leave Hub", role: .destructive, action: hub.leave)
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("To use the hub again, you must connect this Mac again.")
+            Text("Headroom then shows the accounts on this Mac again. To use the hub again, you must connect this Mac again.")
         }
         // Also after a check with the same result: the user may have removed the obstacle, and the hub may still be off.
         .task(id: [state.health, state.checkedAt] as [NSObject?]) {
@@ -439,7 +439,7 @@ private struct HubConnected: View {
             LabeledContent("Address") { Text(verbatim: state.address).textSelection(.enabled) }
             LabeledContent("Version") { Text(verbatim: state.version) }
         } footer: {
-            Text("This version of the hub cannot have accounts yet. Headroom goes on using the accounts on this Mac.")
+            Text("Headroom shows the accounts of your hub. The accounts on this Mac wait until you leave: Headroom does not refresh them or use their spare resets.")
                 .font(.callout)
                 .foregroundStyle(.quietInk)
                 .fixedSize(horizontal: false, vertical: true)

@@ -347,11 +347,12 @@ internal object UiMapping {
         settings: AppSettings = AppSettings(),
         alerts: AlertStates = AlertStates.Defaults,
         justReset: Set<String> = emptySet(),
+        isHub: Boolean = false,
     ): OverviewUi =
         OverviewUi(
             accounts =
                 accounts.sortedFor(settings.overviewSort).map {
-                    account(it, now, alerts, it.account.id in justReset)
+                    account(it, now, alerts, it.account.id in justReset, isHub)
                 },
             yourOrder = accounts.map { it.account.id },
             nowEpochSeconds = now.epochSeconds,
@@ -386,6 +387,7 @@ internal object UiMapping {
         now: Instant,
         alerts: AlertStates = AlertStates.Defaults,
         justReset: Boolean = false,
+        isHub: Boolean = false,
     ): AccountUi {
         val snapshot = state.snapshot
         val primary = state.primaryWindow
@@ -426,14 +428,19 @@ internal object UiMapping {
             updatedAtEpochSeconds = snapshot?.fetchedAt?.epochSeconds,
             // As on Android: the primary window decides, and stale data never asks for attention.
             needsAttention = primaryUi?.needsAttention ?: false,
-            resets = snapshot?.resets?.let { resets(state, it) },
+            resets =
+                snapshot
+                    ?.resets
+                    // The second sign-in that would show them happens on the hub.
+                    ?.takeUnless { isHub && it.requiresSignIn }
+                    ?.let { resets(state, it, isHub) },
             balance = snapshot?.balance?.let { BalanceUi(it.amount, it.unit) },
             separateAllowances = state.account.provider.windowsAreSeparateAllowances,
             justReset = justReset,
             usesApiKey = state.account.provider.usesApiKey,
             authReason = state.authReason?.id(),
             cursorPrompt =
-                when (state.cursorPrompt) {
+                when (state.cursorPrompt.takeUnless { isHub }) {
                     CursorPrompt.NotLinked -> "notLinked"
                     CursorPrompt.ReadFailed -> "readFailed"
                     null -> null
@@ -446,6 +453,7 @@ internal object UiMapping {
     private fun resets(
         state: AccountState,
         resets: ResetAvailability,
+        isHub: Boolean,
     ): AccountResetsUi {
         val provider = state.account.provider
         val windows = state.snapshot?.windows.orEmpty()
@@ -455,7 +463,7 @@ internal object UiMapping {
             pools = resets.pools.map { pool(provider, windows, it) },
             canAskForMore = resets.canAskForMore,
             requiresSignIn = resets.requiresSignIn,
-            canRedeem = provider.canRedeemResets(),
+            canRedeem = !isHub && provider.canRedeemResets(),
             ineligibleReason = resets.ineligibleReason,
             showsSummary = resets.showsSummary,
             holdsNone = resets.holdsNone,

@@ -3,22 +3,37 @@ package dev.sebastiano.headroom.shared
 import dev.sebastiano.headroom.hub.client.HubAnswer
 import dev.sebastiano.headroom.hub.client.HubConnection
 import dev.sebastiano.headroom.hub.client.HubConnector
-import dev.sebastiano.headroom.hub.client.HubController
 import dev.sebastiano.headroom.hub.client.HubFailure
 import dev.sebastiano.headroom.hub.client.HubHealth
+import dev.sebastiano.headroom.hub.client.HubRequest
 import dev.sebastiano.headroom.hub.client.HubState
 import dev.sebastiano.headroom.hub.protocol.HubAddress
 import dev.sebastiano.headroom.hub.protocol.HubDevice
 import dev.sebastiano.headroom.hub.protocol.HubHello
 import dev.sebastiano.headroom.hub.protocol.HubProtocol
+import dev.sebastiano.headroom.hub.protocol.LiveAccount
+import dev.sebastiano.headroom.hub.protocol.LiveHistory
+import dev.sebastiano.headroom.hub.protocol.LiveQuota
+import dev.sebastiano.headroom.hub.protocol.LiveSettings
+import dev.sebastiano.headroom.hub.protocol.LiveState
+import dev.sebastiano.headroom.hub.protocol.LiveWindow
+import dev.sebastiano.headroom.hub.protocol.LiveWindowKind
 import dev.sebastiano.headroom.hub.protocol.NumberAnswer
 import dev.sebastiano.headroom.hub.protocol.PairAnswer
 import dev.sebastiano.headroom.hub.protocol.PairRefusal
 import dev.sebastiano.headroom.hub.protocol.PairRequest
 import dev.sebastiano.headroom.hub.protocol.PairingLink
 import dev.sebastiano.headroom.hub.protocol.ProtocolVersion
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
 
@@ -49,10 +64,11 @@ public val hubMomentNames: List<String> = HubMoment.all.map { it.name }
  * Goes to [moment] in the way a user gets there: the app's own code asks a hub that is not there
  * and gives the answers for this moment.
  */
-internal fun sampleHub(moment: HubMoment, scope: CoroutineScope): HubController {
+internal fun sampleHub(moment: HubMoment, scope: CoroutineScope): HubLink {
     val hub = ScriptedHub(moment.failure)
     val memory = ForgetfulHubMemory(isFull = moment.failure == HubFailure.CouldNotSave)
-    val controller = HubController(hub, memory, scope)
+    val link = HubLink(hub, memory, ForgetfulHubState(), scope)
+    val controller = link.controller
     controller.open(sampleLink.text)
     controller.confirm("Studio")
     scope.launch {
@@ -71,7 +87,7 @@ internal fun sampleHub(moment: HubMoment, scope: CoroutineScope): HubController 
             controller.check()
         }
     }
-    return controller
+    return link
 }
 
 private fun HubHealth.toFailure(): HubFailure? =
@@ -141,6 +157,21 @@ private class ScriptedHub(var trouble: HubFailure?) : HubConnector {
 
         override suspend fun leave(token: String): HubAnswer<Unit> = HubAnswer.Ok(Unit)
 
+        override fun live(token: String): Flow<HubAnswer<LiveState>> = flow {
+            val before = trouble
+            if (before == null) emit(HubAnswer.Ok(sampleState()))
+            while (trouble == before) delay(1.seconds)
+            emit(
+                if (trouble == HubFailure.Refused) HubAnswer.UnknownDevice
+                else HubAnswer.Unreachable,
+            )
+        }
+
+        override suspend fun send(token: String, request: HubRequest) = HubAnswer.Ok(true)
+
+        override suspend fun history(token: String, accountId: String, windowId: String) =
+            HubAnswer.Ok(LiveHistory(emptyList()))
+
         override fun close(): Unit = Unit
     }
 
@@ -169,6 +200,50 @@ internal class LocalOnlyConnector(private val real: HubConnector) : HubConnector
 
         override suspend fun leave(token: String) = HubAnswer.Unreachable
 
+        override fun live(token: String) = flowOf(HubAnswer.Unreachable)
+
+        override suspend fun send(token: String, request: HubRequest) = HubAnswer.Unreachable
+
+        override suspend fun history(token: String, accountId: String, windowId: String) =
+            HubAnswer.Unreachable
+
         override fun close(): Unit = Unit
     }
+}
+
+/** Two accounts to look at. */
+private fun sampleState(): LiveState {
+    val now = Clock.System.now()
+    fun account(id: String, provider: String, name: String, used: Double, days: Int) =
+        LiveAccount(
+            id = id,
+            provider = provider,
+            providerName = name,
+            label = "alex@example.com",
+            quota =
+                LiveQuota(
+                    fetchedAt = (now - 3.minutes).toEpochMilliseconds(),
+                    plan = "Pro",
+                    windows =
+                        listOf(
+                            LiveWindow(
+                                id = "seven_day",
+                                label = "Weekly",
+                                kind = LiveWindowKind.Weekly,
+                                usedPercent = used,
+                                resetsAt = (now + days.days).toEpochMilliseconds(),
+                                lengthSeconds = 7.days.inWholeSeconds,
+                            ),
+                        ),
+                ),
+        )
+    return LiveState(
+        number = 1,
+        accounts =
+            listOf(
+                account("sample-claude", "claude", "Claude", used = 62.0, days = 3),
+                account("sample-codex", "codex", "ChatGPT Codex", used = 18.0, days = 5),
+            ),
+        settings = LiveSettings(syncMinutes = 15, keepLongHistory = true),
+    )
 }

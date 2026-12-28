@@ -423,14 +423,26 @@ The export must be complete, or it stops with the reason. A locked Keychain or a
 - Reset events with the same key are one event. An event with a key replaces one that a sync found for the same pool, if it is the only possible match. All others are kept, and marked as "from this Mac". The history may then show a reset twice, but it loses none.
 - The hub decides the account IDs and returns a list of old and new ones. The app uses it to keep its alert switches. The hub changes the IDs inside the saved opportunities too, because today their keys contain the account's ID.
 
+### Before the move exists
+
+Until step 7 of the [order of work](#order-of-work), the app moves nothing. While it is connected to a hub, the accounts on the Mac **wait**:
+
+- The app keeps them and their sign-ins, but does not show them, sync them or use their resets. So the Mac does not compete with the hub.
+- A sign-in that a provider ends after a long time without use can need a new sign-in later.
+- When the app leaves the hub, it shows them again.
+
 ### Leaving the hub
 
-The app asks the hub to remove the device, deletes the token and the hub's data, and starts with no accounts. The accounts stay on the hub.
+This is how it works after a move. The app asks the hub to remove the device, deletes the token and the hub's data, and starts with no accounts. The accounts stay on the hub.
 If the hub cannot be reached, the app leaves anyway, and tells the user to remove the device in the dashboard. Leaving is not possible during a move.
 
 ## The Mac app
 
-- `Headroom` gets its parts from `:hub:client` in hub mode. The screens keep most of their types.
+- `:shared` shows the hub's accounts in place of the app's own ones as long as the app is connected. The screens keep their types.
+- The hub also decides the time between two syncs. The setting on the Mac changes it for all devices.
+- "Add account" and "Sign in again" open the hub's dashboard. Sign-in from the app through the hub comes later in step 5.
+- An account whose provider this version of the app does not know has no row. The panel names the provider and asks for an update of the app.
+- Until step 6 the app shows the resets of the hub's accounts, but cannot use them.
 - The app keeps the last state on disk, without secrets. When the hub is unreachable, it shows these numbers with their age.
 - Alerts, the order of windows and the appearance stay on each Mac. Account names, account order, automatic resets and history length belong to the hub.
 - `Info.plist` gets `NSLocalNetworkUsageDescription`, which it does not have today. macOS shows this text when it asks the user to allow access to the local network.
@@ -535,13 +547,13 @@ The certificate check also runs from the Mac app's real network code. CI runs th
 7. Moving accounts.
 8. Packages, signed updates and rollback.
 
-After step 6 there is no move yet. The owner turns off automatic resets on every Mac, and finishes or closes each open attempt there. The app shows when nothing is open. The owner then signs in to each account on the hub, and removes the accounts from the Macs. Only then does the owner turn on automatic use on the hub. A new sign-in does not make a second subscription, so a Mac that still uses resets by itself would compete with the hub.
+After step 6 there is no move yet. The owner finishes or closes each open attempt on every Mac. The app shows when nothing is open. The owner then signs in to each account on the hub, and connects every Mac, so that the accounts there [wait](#before-the-move-exists). Only then does the owner turn on automatic use on the hub. A new sign-in does not make a second subscription, so a Mac that is not connected and still uses resets by itself would compete with the hub.
 Leaving the hub is part of step 4, because the owner needs it from the first day.
 This solves the problem of two Macs that use the same reset, before the most difficult part is built.
 
 The design review of December 2026 had three more ideas that need later steps:
 
-- **The hub's state in the Mac's panel.** This comes with step 5, when the panel shows quotas from the hub.
+- **The hub's state in the Mac's panel.** Done with step 5. The panel shows the accounts of the hub, and says when the hub does not answer.
 - **One link that sets up a new hub and connects the Mac.** We look at this again in step 7, with the move of accounts.
 - **A notice about a new version of the hub.** This is part of step 8.
 

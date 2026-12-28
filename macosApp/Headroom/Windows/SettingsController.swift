@@ -5,7 +5,7 @@ import SwiftUI
 enum SettingsTab: Int, CaseIterable {
     case general, menuBar, accounts, notifications, hub
 
-    /// The hub is not released yet, and the accounts cannot use it. Released apps do not show it.
+    /// The hub is not released yet, and it cannot use resets. Released apps do not show it.
     static var shown: [SettingsTab] {
         #if DEBUG
         allCases

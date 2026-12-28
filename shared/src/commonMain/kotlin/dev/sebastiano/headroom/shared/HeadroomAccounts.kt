@@ -31,6 +31,10 @@ internal constructor(
     /** Signs the account out: its tokens and its history go. */
     public fun remove(accountId: String) {
         scope.launch {
+            if (sources.isHub) {
+                sources.real.removeAccount(accountId)
+                return@launch
+            }
             try {
                 signInManager.signOut(accountId)
             } catch (ignored: IOException) {

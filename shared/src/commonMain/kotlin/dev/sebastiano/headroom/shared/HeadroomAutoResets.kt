@@ -139,7 +139,7 @@ internal constructor(
         seenKeys.firstOrNull(::isKnownAs) ?: key.also { seenKeys += it }
 
     private suspend fun expiring(leadMinutes: () -> Int): List<UnusedReset> {
-        val accounts = sources.real.current()
+        val accounts = sources.resettable()
         val lead = leadMinutes()
         return if (lead <= 0) emptyList()
         else ResetUsePolicy.expiring(accounts, lead.minutes, clock())
@@ -149,7 +149,7 @@ internal constructor(
      * The resets of its own attempts that are still open, also when no list shows them any more.
      */
     private suspend fun leftOpen(leadMinutes: () -> Int): List<UnusedReset> {
-        val accounts = sources.real.current()
+        val accounts = sources.resettable()
         if (leadMinutes() <= 0) return emptyList()
         return accounts.mapNotNull { state ->
             val open = openAttempt(state.account)?.takeIf { it.isAutomatic }
@@ -212,7 +212,7 @@ internal constructor(
         isTriedAgain: Boolean,
         givenBack: List<ReturnedUi> = emptyList(),
     ): AutoResetUi {
-        val accounts = sources.real.current()
+        val accounts = sources.resettable()
         val state = accounts.firstOrNull { it.account.id == account.id }
         return AutoResetUi(
             key = stableKey(),

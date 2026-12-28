@@ -1,0 +1,76 @@
+package dev.sebastiano.headroom.hub.client
+
+import dev.sebastiano.headroom.hub.protocol.HubAddress
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+/** The hub that this app has paired with, here and in the safe storage. */
+internal class PairedHub(private val memory: HubMemory) {
+    private val mutableHub = MutableStateFlow(memory.read())
+    val hub: StateFlow<SavedHub?> = mutableHub.asStateFlow()
+
+    /** @return false when the storage did not take it. Then nothing has changed. */
+    fun remember(new: SavedHub): Boolean {
+        if (!memory.write(new)) return false
+        mutableHub.value = new
+        return true
+    }
+
+    /** @return false when the storage did not let go of it. Then nothing has changed. */
+    fun forget(): Boolean {
+        if (!memory.clear()) return false
+        mutableHub.value = null
+        return true
+    }
+
+    /** The hub answered at this [address], so the next search starts there. */
+    fun reached(address: HubAddress, version: String) {
+        val known = hub.value ?: return
+        val new =
+            known.copy(
+                addresses = listOf(address) + (known.addresses - address),
+                version = version,
+            )
+        // When this fails, the app only starts with the older address the next time.
+        if (new != known) memory.write(new)
+        mutableHub.value = new
+    }
+}
+
+/** How a hub was when the app looked. @property version null when the app did not learn it. */
+internal class Checked(val health: HubHealth, val version: String? = null)
+
+/** Asks the hub if all is well. */
+internal suspend fun HubConnector.checkOn(paired: PairedHub): Checked {
+    val hub = paired.hub.value ?: return Checked(HubHealth.Unknown)
+    val found =
+        when (val found = find(hub.addresses, hub.fingerprint, hub.hubId)) {
+            is Found.Hub -> found
+            is Found.Nothing -> return Checked(found.reason.toHealth(), found.version)
+        }
+    val answer = found.connection.use { it.device(hub.token) }
+    if (answer is HubAnswer.Ok) paired.reached(found.connection.address, found.version)
+    return Checked(answer.toHealth())
+}
+
+/** For the answers to a request with the device token. */
+internal fun HubAnswer<*>.toHealth(): HubHealth =
+    when (this) {
+        is HubAnswer.Ok -> HubHealth.Fine
+        HubAnswer.UnknownDevice -> HubHealth.Removed
+        HubAnswer.OtherCertificate -> HubHealth.OtherCertificate
+        HubAnswer.Unreachable,
+        is HubAnswer.CodeRefused,
+        HubAnswer.NotAHub -> HubHealth.Unreachable
+    }
+
+/** For the reasons that a search can give. */
+internal fun HubFailure.toHealth(): HubHealth =
+    when (this) {
+        HubFailure.OtherCertificate -> HubHealth.OtherCertificate
+        HubFailure.OtherHub -> HubHealth.OtherHub
+        HubFailure.HubTooOld -> HubHealth.HubTooOld
+        HubFailure.AppTooOld -> HubHealth.AppTooOld
+        else -> HubHealth.Unreachable
+    }

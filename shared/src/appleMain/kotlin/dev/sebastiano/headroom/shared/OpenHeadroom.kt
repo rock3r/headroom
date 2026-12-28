@@ -5,7 +5,6 @@ import dev.sebastiano.headroom.data.account.AccountQuotaFetcher
 import dev.sebastiano.headroom.data.account.SyncedResetProvider
 import dev.sebastiano.headroom.data.openHeadroomStorage
 import dev.sebastiano.headroom.data.prefs.FileResetAttemptStore
-import dev.sebastiano.headroom.hub.client.HubController
 import dev.sebastiano.headroom.hub.client.NetworkHubConnector
 import dev.sebastiano.headroom.model.AppSettings
 import dev.sebastiano.headroom.model.QuotaDisplay
@@ -25,11 +24,11 @@ import okio.Path.Companion.toPath
  * [secrets], the Keychain. Callbacks arrive on the main thread.
  */
 public fun openHeadroom(directory: String, secrets: SecureValueStore): Headroom =
-    openHeadroom(directory, secrets, AppSettings())
+    openHeadroom(directory, secrets, AppSettings(), canUseHub = false)
 
 /** [openHeadroom] for the Mac app, which shows what is left until the user chooses otherwise. */
 public fun openMacHeadroom(directory: String, secrets: SecureValueStore): Headroom =
-    openHeadroom(directory, secrets, MacDefaults)
+    openHeadroom(directory, secrets, MacDefaults, canUseHub = true)
 
 internal val MacDefaults: AppSettings = AppSettings(quotaDisplay = QuotaDisplay.Left)
 
@@ -37,6 +36,7 @@ private fun openHeadroom(
     directory: String,
     secrets: SecureValueStore,
     defaults: AppSettings,
+    canUseHub: Boolean,
 ): Headroom {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     val storage = openHeadroomStorage(directory, scope, defaults)
@@ -76,7 +76,14 @@ private fun openHeadroom(
             quotaFetchers = fetchers,
             startZCode = { AuthSignInSteps(authMethods).startZCode() },
             startCursor = { AuthSignInSteps(authMethods).startCursor() },
-            openHub = { HubController(NetworkHubConnector(), SecureHubMemory(secrets), it) },
+            openHub = {
+                HubLink(
+                    NetworkHubConnector(),
+                    if (canUseHub) SecureHubMemory(secrets) else ForgetfulHubMemory(),
+                    FileHubState(directory.toPath() / "hub-state.json"),
+                    it,
+                )
+            },
             onClose = storage::close,
         )
     return Headroom(parts, scope)

@@ -303,7 +303,7 @@ internal constructor(
         session.value = null
         pendingStart = scope.launch {
             val state =
-                sources.real.current().firstOrNull { it.account.id == accountId } ?: return@launch
+                sources.resettable().firstOrNull { it.account.id == accountId } ?: return@launch
             currentCoroutineContext().ensureActive()
             val availability = state.snapshot?.resets ?: return@launch
             val windows = state.snapshot?.windows.orEmpty()

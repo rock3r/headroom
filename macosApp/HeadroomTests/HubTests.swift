@@ -84,4 +84,31 @@ struct HubTests {
         #expect(port == 8750)
         #expect(HubObstacle.endpoint("hub.local") == nil)
     }
+
+    @Test func onlyAMacWithAHubAddsAccountsInItsDashboard() {
+        #expect(Fixtures.onHub(Fixtures.typical()).hubDashboard?.absoluteString == "https://192.168.1.20:8750/")
+        let model = Fixtures.model(Fixtures.typical())
+        #expect(model.hubDashboard == nil)
+        model.hubState = HubStateConnected(address: "192.168.1.20:8750", version: "1.8.0", health: .fine, checkedAt: nil, isChecking: false, notice: nil)
+        #expect(!model.isHub)
+        #expect(model.hubDashboard == nil)
+    }
+
+    @Test func thePanelWarnsOnlyWhenTheHubIsInTrouble() {
+        for health in HubHealth.entries {
+            let isWell = health == .fine || health == .unknown
+            #expect((Fixtures.onHub(Fixtures.typical(), health: health).hubTrouble == nil) == isWell, "\(health)")
+        }
+        #expect(Fixtures.model(Fixtures.typical()).hubTrouble == nil)
+    }
+
+    @Test func aHubWithNothingToShowSaysWhy() {
+        func phrase(hasState: Bool = true, unknown: [UnknownAccountUi] = []) -> String {
+            PanelState(model: Fixtures.onHub([], hasState: hasState, unknown: unknown)).headline(now: .now).phrase
+        }
+        #expect(phrase(hasState: false) == "Waiting for your hub")
+        #expect(phrase() == "No accounts on your hub")
+        #expect(phrase(unknown: [Fixtures.stranger]) == "Headroom needs an update")
+        #expect(Words.unknown([Fixtures.stranger, Fixtures.stranger]) == "Update Headroom to see Tomorrow AI.")
+    }
 }

@@ -14,6 +14,7 @@ final class PanelState {
         var openSettings: () -> Void = {}
         var addAccount: () -> Void = {}
         var signIn: (AccountUi) -> Void = { _ in }
+        var openHub: () -> Void = {}
     }
 
     /// Drives the opening and the closing animation.
@@ -208,6 +209,7 @@ final class PanelState {
 
     func headline(now: Date) -> Words.Headline {
         if let projection, let horizon = model.horizon { return Words.headline(ahead: projection, outages: horizon.outages, now: now) }
+        if let hub = model.hubLive, model.accounts.isEmpty { return Words.headline(ofEmptyHub: hub) }
         return Words.headline(model.horizon, isDemo: model.isDemo, spareResets: spareResets, now: now)
     }
 

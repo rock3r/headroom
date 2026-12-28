@@ -24,7 +24,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  */
 public class HubController(
     private val connector: HubConnector,
-    private val memory: HubMemory,
+    memory: HubMemory,
     private val scope: CoroutineScope,
     private val clock: Clock = Clock.System,
 ) {
@@ -40,11 +40,9 @@ public class HubController(
     /** Why an attempt ended. @property version of a hub that is too old. */
     private class End(val reason: HubFailure, val version: String? = null)
 
-    private class Checked(val health: HubHealth, val version: String? = null)
+    internal val paired = PairedHub(memory)
 
-    private var saved: SavedHub? = memory.read()
-
-    /** What was known about [saved] before the user opened a new link. */
+    /** What was known about the paired hub before the user opened a new link. */
     private var before: HubState.Connected? = null
     private var link: PairingLink? = null
     private var attempt: Attempt? = null
@@ -113,36 +111,39 @@ public class HubController(
      * @param quietly shows only what has changed, and not that it asks.
      */
     public fun check(quietly: Boolean = false) {
-        val hub = saved ?: return
         val now = state.value as? HubState.Connected ?: return
         if (now.isChecking || (quietly && check?.isActive == true)) return
         if (!quietly) mutableState.value = now.copy(isChecking = true)
         check?.cancel()
         check = scope.launch {
-            val checked = if (quietly) healthOf(hub) else visibly { healthOf(hub) }
-            val shown = state.value as? HubState.Connected ?: return@launch
-            val known = saved ?: return@launch
-            mutableState.value =
-                shown.copy(
-                    address = known.addresses.first().toString(),
-                    version = checked.version ?: known.version,
-                    health = checked.health,
-                    checkedAt = now(),
-                    isChecking = false,
-                )
+            val work = suspend { connector.checkOn(paired) }
+            saw(if (quietly) work() else visibly(work), endsCheck = true)
         }
+    }
+
+    /** Shows how the hub was just now. */
+    internal fun saw(checked: Checked, endsCheck: Boolean = false) {
+        val shown = state.value as? HubState.Connected ?: return
+        val known = paired.hub.value ?: return
+        mutableState.value =
+            shown.copy(
+                address = known.addresses.first().toString(),
+                version = checked.version ?: known.version,
+                health = checked.health,
+                checkedAt = now(),
+                isChecking = shown.isChecking && !endsCheck,
+            )
     }
 
     /** Leaves the hub, also when it does not answer. */
     public fun leave() {
-        val hub = saved ?: return
+        val hub = paired.hub.value ?: return
         val last = state.value as? HubState.Connected ?: return
         check?.cancel()
         mutableState.value = HubState.Leaving
         scope.launch {
             val isRemoved = last.health == HubHealth.Removed || connector.removeFrom(hub)
-            if (memory.clear()) {
-                saved = null
+            if (paired.forget()) {
                 before = null
                 mutableState.value =
                     if (isRemoved) HubState.NotConnected()
@@ -237,35 +238,13 @@ public class HubController(
         val link = current.link
         val addresses = listOf(hub.address) + (link.addresses - hub.address)
         val new = SavedHub(link.hubId, addresses, link.fingerprint, token, current.version)
-        if (!memory.write(new)) return End(HubFailure.CouldNotSave)
-        saved = new
+        if (!paired.remember(new)) return End(HubFailure.CouldNotSave)
         before = null
         this.link = null
         attempt = null
         hub.close()
         mutableState.value = connected(new, HubHealth.Fine).copy(checkedAt = now())
         return null
-    }
-
-    private suspend fun healthOf(hub: SavedHub): Checked {
-        val found =
-            when (val found = connector.find(hub.addresses, hub.fingerprint, hub.hubId)) {
-                is Found.Hub -> found
-                is Found.Nothing -> return Checked(found.reason.toHealth(), found.version)
-            }
-        val answer = found.connection.use { it.device(hub.token) }
-        if (answer == HubAnswer.UnknownDevice) return Checked(HubHealth.Removed)
-        if (answer !is HubAnswer.Ok) return Checked(HubHealth.Unreachable)
-        val address = found.connection.address
-        val new =
-            hub.copy(
-                addresses = listOf(address) + (hub.addresses - address),
-                version = found.version,
-            )
-        // When this fails, the app only starts with the older address the next time.
-        if (new != hub) memory.write(new)
-        saved = new
-        return Checked(HubHealth.Fine)
     }
 
     /** Stops the attempt, and tells the hub that nobody waits any more. */
@@ -284,7 +263,8 @@ public class HubController(
     }
 
     private fun resting(): HubState =
-        saved?.let { before ?: connected(it, HubHealth.Unknown) } ?: HubState.NotConnected()
+        paired.hub.value?.let { before ?: connected(it, HubHealth.Unknown) }
+            ?: HubState.NotConnected()
 
     private fun now(): Long = clock.now().epochSeconds
 }
@@ -311,14 +291,4 @@ private fun PairRefusal.toFailure(): HubFailure =
         PairRefusal.UnknownCode -> HubFailure.LinkUnknown
         PairRefusal.ExpiredCode -> HubFailure.LinkExpired
         PairRefusal.UsedCode -> HubFailure.LinkUsed
-    }
-
-/** For the reasons that a search can give. */
-private fun HubFailure.toHealth(): HubHealth =
-    when (this) {
-        HubFailure.OtherCertificate -> HubHealth.OtherCertificate
-        HubFailure.OtherHub -> HubHealth.OtherHub
-        HubFailure.HubTooOld -> HubHealth.HubTooOld
-        HubFailure.AppTooOld -> HubHealth.AppTooOld
-        else -> HubHealth.Unreachable
     }

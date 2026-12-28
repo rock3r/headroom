@@ -16,13 +16,13 @@ struct AccountsSettings: View {
             if ordered.isEmpty { empty } else { list }
             Divider()
             HStack {
-                if ordered.count > 1 {
-                    Text("Drag the accounts to change their order.")
+                if model.isHub || ordered.count > 1 {
+                    Text(model.isHub ? "These accounts are on your hub." : "Drag the accounts to change their order.")
                         .font(.callout)
                         .foregroundStyle(.quietInk)
                 }
                 Spacer()
-                Button("Add Account…", action: onAdd)
+                Button(model.isHub ? "Add in Dashboard…" : "Add Account…", action: onAdd)
             }
             .padding(14)
         }
@@ -39,7 +39,9 @@ struct AccountsSettings: View {
             Button("Remove", role: .destructive) { remove(account) }
             Button("Cancel", role: .cancel) {}
         } message: { _ in
-            Text("Headroom signs it out and forgets its usage history.")
+            Text(model.isHub
+                ? "Your hub signs it out and forgets its usage history, for all your devices."
+                : "Headroom signs it out and forgets its usage history.")
         }
     }
 
@@ -51,7 +53,7 @@ struct AccountsSettings: View {
         ContentUnavailableView {
             Label("No accounts yet", systemImage: "person.crop.circle.badge.plus")
         } description: {
-            Text("Add your subscriptions to see your own limits.")
+            Text(model.isHub ? "Add your subscriptions in the hub's dashboard." : "Add your subscriptions to see your own limits.")
         }
         .frame(maxHeight: .infinity)
     }

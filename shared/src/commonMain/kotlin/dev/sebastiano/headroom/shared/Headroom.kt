@@ -3,7 +3,6 @@ package dev.sebastiano.headroom.shared
 import dev.sebastiano.headroom.auth.TokenStore
 import dev.sebastiano.headroom.data.AccountsRepository
 import dev.sebastiano.headroom.data.account.SignInManager
-import dev.sebastiano.headroom.hub.client.HubController
 import dev.sebastiano.headroom.hub.client.NetworkHubConnector
 import dev.sebastiano.headroom.model.AlertPreferences
 import dev.sebastiano.headroom.model.NoResets
@@ -50,8 +49,8 @@ internal class HeadroomParts(
     val zone: () -> TimeZone = TimeZone::currentSystemDefault,
     /** Where the stats and history chart maths runs: off the main thread. */
     val compute: CoroutineDispatcher = Dispatchers.Default,
-    val openHub: (CoroutineScope) -> HubController = {
-        HubController(NetworkHubConnector(), ForgetfulHubMemory(), it)
+    val openHub: (CoroutineScope) -> HubLink = { scope ->
+        HubLink(NetworkHubConnector(), ForgetfulHubMemory(), ForgetfulHubState(), scope)
     },
     val onClose: () -> Unit = {},
 )
@@ -67,12 +66,20 @@ internal class HeadroomParts(
 public class Headroom
 internal constructor(parts: HeadroomParts, private val scope: CoroutineScope) {
     private val clock = parts.clock
+    private val hubLink = parts.openHub(scope)
+    private val settingsRepository = HubOrOwnSettings(parts.settings, hubLink.live)
     private val sources =
-        Sources(parts.repository, parts.resetEvents, clock, parts.zone, parts.settings)
+        Sources(
+            parts.repository,
+            parts.resetEvents,
+            clock,
+            parts.zone,
+            settingsRepository,
+            HubAccounts(hubLink.live, scope),
+        )
     private val signInManager =
         SignInManager(parts.tokenStore, parts.repository, fetchers = parts.quotaFetchers)
     private val alertPreferences = parts.alerts
-    private val settingsRepository = parts.settings
     private val onClose = parts.onClose
     private val delights = Delights(sources.accounts, clock(), scope)
 
@@ -93,7 +100,7 @@ internal constructor(parts: HeadroomParts, private val scope: CoroutineScope) {
     /** Every provider, in the order the Android app lists them, with how each signs in. */
     public val providers: List<ProviderUi> = providersFor(parts.signInSteps)
 
-    public val settings: HeadroomSettings = HeadroomSettings(parts.settings, scope)
+    public val settings: HeadroomSettings = HeadroomSettings(settingsRepository, scope)
 
     public val accounts: HeadroomAccounts =
         HeadroomAccounts(sources, signInManager, parts.alerts, scope, clock, parts.compute)
@@ -123,11 +130,11 @@ internal constructor(parts: HeadroomParts, private val scope: CoroutineScope) {
 
     public val horizon: HeadroomHorizon = HeadroomHorizon(sources, scope, clock)
 
-    /** The user's own hub. The first use reads the safe storage, so not before the user asks. */
-    public val hub: HeadroomHub by lazy { HeadroomHub(parts.openHub(scope), scope) }
+    /** The user's own hub. While there is one, it has the accounts, and this app shows them. */
+    public val hub: HeadroomHub = HeadroomHub(hubLink, scope)
 
     public val notifications: HeadroomNotifications =
-        HeadroomNotifications(sources, parts.settings, parts.alerts, clock, parts.zone)
+        HeadroomNotifications(sources, settingsRepository, parts.alerts, clock, parts.zone)
 
     /** Calls [onChange] with the overview now and whenever it changes, until [Watch.cancel]. */
     public fun watchOverview(onChange: (OverviewUi) -> Unit): Watch =
@@ -147,10 +154,11 @@ internal constructor(parts: HeadroomParts, private val scope: CoroutineScope) {
 
     /**
      * Syncs every account and returns when it is done, for a background refresh. Unlike [refresh],
-     * it leaves the demo accounts alone, as the Android app's background refresh does.
+     * it leaves the demo accounts alone, as the Android app's background refresh does. A hub syncs
+     * by itself, so this asks nothing of it.
      */
     public suspend fun refreshAll() {
-        sources.real.refresh(accountId = null)
+        if (!sources.isHub) sources.real.refresh(accountId = null)
     }
 
     /** Stops everything this instance started. */
@@ -167,12 +175,20 @@ internal constructor(parts: HeadroomParts, private val scope: CoroutineScope) {
     private fun overview(): Flow<OverviewUi> =
         combine(
                 delights.tracked,
-                sources.isDemo,
+                sources.origin,
                 settingsRepository.settings,
                 AlertStates.of(sources.accounts, alertPreferences),
                 ticks(),
-            ) { tracked, demo, settings, alerts, now ->
-                UiMapping.overview(tracked.accounts, demo, now, settings, alerts, tracked.justReset)
+            ) { tracked, origin, settings, alerts, now ->
+                UiMapping.overview(
+                    tracked.accounts,
+                    origin == Sources.Origin.Demo,
+                    now,
+                    settings,
+                    alerts,
+                    tracked.justReset,
+                    isHub = origin == Sources.Origin.Hub,
+                )
             }
             .distinctUntilChanged()
 

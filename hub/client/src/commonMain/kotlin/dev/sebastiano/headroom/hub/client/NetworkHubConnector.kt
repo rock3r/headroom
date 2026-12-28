@@ -1,49 +1,71 @@
 package dev.sebastiano.headroom.hub.client
 
+import dev.sebastiano.headroom.hub.protocol.AccountChange
+import dev.sebastiano.headroom.hub.protocol.AccountOrder
 import dev.sebastiano.headroom.hub.protocol.HubAddress
 import dev.sebastiano.headroom.hub.protocol.HubDevice
 import dev.sebastiano.headroom.hub.protocol.HubDevicePaths
 import dev.sebastiano.headroom.hub.protocol.HubHello
 import dev.sebastiano.headroom.hub.protocol.HubJson
+import dev.sebastiano.headroom.hub.protocol.HubLivePaths
 import dev.sebastiano.headroom.hub.protocol.HubProtocol
+import dev.sebastiano.headroom.hub.protocol.LiveHistory
+import dev.sebastiano.headroom.hub.protocol.LiveState
 import dev.sebastiano.headroom.hub.protocol.NumberAnswer
 import dev.sebastiano.headroom.hub.protocol.NumberRequest
 import dev.sebastiano.headroom.hub.protocol.PairAnswer
 import dev.sebastiano.headroom.hub.protocol.PairRefused
 import dev.sebastiano.headroom.hub.protocol.PairRequest
+import dev.sebastiano.headroom.hub.protocol.RefreshRequest
 import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.HttpTimeoutConfig
+import io.ktor.client.plugins.timeout
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.bearerAuth
+import io.ktor.client.request.parameter
+import io.ktor.client.request.prepareGet
 import io.ktor.client.request.request
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsChannel
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
+import io.ktor.http.encodedPath
+import io.ktor.utils.io.ByteReadChannel
+import io.ktor.utils.io.readLine
 import kotlin.concurrent.Volatile
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.io.IOException
 import kotlinx.serialization.SerializationException
 
 /** The real connections: HTTPS with the hub's own certificate, without redirects or proxies. */
 public class NetworkHubConnector : HubConnector {
     override fun connect(address: HubAddress, fingerprint: String): HubConnection =
-        NetworkHubConnection(address, fingerprint)
+        NetworkHubConnection(address) { onOtherCertificate, configure ->
+            pinnedHttpClient(fingerprint, onOtherCertificate, configure)
+        }
 }
 
-private class NetworkHubConnection(override val address: HubAddress, fingerprint: String) :
-    HubConnection {
+/** @param open makes the client. It calls its first argument for a wrong certificate. */
+internal class NetworkHubConnection(
+    override val address: HubAddress,
+    open: (onOtherCertificate: () -> Unit, configure: HttpClientConfig<*>.() -> Unit) -> HttpClient,
+) : HubConnection {
     @Volatile private var sawOtherCertificate = false
 
     private val http =
-        pinnedHttpClient(fingerprint, onOtherCertificate = { sawOtherCertificate = true }) {
+        open({ sawOtherCertificate = true }) {
             expectSuccess = false
             followRedirects = false
             install(HttpTimeout) {
@@ -88,6 +110,64 @@ private class NetworkHubConnection(override val address: HubAddress, fingerprint
     override suspend fun leave(token: String): HubAnswer<Unit> =
         call(HttpMethod.Delete, HubDevicePaths.DEVICE, { bearerAuth(token) }) {}
 
+    // On Apple systems Ktor reads the answer on another thread, and only a channel may cross.
+    override fun live(token: String): Flow<HubAnswer<LiveState>> = channelFlow {
+        val end = guarded {
+            val request =
+                http.prepareGet("https://$address${HubLivePaths.EVENTS}") {
+                    bearerAuth(token)
+                    timeout {
+                        requestTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS
+                        socketTimeoutMillis = longestSilence.inWholeMilliseconds
+                    }
+                }
+            request.execute { response ->
+                if (response.status == HttpStatusCode.OK) {
+                    response.bodyAsChannel().events().collect {
+                        send(HubAnswer.Ok(HubJson.decodeFromString<LiveState>(it)))
+                    }
+                    HubAnswer.Unreachable
+                } else {
+                    // Only the problem counts here.
+                    answer(response) { error("Not a state") }
+                }
+            }
+        }
+        send(end)
+    }
+
+    override suspend fun send(token: String, request: HubRequest): HubAnswer<Boolean> = guarded {
+        val response =
+            http.request("https://$address") {
+                bearerAuth(token)
+                contentType(ContentType.Application.Json)
+                describe(request)
+            }
+        when (response.status) {
+            HttpStatusCode.NoContent -> HubAnswer.Ok(true)
+            HttpStatusCode.BadRequest,
+            HttpStatusCode.Forbidden,
+            HttpStatusCode.NotFound -> HubAnswer.Ok(false)
+            else -> answer(response) { false }
+        }
+    }
+
+    override suspend fun history(
+        token: String,
+        accountId: String,
+        windowId: String,
+    ): HubAnswer<LiveHistory> =
+        call(
+            HttpMethod.Get,
+            HubLivePaths.history(accountId),
+            {
+                bearerAuth(token)
+                parameter(HubLivePaths.WINDOW, windowId)
+            },
+        ) {
+            HubJson.decodeFromString(it)
+        }
+
     override fun close(): Unit = http.close()
 
     private suspend fun <T> call(
@@ -95,15 +175,20 @@ private class NetworkHubConnection(override val address: HubAddress, fingerprint
         path: String,
         configure: HttpRequestBuilder.() -> Unit = {},
         read: (String) -> T,
-    ): HubAnswer<T> {
+    ): HubAnswer<T> = guarded {
+        val response =
+            http.request("https://$address$path") {
+                this.method = method
+                configure()
+            }
+        answer(response, read)
+    }
+
+    /** Runs [work], and says why when no answer came. */
+    private suspend fun <T> guarded(work: suspend () -> HubAnswer<T>): HubAnswer<T> {
         sawOtherCertificate = false
         return try {
-            val response =
-                http.request("https://$address$path") {
-                    this.method = method
-                    configure()
-                }
-            answer(response, read)
+            work()
         } catch (_: IOException) {
             noAnswer()
         } catch (_: CancellationException) {
@@ -133,8 +218,57 @@ private class NetworkHubConnection(override val address: HubAddress, fingerprint
 
     private companion object {
         val timeout = 10.seconds
+
+        /** Three signs of life did not come. */
+        val longestSilence = (HubLivePaths.SECONDS_BETWEEN_SIGNS * 3).seconds
     }
 }
+
+/** The method, path and body of [request]. */
+private fun HttpRequestBuilder.describe(request: HubRequest) {
+    when (request) {
+        is HubRequest.Refresh -> {
+            method = HttpMethod.Post
+            url.encodedPath = HubLivePaths.REFRESH
+            setBody(HubJson.encodeToString(RefreshRequest(request.accountId)))
+        }
+        is HubRequest.Rename -> {
+            method = HttpMethod.Patch
+            url.encodedPath = HubLivePaths.account(request.accountId)
+            setBody(HubJson.encodeToString(AccountChange(request.nickname)))
+        }
+        is HubRequest.Remove -> {
+            method = HttpMethod.Delete
+            url.encodedPath = HubLivePaths.account(request.accountId)
+        }
+        is HubRequest.Sort -> {
+            method = HttpMethod.Put
+            url.encodedPath = HubLivePaths.ORDER
+            setBody(HubJson.encodeToString(AccountOrder(request.accountIds)))
+        }
+        is HubRequest.Settings -> {
+            method = HttpMethod.Patch
+            url.encodedPath = HubLivePaths.SETTINGS
+            setBody(HubJson.encodeToString(request.change))
+        }
+    }
+}
+
+/** The data of each server-sent event. An event that is cut off does not count. */
+internal fun ByteReadChannel.events(): Flow<String> = flow {
+    val data = mutableListOf<String>()
+    while (true) {
+        val line = readLine() ?: break
+        if (line.startsWith(DATA)) {
+            data += line.removePrefix(DATA).removePrefix(" ")
+        } else if (line.isEmpty() && data.isNotEmpty()) {
+            emit(data.joinToString("\n"))
+            data.clear()
+        }
+    }
+}
+
+private const val DATA = "data:"
 
 /**
  * A client that accepts a server only when the SHA-256 of its certificate is [fingerprint], in
