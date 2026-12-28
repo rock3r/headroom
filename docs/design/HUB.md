@@ -1,6 +1,6 @@
 # Headroom Hub: design of milestone 1
 
-**Status:** in progress, 2026-12-27. Steps 1 to 4 of the [order of work](#order-of-work) are done. The Hub page is not in released Mac apps yet, because a hub cannot have accounts before step 5.
+**Status:** in progress, 2026-12-28. Steps 1 to 5 of the [order of work](#order-of-work) are done. Step 6 is done except for Z.AI, whose resets need a ZCode sign-in on the hub. The Hub page is not in released Mac apps yet, because there is no released hub.
 The product decisions are in the epic, [rock3r/headroom#122](https://github.com/rock3r/headroom/issues/122). This document says how to build its first milestone.
 
 Milestone 1 is a hub on Linux that owns the accounts, reads the quotas and uses the resets, and a Mac app that connects to it over the local network or Tailscale.
@@ -484,6 +484,7 @@ The release workflow adds these to the GitHub release that already has the Andro
 - A manifest with the version, the build number, the archive's SHA-256 and the oldest launcher that can run it, and the manifest's signature.
 - The signed key list.
 - A container image with the launcher, a Java runtime and the same server.
+  Until then, [`hub/container`](../../hub/container/compose.yaml) has an image without the launcher, for a hub built from source. [`hub/README.md`](../../hub/README.md) is its guide.
 
 The build number is the project's `versionCode`, which grows with each release. The hub compares build numbers, not version names.
 
@@ -553,7 +554,7 @@ The certificate check also runs from the Mac app's real network code. CI runs th
 2. **Safer resets in the apps:** prepare, save, send, the three clear results, and complete saved attempts. This is shared code, so today's apps get it too. Done.
 3. `:hub:protocol`, the server with its database, secrets, certificate, first setup and a basic dashboard. Done.
 4. Pairing, leaving, `:hub:client`, and the Hub page in the Mac app. Done.
-5. Provider sign-in through the hub, syncing and live state.
+5. Provider sign-in through the hub, syncing and live state. Done.
 6. Resets and automatic use. **From here the owner can use the hub**, with a container built from source.
 7. Moving accounts.
 8. Packages, signed updates and rollback.
