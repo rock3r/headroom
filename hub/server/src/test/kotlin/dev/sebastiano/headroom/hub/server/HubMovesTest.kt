@@ -16,6 +16,7 @@ import dev.sebastiano.headroom.hub.protocol.MovedAttempt
 import dev.sebastiano.headroom.hub.protocol.MovedEvent
 import dev.sebastiano.headroom.hub.protocol.MovedPoint
 import dev.sebastiano.headroom.hub.protocol.MovedSignIn
+import dev.sebastiano.headroom.hub.protocol.ResetRefusalReason
 import dev.sebastiano.headroom.hub.protocol.SignInRequest
 import dev.sebastiano.headroom.hub.protocol.UseReset
 import dev.sebastiano.headroom.model.Provider
@@ -320,6 +321,25 @@ class HubMovesTest {
     fun `an account that needs a check since a moment ago gets no automatic use`() = hub {
         addHubAccount()
         assertNothingUsedAfterLateMove(account(owner = HUB_OWNER))
+    }
+
+    @Test
+    fun `an attempt is not sent again by itself before the check`() = hub {
+        prepare(account().copy(attempts = listOf(attempt().copy(isAutomatic = true))))
+        val id = assertNotNull(commit().receipts.single().hubId)
+        val clock =
+            object : Clock {
+                override fun now(): Instant = this@hub.now()
+            }
+        // As the hub does it when it has looked at the account right before the move ended.
+        val limit = SendLimit(EXPIRY, clock, isWanted = { true })
+        val key = attempt().key
+        val reply = accounts.resets.settle(id, key, LiveAttemptAction.RETRY, limit)
+        assertEquals(ResetReply.Refused(ResetRefusalReason.NotPossible), reply)
+        assertTrue(resets.sent.isEmpty())
+        // The user can still do it.
+        accounts.resets.settle(id, key, LiveAttemptAction.RETRY)
+        assertEquals(1, resets.sent.size)
     }
 
     /** The move ends when the hub has chosen to use the reset, and syncs a last time. */

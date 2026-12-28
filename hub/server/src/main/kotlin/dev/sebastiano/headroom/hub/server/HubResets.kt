@@ -165,7 +165,11 @@ internal class HubResets(
             is ResetPermit.Yes -> book.ticket(state.account.id, pool, permit.usedAt)
         }
 
-    /** Does what the user chose for an attempt that is not clear: see [LiveAttemptAction]. */
+    /**
+     * Does what the user chose for an attempt that is not clear: see [LiveAttemptAction].
+     *
+     * @param limit only for a request that the hub sends by itself.
+     */
     suspend fun settle(
         accountId: String,
         key: String,
@@ -180,12 +184,15 @@ internal class HubResets(
                 dao.byKey(key)?.takeIf { it.accountId == accountId } ?: return ResetReply.Unknown
             // Another device was faster.
             if (attempt.state != LiveAttemptState.Unconfirmed) return ResetReply.Attempt(attempt)
-            val account =
-                accounts.list().find { it.state.account.id == accountId }?.state?.account
+            val found =
+                accounts.list().find { it.state.account.id == accountId }
                     ?: return ResetReply.Unknown
+            val account = found.state.account
+            // A move may have brought this attempt a moment ago.
+            val needsUser = limit != null && found.needsCheck
             val target = attempt.target
             when {
-                action !in attempt.actions ->
+                needsUser || action !in attempt.actions ->
                     return ResetReply.Refused(ResetRefusalReason.NotPossible)
                 // Without a target, there is nothing else to do.
                 target == null || action == LiveAttemptAction.CLOSE -> {
