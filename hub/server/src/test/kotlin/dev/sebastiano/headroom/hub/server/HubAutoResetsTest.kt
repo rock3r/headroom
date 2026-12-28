@@ -166,6 +166,43 @@ class HubAutoResetsTest {
     }
 
     @Test
+    fun `a wait that is longer than the reset lasts is the end of it`() = hub {
+        resets.answer = { RedeemOutcome.RateLimited(retryAfter = now() + 1.hours) }
+        passUntil(EXPIRY - 10.minutes)
+        val notice = notices().single()
+        assertEquals(LiveNoticeKind.ResetNotUsed, notice.kind)
+        assertFalse(notice.isTriedAgain)
+        passUntil(EXPIRY + 2.hours)
+        assertEquals(1, resets.sent.size)
+        assertEquals(1, notices().size)
+    }
+
+    @Test
+    fun `a reset that is lost right after a wait is no silent loss`() = hub {
+        // The hub looks 130 and 70 seconds before the end. The second time is too late for a try.
+        resets.answer = { RedeemOutcome.RateLimited(retryAfter = EXPIRY - 125.seconds) }
+        passUntil(EXPIRY - 5.seconds)
+        assertEquals(1, resets.sent.size)
+        assertTrue(notices().isEmpty())
+        passUntil(EXPIRY + 1.hours)
+        assertEquals(LiveNoticeKind.ResetLost, notices().single().kind)
+    }
+
+    @Test
+    fun `a slow account does not stop the others`() = hub {
+        addAccount("second")
+        var isFirst = true
+        resets.beforeSend = {
+            if (isFirst) {
+                isFirst = false
+                CompletableDeferred<Unit>().await()
+            }
+        }
+        passUntil(EXPIRY - 10.minutes)
+        assertEquals(2, resets.sent.size)
+    }
+
+    @Test
     fun `a reset that can no longer be used is tried once`() = hub {
         resets.answer = { RedeemOutcome.Ineligible }
         passUntil(EXPIRY + 1.hours)
@@ -346,11 +383,11 @@ class HubAutoResetsTest {
             accounts.start()
         }
 
-        suspend fun addAccount() {
-            val credential = credential().copy(provider = provider)
+        suspend fun addAccount(id: String = ACCOUNT) {
+            val credential = credential("access-$id").copy(provider = provider, accountId = id)
             assertNotNull(accounts.tokens.save(credential, expectedRevision = null))
-            accounts.repository.addAccount(Account(ACCOUNT, provider, "somebody@example.com"))
-            accounts.repository.refresh(ACCOUNT)
+            accounts.repository.addAccount(Account(id, provider, "$id@example.com"))
+            accounts.repository.refresh(id)
         }
 
         fun passUntil(time: Instant) {

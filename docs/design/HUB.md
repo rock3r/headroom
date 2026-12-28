@@ -329,7 +329,7 @@ Attempts that are not finished are never deleted. For finished ones the hub keep
 
 ### Automatic use
 
-The hub runs one scheduler. It looks once a minute, and at once after a change of the setting. Each time it finds the resets to use from the saved numbers and attempts. Automatic use is off by default. The owner chooses 60, 30, 15 or 5 minutes before the reset expires, as in the Mac app today.
+The hub runs one scheduler. It looks once a minute, and at once after a change of the setting. Each account has its own turn, so a slow provider does not delay the others. Each time it finds the resets to use from the saved numbers and attempts. Automatic use is off by default. The owner chooses 60, 30, 15 or 5 minutes before the reset expires, as in the Mac app today.
 
 - `ResetUsePolicy` still decides. The hub starts with at least two minutes left, and sends with at least one.
 - Resets of a pool that expire within one minute of each other count as **one** opportunity, as today. The attempt itself says which opportunity it is for, and the hub saves it before it sends the request. After a restart it cannot use a second one.

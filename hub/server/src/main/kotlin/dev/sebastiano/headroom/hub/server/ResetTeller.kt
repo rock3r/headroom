@@ -12,10 +12,13 @@ import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Decides what the user hears about the resets that the hub uses by itself. A try that fails is
- * repeated every minute, and most work the second time, so not each failure is worth a message.
+ * repeated every minute, and most work the second time, so not each failure is worth a message. The
+ * accounts have their turns at the same time, so each call waits for the one before it.
  */
 internal class ResetTeller(
     private val dao: ResetAttemptDao,
@@ -28,26 +31,34 @@ internal class ResetTeller(
         var isSeen = true
     }
 
+    private val turn = Mutex()
     private val failing = mutableListOf<Failing>()
     private val given = mutableMapOf<String, List<LiveGivenBack>>()
 
     /** The [attempt] worked, and this is what it did. */
-    fun gaveBack(attempt: ResetAttemptEntity, back: List<LiveGivenBack>) {
-        given[attempt.attemptKey] = back
+    suspend fun gaveBack(attempt: ResetAttemptEntity, back: List<LiveGivenBack>) {
+        turn.withLock { given[attempt.attemptKey] = back }
     }
+
+    /** A try for this [reset] failed, and the next one must wait. */
+    suspend fun waits(reset: UnusedReset) {
+        turn.withLock { failing(reset).isSeen = true }
+    }
+
+    private fun failing(reset: UnusedReset): Failing =
+        failing.find { it.reset.isKnownAs(reset.key) } ?: Failing(reset).also { failing += it }
 
     /** The hub could not use this reset now. */
     suspend fun failed(
         reset: UnusedReset,
         reason: LiveNoticeReason,
         isTriedAgain: Boolean = true,
-    ) {
-        val known = failing.find { it.reset.isKnownAs(reset.key) }
+    ) = turn.withLock {
+        val tries = failing(reset)
         if (!isTriedAgain) {
-            known?.let(failing::remove)
-            return add(reset, LiveNoticeKind.ResetNotUsed, reason)
+            failing.remove(tries)
+            return@withLock add(reset, LiveNoticeKind.ResetNotUsed, reason)
         }
-        val tries = known ?: Failing(reset).also { failing += it }
         tries.count++
         tries.isSeen = true
         val isDue =
@@ -62,14 +73,14 @@ internal class ResetTeller(
     }
 
     /**
-     * Says what has become clear. It goes by the saved attempts, so a hub that stops right after a
-     * reset was used says so when it starts again.
+     * Says what has become clear about one account. It goes by the saved attempts, so a hub that
+     * stops right after a reset was used says so when it starts again.
      */
-    suspend fun tell() {
+    suspend fun tell(accountId: String) = turn.withLock {
         val said = notices.all()
-        val accounts = list()
-        accounts.forEach { account ->
-            dao.ofAccount(account.state.account.id)
+        val account = list().find { it.state.account.id == accountId }
+        if (account != null) {
+            dao.ofAccount(accountId)
                 .filter { it.isAutomatic && clock.now() - it.time < LATEST }
                 .forEach { attempt ->
                     val kind = attempt.kind ?: return@forEach
@@ -77,18 +88,21 @@ internal class ResetTeller(
                     if (!isSaid) add(account, attempt, kind)
                 }
         }
-        sayLost()
+        sayLost(accountId)
     }
 
-    private suspend fun sayLost() {
+    private suspend fun sayLost(accountId: String) {
         val now = clock.now()
-        val lost = failing.filter { it.reset.expiresAt <= now }
+        val own = failing.filter { it.reset.account.id == accountId }
+        val lost = own.filter { it.reset.expiresAt <= now }
         failing.removeAll(lost)
         lost.forEach { add(it.reset, LiveNoticeKind.ResetLost, reason = null) }
         // One that nobody tries any more is gone, by the user's own hand for example. In the last
         // minutes, the hub does not try any.
-        failing.removeAll { !it.isSeen && it.reset.expiresAt - now >= LAST_MINUTES }
-        failing.forEach { it.isSeen = false }
+        failing.removeAll(
+            own.filter { !it.isSeen && it.reset.expiresAt - now >= LAST_MINUTES },
+        )
+        own.forEach { it.isSeen = false }
     }
 
     private val ResetAttemptEntity.kind: LiveNoticeKind?

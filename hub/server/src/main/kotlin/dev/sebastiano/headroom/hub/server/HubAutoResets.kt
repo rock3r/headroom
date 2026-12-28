@@ -15,6 +15,8 @@ import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -31,6 +33,8 @@ import kotlinx.coroutines.launch
  *   it is for, and is saved before anything is sent. A new attempt for the same opportunity is
  *   possible only when the ones before it used nothing.
  * - An attempt whose answer got lost is settled first.
+ *
+ * Each account has its own turn, so a slow provider cannot make the hub miss the reset of another.
  */
 internal class HubAutoResets(
     private val dao: ResetAttemptDao,
@@ -50,23 +54,30 @@ internal class HubAutoResets(
                 .map { it.useResetsMinutes }
                 .distinctUntilChanged()
                 .collectLatest {
-                    while (true) {
-                        look()
-                        delay(1.minutes)
+                    coroutineScope {
+                        val turns = mutableMapOf<String, Job>()
+                        while (true) {
+                            accounts
+                                .list()
+                                .map { it.state.account.id }
+                                .filter { turns[it]?.isActive != true }
+                                .forEach { turns[it] = launch { look(it) } }
+                            delay(1.minutes)
+                        }
                     }
                 }
         }
     }
 
-    suspend fun look() {
+    private suspend fun look(id: String) {
         if (leadMinutes > 0) {
-            settleOwn()
-            expiring(accounts.list())
-                .filterNot { isDone(it) }
-                .distinctBy { it.account.id }
+            settleOwn(id)
+            expiring(accounts.list().filter { it.state.account.id == id })
+                .filter { canTry(it) }
+                .take(1)
                 .forEach { use(it) }
         }
-        teller.tell()
+        teller.tell(id)
     }
 
     private fun expiring(all: List<HubAccount>): List<UnusedReset> {
@@ -76,17 +87,18 @@ internal class HubAutoResets(
         return ResetUsePolicy.expiring(states, lead.minutes, clock.now())
     }
 
-    /** Whether the hub must not try this reset now. */
-    private suspend fun isDone(reset: UnusedReset): Boolean {
+    /** Whether the hub may try this reset now. */
+    private suspend fun canTry(reset: UnusedReset): Boolean {
         val now = clock.now()
         val attempts = dao.ofAccount(reset.account.id)
         val isSettling = attempts.any {
             it.state == LiveAttemptState.Used && now - it.changed < USE_PAUSE
         }
-        return isSettling ||
-            attempts
-                .filter { it.isAutomatic && it.isFor(reset) }
-                .any { it.nextTry?.let { next -> next > now } ?: true }
+        val nextTries = attempts.filter { it.isAutomatic && it.isFor(reset) }.map { it.nextTry }
+        if (null in nextTries) return false
+        val isWaiting = nextTries.any { it != null && it > now }
+        if (isWaiting) teller.waits(reset)
+        return !isWaiting && !isSettling
     }
 
     private suspend fun use(reset: UnusedReset) {
@@ -136,12 +148,10 @@ internal class HubAutoResets(
     }
 
     /** Settles its own attempts whose answer got lost, until their reset expires. */
-    private suspend fun settleOwn() {
-        accounts.list().forEach { account ->
-            dao.ofAccount(account.state.account.id)
-                .filter { it.isAutomatic && it.state == LiveAttemptState.Unconfirmed }
-                .forEach { settle(it) }
-        }
+    private suspend fun settleOwn(id: String) {
+        dao.ofAccount(id)
+            .filter { it.isAutomatic && it.state == LiveAttemptState.Unconfirmed }
+            .forEach { settle(it) }
     }
 
     /** With the same key, the provider uses the same reset, or none. */
@@ -189,7 +199,10 @@ private val ResetAttemptEntity.changed: Instant
 internal fun ResetAttemptEntity.isFor(reset: UnusedReset): Boolean =
     poolId == reset.pool.id && expiry?.isSameExpiryAs(reset.expiresAt) == true
 
-/** When another attempt for the same reset is possible, or null when this one has settled it. */
+/**
+ * When another attempt for the same reset is possible, or null when there will be none: this one
+ * has settled it, or the wait is longer than the reset lasts.
+ */
 private val ResetAttemptEntity.nextTry: Instant?
     get() =
         if (state != LiveAttemptState.NotUsed) null
@@ -199,9 +212,17 @@ private val ResetAttemptEntity.nextTry: Instant?
                 LiveAttemptAnswer.NoReset,
                 LiveAttemptAnswer.NotEligible,
                 LiveAttemptAnswer.TooLate -> null
-                LiveAttemptAnswer.Cooldown -> changed + USE_PAUSE
-                else -> retryAt?.let(Instant::fromEpochMilliseconds) ?: changed
+                LiveAttemptAnswer.Cooldown -> waitUntil(changed + USE_PAUSE)
+                else -> {
+                    val retry = retryAt
+                    if (retry == null) changed else waitUntil(Instant.fromEpochMilliseconds(retry))
+                }
             }
+
+private fun ResetAttemptEntity.waitUntil(time: Instant): Instant? {
+    val expiry = expiry
+    return time.takeIf { expiry == null || expiry - it >= ResetUsePolicy.MIN_LEFT }
+}
 
 /** The numbers of a provider can take a moment to show a reset. */
 private val USE_PAUSE = 3.minutes
