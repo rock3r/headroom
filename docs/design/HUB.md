@@ -1,6 +1,6 @@
 # Headroom Hub: design of milestone 1
 
-**Status:** in progress, 2026-12-28. Steps 1 to 6 of the [order of work](#order-of-work) are done, and the hub's side of step 7. The Hub page is not in released Mac apps yet, because there is no released hub.
+**Status:** in progress, 2026-12-28. Steps 1 to 6 of the [order of work](#order-of-work) are done, and step 7 for the Mac app. The Hub page is not in released Mac apps yet, because there is no released hub.
 The product decisions are in the epic, [rock3r/headroom#122](https://github.com/rock3r/headroom/issues/122). This document says how to build its first milestone.
 
 Milestone 1 is a hub on Linux that owns the accounts, reads the quotas and uses the resets, and a Mac app that connects to it over the local network or Tailscale.
@@ -447,9 +447,9 @@ The export must be complete, or it stops with the reason. A locked Keychain or a
 - Reset events with the same key are one event. An event with a key replaces one that a sync found for the same pool, if it is the only possible match. All others are kept, and marked as "from this Mac". The history may then show a reset twice, but it loses none.
 - The hub decides the account IDs and returns a list of old and new ones. The app uses it to keep its alert switches. The hub changes the IDs inside the saved opportunities too, because today their keys contain the account's ID.
 
-### Before the move exists
+### Accounts that wait
 
-Until step 7 of the [order of work](#order-of-work), the app moves nothing. While it is connected to a hub, the accounts on the Mac **wait**:
+Connecting to a hub moves nothing by itself. Until the user moves the accounts on the Mac or leaves the hub, these accounts **wait**. The Hub page names them and offers the move:
 
 - The app keeps them and their sign-ins, but does not show them, sync them or use their resets. So the Mac does not compete with the hub.
 - A sign-in that a provider ends after a long time without use can need a new sign-in later.
@@ -572,17 +572,17 @@ The certificate check also runs from the Mac app's real network code. CI runs th
 4. Pairing, leaving, `:hub:client`, and the Hub page in the Mac app. Done.
 5. Provider sign-in through the hub, syncing and live state. Done.
 6. Resets and automatic use. **From here the owner can use the hub**, with a container built from source.
-7. Moving accounts. The hub's side and the shared code of the apps are done. Next are the screens of the Mac app.
+7. Moving accounts from the Mac app. Done, but nobody has moved real accounts yet.
 8. Packages, signed updates and rollback.
 
-After step 6 there is no move yet. The owner finishes or closes each open attempt on every Mac. The app shows when nothing is open. The owner then signs in to each account on the hub, and connects every Mac, so that the accounts there [wait](#before-the-move-exists). Only then does the owner turn on automatic use on the hub. A new sign-in does not make a second subscription, so a Mac that is not connected and still uses resets by itself would compete with the hub.
+Before step 7 there was no move. The owner could already use the hub in this way: the owner finishes or closes each open attempt on every Mac. The app shows when nothing is open. The owner then signs in to each account on the hub, and connects every Mac, so that the accounts there [wait](#accounts-that-wait). Only then does the owner turn on automatic use on the hub. A new sign-in does not make a second subscription, so a Mac that is not connected and still uses resets by itself would compete with the hub.
 Leaving the hub is part of step 4, because the owner needs it from the first day.
 This solves the problem of two Macs that use the same reset, before the most difficult part is built.
 
 The design review of December 2026 had three more ideas that need later steps:
 
 - **The hub's state in the Mac's panel.** Done with step 5. The panel shows the accounts of the hub, and says when the hub does not answer.
-- **One link that sets up a new hub and connects the Mac.** We look at this again in step 7, with the move of accounts.
+- **One link that sets up a new hub and connects the Mac.** This waits for step 8. A user first meets a new hub when there are packages to install.
 - **A notice about a new version of the hub.** This is part of step 8.
 
 Nobody else gets the hub before step 8 is done, because an early hub cannot update itself. It says so with `canUpdate: false`.

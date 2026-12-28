@@ -238,6 +238,7 @@ enum HubMoveTexts {
         let name = account ?? String(localized: "An account")
         return switch problem {
         case .couldnotsave: "Headroom could not save where the move is. Check that your disk is not full, then try again."
+        case .changed: "The accounts on this Mac have changed since you chose. Look at the list again, then move them."
         case .couldnotread: "\(name): Headroom could not read everything. Unlock your Keychain, then try again. If that does not help, sign in to the account again."
         case .unreachable: "The hub did not answer."
         case .incomplete: "Not everything arrived at the hub. Try again."

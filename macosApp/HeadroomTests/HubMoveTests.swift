@@ -57,6 +57,11 @@ struct HubMoveTests {
         withExtendedLifetime(keeper) {}
     }
 
+    @Test func theUserHearsThatTheListHasChanged() {
+        let reason = String(localized: HubMoveTexts.reason(.changed, account: nil))
+        #expect(reason.contains("have changed"))
+    }
+
     @Test func onlySomeMovedAccountsNeedANote() {
         #expect(HubMoveTexts.note(Fixtures.moved("a")) == nil)
         for account in [Fixtures.moved("a", wasOnHub: true), Fixtures.moved("a", isUnsure: true), Fixtures.moved("a", keptLinks: ["cursor"])] {
