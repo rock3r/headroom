@@ -1,6 +1,5 @@
 package dev.sebastiano.headroom.data.account
 
-import dev.sebastiano.headroom.auth.AuthException
 import dev.sebastiano.headroom.model.Account
 import dev.sebastiano.headroom.model.AccountState
 import dev.sebastiano.headroom.model.AskOutcome
@@ -26,7 +25,6 @@ import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
-import kotlinx.io.IOException
 
 /**
  * The resets of the signed-in accounts. Their availability comes from the last sync, which reads it
@@ -91,9 +89,9 @@ public class SyncedResetProvider(
         // Another reset must wait until this one is settled.
         if (open != null && open.key != key) return RedeemOutcome.Unconfirmed
         val credentials =
-            when (val found = credentialsOf(account)) {
-                is Credentials.Ready -> found.value
-                is Credentials.Missing ->
+            when (val found = fetcher.resetCredentials(account)) {
+                is ResetCredentials.Ready -> found.value
+                is ResetCredentials.Missing ->
                     return if (open == null) found.outcome else stillOpen(found.outcome)
             }
         if (open != null) return sendAgain(redeemer, credentials, open)
@@ -168,9 +166,10 @@ public class SyncedResetProvider(
         // Without a credential the status cannot be read, so the attempt stays unconfirmed and
         // keeps its key.
         val outcome =
-            when (val credentials = credentialsOf(account)) {
-                is Credentials.Ready -> redeemer.check(credentials.value, target, attemptKey.value)
-                is Credentials.Missing -> RedeemOutcome.Unconfirmed
+            when (val credentials = fetcher.resetCredentials(account)) {
+                is ResetCredentials.Ready ->
+                    redeemer.check(credentials.value, target, attemptKey.value)
+                is ResetCredentials.Missing -> RedeemOutcome.Unconfirmed
             }
         if (outcome is RedeemOutcome.Success) attempts.markUsed(attemptKey.value)
         log.debug(
@@ -185,9 +184,9 @@ public class SyncedResetProvider(
             clients.asker(account.provider)?.takeIf { redeems(account) }
                 ?: return AskOutcome.Unsupported
         val outcome =
-            when (val credentials = credentialsOf(account)) {
-                is Credentials.Ready -> asker.ask(credentials.value)
-                is Credentials.Missing ->
+            when (val credentials = fetcher.resetCredentials(account)) {
+                is ResetCredentials.Ready -> asker.ask(credentials.value)
+                is ResetCredentials.Missing ->
                     when (val missing = credentials.outcome) {
                         is RedeemOutcome.Failed -> AskOutcome.Failed(missing.kind)
                         else -> AskOutcome.Failed(QuotaErrorKind.Auth)
@@ -201,32 +200,4 @@ public class SyncedResetProvider(
 
     /** Redeems, checks and asks only run for the providers whose resets Headroom can use. */
     private fun redeems(account: Account): Boolean = account.provider.canRedeemResets()
-
-    private suspend fun credentialsOf(account: Account): Credentials =
-        try {
-            Credentials.Ready(fetcher.providerCredentials(account))
-        } catch (failure: AuthException) {
-            Credentials.Missing(failure.toOutcome())
-        } catch (_: IOException) {
-            Credentials.Missing(RedeemOutcome.Failed(QuotaErrorKind.Unknown))
-        }
-
-    private fun AuthException.toOutcome(): RedeemOutcome =
-        when (this) {
-            is AuthException.Network,
-            is AuthException.TimedOut -> RedeemOutcome.Failed(QuotaErrorKind.Network)
-            is AuthException.Rejected ->
-                if (requiresSignIn) RedeemOutcome.SignInAgain
-                else RedeemOutcome.Failed(QuotaErrorKind.Unknown)
-            is AuthException.NotSignedIn,
-            is AuthException.SignInExpired,
-            is AuthException.SignInFailed -> RedeemOutcome.SignInAgain
-            is AuthException.InvalidResponse -> RedeemOutcome.Failed(QuotaErrorKind.Parse)
-        }
-
-    private sealed interface Credentials {
-        data class Ready(val value: ProviderCredentials) : Credentials
-
-        data class Missing(val outcome: RedeemOutcome) : Credentials
-    }
 }

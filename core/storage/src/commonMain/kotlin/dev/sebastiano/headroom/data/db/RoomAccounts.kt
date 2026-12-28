@@ -4,6 +4,7 @@ import dev.sebastiano.headroom.data.AccountsRepository
 import dev.sebastiano.headroom.model.Account
 import dev.sebastiano.headroom.model.HistoryRetention
 import dev.sebastiano.headroom.model.QuotaResult
+import dev.sebastiano.headroom.model.ResetEventLog
 import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineScope
 
@@ -19,3 +20,7 @@ public fun roomAccounts(
     scope: CoroutineScope,
     retention: suspend () -> HistoryRetention = { HistoryRetention.LongTerm },
 ): AccountsRepository = RoomQuotaRepository(quotas, order, fetch, clock, scope, retention)
+
+/** The reset history in such a database. */
+public fun roomResetEvents(quotas: QuotaDao, clock: () -> Instant): ResetEventLog =
+    RoomResetEventLog(quotas, clock)

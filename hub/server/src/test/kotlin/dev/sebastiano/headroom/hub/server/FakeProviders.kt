@@ -25,6 +25,7 @@ internal class FakeProviders {
     @Volatile var isCopilotApproved = false
     @Volatile var beforeAnswer: suspend () -> Unit = {}
     @Volatile var quotaError: QuotaErrorKind? = null
+    @Volatile var resets: ResetClients = ResetClients.None
 
     val access: ProviderAccess
         get() {
@@ -34,7 +35,7 @@ internal class FakeProviders {
                 methods,
                 methods.refreshers,
                 QuotaFetchers(fetchers),
-                ResetClients.None,
+                resets,
             )
         }
 

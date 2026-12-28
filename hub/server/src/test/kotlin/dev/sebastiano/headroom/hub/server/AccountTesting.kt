@@ -5,6 +5,7 @@ import dev.sebastiano.headroom.auth.CredentialKind
 import dev.sebastiano.headroom.auth.StoredCredential
 import dev.sebastiano.headroom.auth.TokenRefresher
 import dev.sebastiano.headroom.auth.TokenSet
+import dev.sebastiano.headroom.data.db.roomResetEvents
 import dev.sebastiano.headroom.model.Account
 import dev.sebastiano.headroom.model.AccountState
 import dev.sebastiano.headroom.model.Provider
@@ -12,6 +13,7 @@ import dev.sebastiano.headroom.model.QuotaErrorKind
 import dev.sebastiano.headroom.model.QuotaResult
 import dev.sebastiano.headroom.model.QuotaSnapshot
 import dev.sebastiano.headroom.model.QuotaWindow
+import dev.sebastiano.headroom.model.ResetEvent
 import dev.sebastiano.headroom.model.WindowKind
 import dev.sebastiano.headroom.quota.ProviderCredentials
 import dev.sebastiano.headroom.quota.QuotaFetcher
@@ -19,6 +21,7 @@ import dev.sebastiano.headroom.quota.QuotaFetchers
 import dev.sebastiano.headroom.quota.ResetClients
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
+import kotlinx.coroutines.flow.first
 
 internal const val ACCOUNT = "account-1"
 internal const val REFRESH_TOKEN = "refresh-1"
@@ -65,21 +68,24 @@ internal fun snapshot(fetchedAt: Instant, resetsAt: Instant? = null) =
     )
 
 /** Claude, as far as the hub's tests need it. It gives new tokens and [answer]. */
-internal class FakeClaude(private val now: () -> Instant) : QuotaFetcher, TokenRefresher {
-    override val provider: Provider = Provider.Claude
+internal class FakeClaude(
+    private val now: () -> Instant,
+    override val provider: Provider = Provider.Claude,
+) : QuotaFetcher, TokenRefresher {
     val fetches = mutableListOf<Pair<Instant, String>>()
     var refreshes = 0
     var beforeNewTokens: suspend () -> Unit = {}
-    var answer: suspend () -> QuotaResult = { QuotaResult.Success(snapshot(now())) }
+    var answer: suspend () -> QuotaResult = {
+        QuotaResult.Success(snapshot(now()).copy(provider = provider))
+    }
 
-    val access: ProviderAccess
-        get() =
-            ProviderAccess(
-                AuthMethods(http = { error("No sign-in in this test") }),
-                mapOf(Provider.Claude to this),
-                QuotaFetchers(listOf(this)),
-                ResetClients.None,
-            )
+    fun access(resets: ResetClients = ResetClients.None): ProviderAccess =
+        ProviderAccess(
+            AuthMethods(http = { error("No sign-in in this test") }),
+            mapOf(provider to this),
+            QuotaFetchers(listOf(this)),
+            resets,
+        )
 
     override suspend fun fetch(credentials: ProviderCredentials): QuotaResult {
         fetches += now() to credentials.accessToken
@@ -90,7 +96,7 @@ internal class FakeClaude(private val now: () -> Instant) : QuotaFetcher, TokenR
         refreshes++
         beforeNewTokens()
         return TokenSet(
-            provider = Provider.Claude,
+            provider = provider,
             kind = CredentialKind.OAuth,
             accessToken = "access-new",
             refreshToken = "refresh-new",
@@ -98,3 +104,6 @@ internal class FakeClaude(private val now: () -> Instant) : QuotaFetcher, TokenR
         )
     }
 }
+
+internal suspend fun HubDatabase.events(now: () -> Instant): List<ResetEvent> =
+    roomResetEvents(quotaDao(), now).events(Instant.DISTANT_PAST).first()

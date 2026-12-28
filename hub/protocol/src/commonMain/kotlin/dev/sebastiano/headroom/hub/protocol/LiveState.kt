@@ -42,6 +42,7 @@ public object LiveCapability {
     public const val CHANGE_SETTINGS: String = "changeSettings"
     public const val ADD_ACCOUNT: String = "addAccount"
     public const val SIGN_IN_AGAIN: String = "signInAgain"
+    public const val USE_RESET: String = "useReset"
 }
 
 /**
@@ -75,6 +76,8 @@ public data class LiveState(
  * @property wasInterrupted whether the hub stopped while it renewed this sign-in.
  * @property isUnsure whether this may be the same subscription as another account of the hub.
  * @property can what this device may do with the account: see [LiveCapability].
+ * @property attempts to use a reset, oldest first: those that are not clear, and those of the last
+ *   day.
  */
 @Serializable
 public data class LiveAccount(
@@ -90,6 +93,7 @@ public data class LiveAccount(
     val isUnsure: Boolean = false,
     val isRefreshing: Boolean = false,
     val can: Set<String> = emptySet(),
+    val attempts: List<LiveAttempt> = emptyList(),
 )
 
 /** What the last sync that worked found. */
@@ -151,6 +155,9 @@ public data class LiveResets(
  * @property coversKinds which limits a reset restores, by kind. Null when the provider does not say
  *   it in this way.
  * @property coversWindows which limits a reset restores, by the ID of the window.
+ * @property ticket goes with a request to use one of these resets, so that nobody decides with old
+ *   numbers. Null when the hub would use none now.
+ * @property doubt in place of a ticket when the number of resets may be old.
  */
 @Serializable
 public data class LiveResetPool(
@@ -163,6 +170,8 @@ public data class LiveResetPool(
     val coversKinds: Set<LiveWindowKind>? = null,
     val coversWindows: Set<String> = emptySet(),
     val expiries: List<Long> = emptyList(),
+    val ticket: String? = null,
+    val doubt: LiveDoubt? = null,
 )
 
 /** How much of one window was used over time, oldest first. */

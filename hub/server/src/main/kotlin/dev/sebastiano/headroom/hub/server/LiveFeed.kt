@@ -36,7 +36,7 @@ private class Moment(
 
 /** Gives each paired device the state of the hub, and each change of it. */
 internal class LiveFeed(
-    accounts: HubAccounts,
+    accounts: Flow<List<HubAccount>>,
     settings: StateFlow<LiveSettings>,
     private val devices: KnownDevices,
     firstNumber: Long,
@@ -45,7 +45,7 @@ internal class LiveFeed(
     private val work = CoroutineScope(context + SupervisorJob())
 
     private val moments: StateFlow<Moment?> =
-        combine(accounts.all, settings, ::Pair)
+        combine(accounts, settings, ::Pair)
             .distinctUntilChanged()
             .runningFold(null as Moment?) { last, (all, set) ->
                 Moment(last?.number?.plus(1) ?: firstNumber, all, set)
@@ -71,18 +71,24 @@ internal class LiveFeed(
     private fun Moment.toState() =
         LiveState(
             number = number,
-            accounts = accounts.map { it.toMessage(accountCapabilities) },
+            accounts = accounts.map { it.toMessage(it.capabilities) },
             settings = settings,
             can = hubCapabilities,
         )
 
     companion object {
+        private val HubAccount.capabilities: Set<String>
+            get() =
+                if (canUseResets) accountCapabilities
+                else accountCapabilities - LiveCapability.USE_RESET
+
         val accountCapabilities: Set<String> =
             setOf(
                 LiveCapability.REFRESH,
                 LiveCapability.RENAME,
                 LiveCapability.REMOVE,
                 LiveCapability.SIGN_IN_AGAIN,
+                LiveCapability.USE_RESET,
             )
         val hubCapabilities: Set<String> =
             setOf(
