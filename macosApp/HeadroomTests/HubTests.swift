@@ -74,6 +74,20 @@ struct HubTests {
         for error in ["network", "expired", "differentAccount", "unknown"] { #expect(HubTexts.signInError(error) == nil) }
     }
 
+    @Test func theWindowComesBackWhenTheHubHasTheCursorSignIn() {
+        let none = SignInUiIdle.shared
+        #expect(SignInWindow.isInBrowser(none, cursor: ServiceSignInUiWaiting(url: "https://example.com", opened: 1)))
+        let answers: [any ServiceSignInUi] = [
+            ServiceSignInUiReading.shared, ServiceSignInUiDone.shared,
+            ServiceSignInUiFailed(error: "notRead", otherAccount: nil, expectedAccount: nil),
+        ]
+        for answer in answers {
+            #expect(!SignInWindow.isInBrowser(none, cursor: answer))
+            #expect(SignInWindow.hasAnswer(none, cursor: answer))
+        }
+        #expect(!SignInWindow.hasAnswer(none, cursor: ServiceSignInUiStarting.shared))
+    }
+
     @Test func theNumberLooksAsInTheDashboard() {
         #expect(HubDigits.shown("742", count: 6) == "742")
         #expect(HubDigits.shown("7422", count: 6) == "742 2")
