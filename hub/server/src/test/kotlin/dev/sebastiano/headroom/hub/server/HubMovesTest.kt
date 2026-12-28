@@ -1,5 +1,6 @@
 package dev.sebastiano.headroom.hub.server
 
+import androidx.room3.withWriteTransaction
 import dev.sebastiano.headroom.auth.ZCodeCredential
 import dev.sebastiano.headroom.data.db.AccountEntity
 import dev.sebastiano.headroom.hub.protocol.LiveAttemptAction
@@ -165,6 +166,26 @@ class HubMovesTest {
         assertTrue(accounts.list().isEmpty())
         pass(2.minutes)
         assertNull(sealed())
+    }
+
+    @Test
+    fun `a device cannot be removed in the middle of a commit`() = hub {
+        prepare(account())
+        val held = CompletableDeferred<Unit>()
+        // Both the commit and the removal wait for the database, in this order.
+        val before = scope.async { database.withWriteTransaction { held.await() } }
+        val commit = scope.async { accounts.moves.commit(MAC, MOVE) }
+        val removal = scope.async {
+            database.withWriteTransaction {
+                database.deviceDao().delete(MAC)
+                database.moveDao().byId(MOVE)?.state
+            }
+        }
+        pass(1.seconds)
+        held.complete(Unit)
+        before.await()
+        assertEquals(MoveState.Committed, assertIs<MoveReply.Answer>(commit.await()).answer.state)
+        assertEquals(MoveState.Committed, removal.await())
     }
 
     @Test

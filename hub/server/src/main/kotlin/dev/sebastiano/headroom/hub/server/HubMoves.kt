@@ -52,7 +52,7 @@ internal class HubMoves(
     fun start(scope: CoroutineScope) {
         scope.launch {
             while (true) {
-                turn.withLock { tidy() }
+                turn.withLock { database.withWriteTransaction { tidy() } }
                 delay(1.minutes)
             }
         }
@@ -120,15 +120,18 @@ internal class HubMoves(
 
     /** Runs [block] in one transaction. Nothing of it stays when it refuses the move. */
     private suspend fun own(block: suspend () -> MoveReply): MoveReply = turn.withLock {
-        tidy()
         try {
-            database.withWriteTransaction<MoveReply> { block() }
+            database.withWriteTransaction<MoveReply> {
+                // In the same transaction, so that no device can be removed in between.
+                tidy()
+                block()
+            }
         } catch (refused: MoveRefused) {
             MoveReply.Refused(refused.refusal)
         }
     }
 
-    private suspend fun tidy() = database.withWriteTransaction {
+    private suspend fun tidy() {
         dao.abortOld(before = (clock.now() - LIFETIME).toEpochMilliseconds())
         dao.deleteContents(SecretType.Move.key)
     }
