@@ -63,7 +63,7 @@ class LiveApiTest {
             val account = added.accounts.single()
             assertEquals("zai", account.provider)
             assertEquals(40.0, account.quota?.windows?.single()?.usedPercent)
-            assertEquals(setOf("refresh", "rename", "remove"), account.can)
+            assertEquals(setOf("refresh", "rename", "remove", "signInAgain"), account.can)
 
             val path = HubLivePaths.account(account.id)
             assertEquals(204, owner.call(token, "PATCH", path, json(AccountChange(" Work "))))

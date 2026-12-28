@@ -84,7 +84,8 @@ internal class DashboardAccounts(
         val signIn = signIn(form) ?: return goTo(SIGN_IN)
         val text = form[FIELD].orEmpty()
         val problem =
-            if (text.isBlank()) "This field is empty." else signIns.submit(signIn, text.trim())
+            if (text.isBlank()) "This field is empty."
+            else signIns.submit(signIn, text.trim())?.text(signIn.provider.displayName)
         if (problem == null) goTo(SIGN_IN) else showStep(FieldProblem(FIELD, problem))
     }
 

@@ -110,18 +110,24 @@ internal class LiveApi(
             respond(status)
         }
 
-    /** Runs [answer] when this device is paired and may do this. */
     private suspend fun ApplicationCall.allowed(
         capability: String?,
         answer: suspend (DeviceEntity) -> Unit,
-    ) {
-        val device = token()?.let { devices.signedIn(it) }
-        val all = LiveFeed.accountCapabilities + LiveFeed.hubCapabilities
-        when {
-            device == null -> respond(HttpStatusCode.Unauthorized)
-            device.number != null -> respond(HttpStatusCode.Forbidden)
-            capability != null && capability !in all -> respond(HttpStatusCode.Forbidden)
-            else -> answer(device)
-        }
+    ) = pairedDevice(devices, capability, answer)
+}
+
+/** Runs [answer] when the caller is a paired device and may do this. */
+internal suspend fun ApplicationCall.pairedDevice(
+    devices: KnownDevices,
+    capability: String?,
+    answer: suspend (DeviceEntity) -> Unit,
+) {
+    val device = token()?.let { devices.signedIn(it) }
+    val all = LiveFeed.accountCapabilities + LiveFeed.hubCapabilities
+    when {
+        device == null -> respond(HttpStatusCode.Unauthorized)
+        device.number != null -> respond(HttpStatusCode.Forbidden)
+        capability != null && capability !in all -> respond(HttpStatusCode.Forbidden)
+        else -> answer(device)
     }
 }

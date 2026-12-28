@@ -1,5 +1,6 @@
 package dev.sebastiano.headroom.hub.server
 
+import dev.sebastiano.headroom.hub.protocol.SignInProblem
 import kotlin.time.Duration
 import kotlinx.html.FlowContent
 import kotlinx.html.FormMethod
@@ -149,7 +150,7 @@ private fun MAIN.compare(signIn: ProviderSignIn, step: SignInStep.Compare) {
 }
 
 private fun MAIN.failed(signIn: ProviderSignIn, step: SignInStep.Failed) {
-    p { +step.reason }
+    p { +step.trouble.text(signIn.provider.displayName) }
     div("buttons") {
         val again =
             signIn.accountId?.let { mapOf("id" to it) } ?: mapOf("provider" to signIn.provider.id)
@@ -157,6 +158,27 @@ private fun MAIN.failed(signIn: ProviderSignIn, step: SignInStep.Failed) {
         a(href = "/", classes = "button secondary") { +"Back" }
     }
 }
+
+/** What went wrong at the provider with this [name], for a page. */
+internal fun SignInTrouble.text(name: String): String =
+    when (problem) {
+        SignInProblem.WrongText ->
+            "This is not from the page that you opened here. Copy all of the text again."
+        SignInProblem.NotAKey -> "An API key cannot contain spaces."
+        SignInProblem.KeyRefused -> "$name refused this key."
+        SignInProblem.NoQuota -> "$name did not give the quota for this key."
+        SignInProblem.Network -> "The hub cannot reach $name. Try again."
+        SignInProblem.TooLate -> "Nobody finished the sign-in at $name in time."
+        SignInProblem.Denied -> "$name did not allow the sign-in."
+        SignInProblem.UnsafePage -> "$name sent an address that is not safe."
+        SignInProblem.OtherAccount ->
+            if (otherAccount == null) "This is another $name account. Sign in to the right one."
+            else "This is the account $otherAccount, which the hub has already."
+        SignInProblem.Gone -> "It took too long, or the account was removed."
+        SignInProblem.NotSaved -> "The hub could not save it. Check the disk of its computer."
+        SignInProblem.Refused,
+        SignInProblem.Unknown -> "$name did not accept the sign-in. Start again."
+    }
 
 private fun FlowContent.watchStep(signIn: ProviderSignIn, text: String) =
     watch(

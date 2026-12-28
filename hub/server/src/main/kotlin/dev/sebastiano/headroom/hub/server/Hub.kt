@@ -77,7 +77,11 @@ private constructor(
                         hubModule(
                             about,
                             dashboard,
-                            listOf(DeviceApi(pairing)::install, live::install),
+                            listOf(
+                                DeviceApi(pairing)::install,
+                                live::install,
+                                SignInApi(pairing.known, accounts, signIns)::install,
+                            ),
                         )
                     }
                 opened += AutoCloseable { server.stop() }

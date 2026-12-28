@@ -40,6 +40,8 @@ public object LiveCapability {
     public const val REMOVE: String = "remove"
     public const val SORT_ACCOUNTS: String = "sortAccounts"
     public const val CHANGE_SETTINGS: String = "changeSettings"
+    public const val ADD_ACCOUNT: String = "addAccount"
+    public const val SIGN_IN_AGAIN: String = "signInAgain"
 }
 
 /**
