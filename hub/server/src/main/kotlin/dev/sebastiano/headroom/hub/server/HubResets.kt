@@ -219,7 +219,7 @@ internal class HubResets(
                         snapshot != null &&
                         snapshot.fetchedAt > expiry &&
                         !snapshot.resetsReadFailed
-                if (isUsed && attempt.isGoneFrom(snapshot, now)) dao.setGone(attempt.attemptKey)
+                if (isUsed && attempt.isGoneFrom(snapshot)) dao.setGone(attempt.attemptKey)
                 if (isOver) dao.setExpired(attempt.attemptKey, now.toEpochMilliseconds())
             }
         }

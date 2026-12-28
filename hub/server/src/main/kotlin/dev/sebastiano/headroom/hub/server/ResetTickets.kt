@@ -82,7 +82,7 @@ internal fun HubAccount.permitFor(
     val stillShown =
         attempts
             .filter { it.poolId == pool.id && it.state == LiveAttemptState.Used && !it.isGone }
-            .filterNot { it.isGoneFrom(state.snapshot, now) }
+            .filterNot { it.isGoneFrom(state.snapshot) }
             .maxOfOrNull { Instant.fromEpochMilliseconds(it.changedAt) }
     return when {
         stillShown == null -> ResetPermit.Yes(usedAt = null)
@@ -95,11 +95,11 @@ internal fun HubAccount.permitFor(
  * Whether the provider's list, read after this attempt used its reset, has it no more. A list from
  * before says nothing, and neither do the old resets that a failed read leaves.
  */
-internal fun ResetAttemptEntity.isGoneFrom(snapshot: QuotaSnapshot?, now: Instant): Boolean {
+internal fun ResetAttemptEntity.isGoneFrom(snapshot: QuotaSnapshot?): Boolean {
     val expiry = expiry
-    if (expiry != null && expiry <= now) return true
     val isNewer = snapshot != null && snapshot.fetchedAt.toEpochMilliseconds() > changedAt
     if (!isNewer || snapshot.resetsReadFailed) return false
+    if (expiry != null && expiry <= snapshot.fetchedAt) return true
     val pool = snapshot.resets?.pools?.find { it.id == poolId } ?: return true
     val hasFewer = availableBefore?.let { pool.available < it }
     val hasOthers = expiry?.let { gone -> pool.expiries.none { it.isSameExpiryAs(gone) } }

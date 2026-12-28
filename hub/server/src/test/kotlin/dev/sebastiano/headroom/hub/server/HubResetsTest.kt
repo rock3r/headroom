@@ -261,6 +261,19 @@ class HubResetsTest {
     }
 
     @Test
+    fun `an old list gives no ticket when the used reset expires`() = hub {
+        use("k1", assertNotNull(ticket()))
+        resets.canRead = false
+        pass(1.days + 1.hours)
+        assertEquals(2, pool().available)
+        assertNotNull(assertNotNull(ticket()).usedAt)
+        resets.canRead = true
+        accounts.repository.refresh(ACCOUNT)
+        assertEquals(1, pool().available)
+        assertNull(assertNotNull(ticket()).usedAt)
+    }
+
+    @Test
     fun `an attempt that is not clear closes when its reset has expired`() = hub {
         resets.answer = { RedeemOutcome.Unconfirmed }
         use("k1", assertNotNull(ticket()))

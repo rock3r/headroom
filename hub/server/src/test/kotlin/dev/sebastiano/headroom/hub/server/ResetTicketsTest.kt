@@ -21,18 +21,26 @@ class ResetTicketsTest {
     @Test
     fun `without a date and a number only a new list that worked shows that a reset is gone`() {
         val used = attempt(expiresAt = null, before = null)
-        assertFalse(used.isGoneFrom(null, now))
-        assertFalse(used.isGoneFrom(list(1, at = START), now))
-        assertFalse(used.isGoneFrom(list(1).copy(resetsReadFailed = true), now))
-        assertTrue(used.isGoneFrom(list(1), now))
+        assertFalse(used.isGoneFrom(null))
+        assertFalse(used.isGoneFrom(list(1, at = START)))
+        assertFalse(used.isGoneFrom(list(1).copy(resetsReadFailed = true)))
+        assertTrue(used.isGoneFrom(list(1)))
     }
 
     @Test
     fun `a new reset does not hide that the used one is gone`() {
         val used = attempt(expiresAt = tomorrow, before = 1)
-        assertFalse(used.isGoneFrom(list(1, tomorrow + 20.seconds), now))
-        assertTrue(used.isGoneFrom(list(1, START + 9.days), now))
-        assertTrue(used.isGoneFrom(list(1, tomorrow), tomorrow))
+        assertFalse(used.isGoneFrom(list(1, tomorrow + 20.seconds)))
+        assertTrue(used.isGoneFrom(list(1, START + 9.days)))
+    }
+
+    @Test
+    fun `an expired reset is gone only from a list that was read later`() {
+        val used = attempt(expiresAt = tomorrow, before = 2)
+        val later = tomorrow + 5.minutes
+        assertFalse(used.isGoneFrom(list(2, tomorrow, at = now)))
+        assertFalse(used.isGoneFrom(list(2, tomorrow, at = later).copy(resetsReadFailed = true)))
+        assertTrue(used.isGoneFrom(list(2, START + 9.days, at = later)))
     }
 
     @Test
