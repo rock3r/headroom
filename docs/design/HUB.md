@@ -91,12 +91,12 @@ All of these need a device token, except `POST /v1/pair`.
 | `GET /v1/events` | The state, and each change to it, as SSE |
 | `GET /v1/notices?after={number}` | Messages that the user must not miss |
 | `POST /v1/refresh` | Sync one account or all. Only for a refresh that the user asked for |
-| `GET /v1/accounts/{id}/history`, `GET /v1/reset-events` | Usage history, and used or expired resets |
+| `GET /v1/accounts/{id}/history?window={id}`, `GET /v1/reset-events` | Usage history of one limit, and used or expired resets |
 | `PATCH`, `DELETE /v1/accounts/{id}`, `PUT /v1/accounts/order` | Rename, remove and sort accounts |
 | `PUT /v1/accounts/{id}/resets/attempts/{key}` | Use a reset |
 | `POST …/attempts/{key}/check`, `/retry`, `/close` | Deal with an unconfirmed attempt |
 | `PUT /v1/accounts/{id}/resets/asks/{key}` | Ask Z.AI for another reset |
-| `GET`, `PUT /v1/settings` | Automatic resets, sync interval and history length |
+| `PATCH /v1/settings` | Automatic resets, sync interval and history length. The state holds the current values |
 | `POST /v1/sign-ins`, then `/{id}/…` | Sign in to a provider |
 | `PUT /v1/moves/{id}`, then `/commit`, `/abort` | Move accounts to the hub |
 

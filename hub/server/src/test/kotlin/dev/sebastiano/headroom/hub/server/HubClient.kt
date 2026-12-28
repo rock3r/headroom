@@ -7,6 +7,7 @@ import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.security.cert.X509Certificate
+import java.util.stream.Stream
 import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLEngine
 import javax.net.ssl.X509ExtendedTrustManager
@@ -57,6 +58,23 @@ internal class HubClient(private val port: Int, private val host: String? = null
 
     fun delete(path: String, vararg headers: Pair<String, String>): HttpResponse<String> =
         send(path, headers.toMap()) { DELETE() }
+
+    fun sendJson(
+        method: String,
+        path: String,
+        json: String,
+        vararg headers: Pair<String, String>,
+    ): HttpResponse<String> =
+        send(path, mapOf("Content-Type" to "application/json") + headers) {
+            method(method, HttpRequest.BodyPublishers.ofString(json))
+        }
+
+    /** The lines of an answer that does not end by itself. */
+    fun lines(path: String, vararg headers: Pair<String, String>): HttpResponse<Stream<String>> {
+        val request = HttpRequest.newBuilder(URI("https://127.0.0.1:$port$path"))
+        headers.forEach { (name, value) -> request.header(name, value) }
+        return http.send(request.build(), HttpResponse.BodyHandlers.ofLines())
+    }
 
     private fun send(
         path: String,

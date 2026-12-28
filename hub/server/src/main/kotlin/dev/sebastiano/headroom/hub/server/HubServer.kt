@@ -11,6 +11,7 @@ import io.ktor.server.engine.sslConnector
 import io.ktor.server.netty.Netty
 import io.ktor.server.netty.NettyApplicationEngine
 import io.ktor.server.response.respondText
+import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.routing
 import java.security.KeyStore
@@ -45,7 +46,12 @@ internal fun hubServer(
     }
 }
 
-internal fun Application.hubModule(about: HubAbout, dashboard: Dashboard, devices: DeviceApi) {
+/** @param apis what the apps call. */
+internal fun Application.hubModule(
+    about: HubAbout,
+    dashboard: Dashboard,
+    apis: List<(Route) -> Unit>,
+) {
     val hello =
         HubJson.encodeToString(
             HubHello(
@@ -59,7 +65,7 @@ internal fun Application.hubModule(about: HubAbout, dashboard: Dashboard, device
         )
     routing {
         get(HubProtocol.HELLO_PATH) { call.respondText(hello, ContentType.Application.Json) }
-        devices.install(this)
+        apis.forEach { it(this) }
         dashboard.install(this)
     }
 }

@@ -8,6 +8,7 @@ import dev.sebastiano.headroom.auth.StoredCredential
 import dev.sebastiano.headroom.auth.TokenSet
 import dev.sebastiano.headroom.data.db.AccountEntity
 import dev.sebastiano.headroom.data.db.AccountOrderDao
+import kotlinx.coroutines.flow.Flow
 
 /** What the user says when the hub cannot know if a sign-in is for one of its accounts. */
 internal enum class SameAccount {
@@ -49,6 +50,13 @@ internal data class KnownAccount(
         get() = nickname ?: label
 }
 
+/** What the hub knows about a sign-in without decrypting it: see [CredentialEntity]. */
+internal data class CredentialMarks(
+    val id: String,
+    val unsure: Boolean,
+    val refreshing: Boolean,
+)
+
 internal sealed interface SavedSignIn {
     class Done(val accountId: String, val isNew: Boolean) : SavedSignIn
 
@@ -72,7 +80,8 @@ internal interface SignInDao : AccountOrderDao, CredentialDao {
     )
     suspend fun known(provider: String): List<KnownAccount>
 
-    @Query("SELECT id FROM credentials WHERE unsure = 1") suspend fun unsureIds(): List<String>
+    @Query("SELECT id, unsure, refreshing FROM credentials")
+    fun observeMarks(): Flow<List<CredentialMarks>>
 
     @Query("UPDATE credentials SET unsure = 0 WHERE id = :id") suspend fun setSure(id: String)
 
