@@ -15,6 +15,7 @@ import dev.sebastiano.headroom.hub.protocol.LiveSettings
 import dev.sebastiano.headroom.model.AccountState
 import dev.sebastiano.headroom.model.Provider
 import dev.sebastiano.headroom.model.QuotaSnapshot
+import dev.sebastiano.headroom.quota.KtorQuotaHttpClient
 import dev.sebastiano.headroom.quota.QuotaFetchers
 import dev.sebastiano.headroom.quota.ResetClients
 import java.util.UUID
@@ -55,7 +56,7 @@ internal class ProviderAccess(
                 methods,
                 methods.refreshers,
                 QuotaFetchers.create(),
-                ResetClients.create(),
+                ResetClients.create(DatedHttpClient(KtorQuotaHttpClient())),
             )
         }
     }
@@ -130,6 +131,7 @@ internal class HubAccounts(
     fun start() {
         sync.start(work)
         resets.start()
+        automatic.start(work)
     }
 
     /** All accounts, now and after each change. */
@@ -142,15 +144,30 @@ internal class HubAccounts(
             )
             .distinctUntilChanged()
 
+    private val resetAccounts =
+        ResetAccounts(all, ::list, repository::refresh, fetcher::resetCredentials)
+
     val resets: HubResets =
         HubResets(
             database.resetAttemptDao(),
             roomResetEvents(database.quotaDao(), clock::now),
             providers.resets,
-            ResetAccounts(all, ::list, repository::refresh, fetcher::resetCredentials),
+            resetAccounts,
             clock,
             work,
             requests = refreshes,
+        )
+
+    val notices: HubNotices = HubNotices(database.noticeDao(), clock)
+
+    private val automatic =
+        HubAutoResets(
+            database.resetAttemptDao(),
+            resets,
+            resetAccounts,
+            settings,
+            ResetTeller(database.resetAttemptDao(), notices, ::list, clock),
+            clock,
         )
 
     suspend fun list(): List<HubAccount> =

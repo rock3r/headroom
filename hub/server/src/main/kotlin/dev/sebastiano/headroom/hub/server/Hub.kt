@@ -65,7 +65,13 @@ private constructor(
                 val pairing = Pairing(database.deviceDao(), clock)
                 val firstNumber = firstStateNumber(database.hubDao(), clock)
                 val feed =
-                    LiveFeed(accounts.resets.all, settings.values, pairing.known, firstNumber)
+                    LiveFeed(
+                        accounts.resets.all,
+                        settings.values,
+                        accounts.notices.last,
+                        pairing.known,
+                        firstNumber,
+                    )
                 val live = LiveApi(pairing.known, accounts, settings, feed)
                 val guard = DashboardGuard(access, config.addresses)
                 val devices = DashboardDevices(about, guard, pairing, config::linkHosts)

@@ -4,8 +4,10 @@ import dev.sebastiano.headroom.hub.protocol.AccountChange
 import dev.sebastiano.headroom.hub.protocol.AccountOrder
 import dev.sebastiano.headroom.hub.protocol.HubJson
 import dev.sebastiano.headroom.hub.protocol.HubLivePaths
+import dev.sebastiano.headroom.hub.protocol.HubNoticePaths
 import dev.sebastiano.headroom.hub.protocol.LiveError
 import dev.sebastiano.headroom.hub.protocol.LiveHistory
+import dev.sebastiano.headroom.hub.protocol.LiveNotices
 import dev.sebastiano.headroom.hub.protocol.LiveSettings
 import dev.sebastiano.headroom.hub.protocol.LiveState
 import dev.sebastiano.headroom.hub.protocol.RefreshRequest
@@ -43,6 +45,7 @@ class LiveApiTest {
                 "PATCH" to HubLivePaths.account("a"),
                 "DELETE" to HubLivePaths.account("a"),
                 "GET" to HubLivePaths.history("a"),
+                "GET" to HubNoticePaths.NOTICES,
             )
         calls.forEach { (method, path) ->
             assertEquals(401, owner.call("wrong", method, path), path)
@@ -140,7 +143,9 @@ class LiveApiTest {
             token = owner.connect()
             val wrong = json(SettingsChange(syncMinutes = 7))
             assertEquals(400, owner.call(token, "PATCH", HubLivePaths.SETTINGS, wrong))
-            val hourly = json(SettingsChange(syncMinutes = 60))
+            val odd = json(SettingsChange(useResetsMinutes = 1))
+            assertEquals(400, owner.call(token, "PATCH", HubLivePaths.SETTINGS, odd))
+            val hourly = json(SettingsChange(syncMinutes = 60, useResetsMinutes = 30))
             assertEquals(204, owner.call(token, "PATCH", HubLivePaths.SETTINGS, hourly))
             owner.stream(token).use { stream ->
                 last = stream.next { it.settings.syncMinutes == 60 }.number
@@ -149,10 +154,22 @@ class LiveApiTest {
         withHub(temp, providers = providers.access) { hub ->
             Owner(hub, "").stream(token).use { stream ->
                 val state = stream.next { true }
-                assertEquals(LiveSettings(syncMinutes = 60, keepLongHistory = true), state.settings)
+                assertEquals(LiveSettings(60, keepLongHistory = true, 30), state.settings)
                 assertTrue(state.number > last)
             }
         }
+    }
+
+    @Test
+    fun `an app reads the notices after the last one that it knows`() = withOwner { owner ->
+        val token = owner.connect()
+        val path = HubNoticePaths.NOTICES
+        assertEquals(400, owner.call(token, "GET", path))
+        val answer =
+            HubClient(owner.hub.port)
+                .get("$path?${HubNoticePaths.AFTER}=0", "Authorization" to "Bearer $token")
+        assertEquals(200, answer.statusCode())
+        assertEquals(LiveNotices(emptyList()), HubJson.decodeFromString(answer.body()))
     }
 
     @Test
