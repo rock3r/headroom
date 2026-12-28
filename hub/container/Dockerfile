@@ -1,4 +1,4 @@
-# The hub as a container image. README.md in this folder says how to build and run it.
+# The hub as a container image. hub/README.md says how to build and run it.
 # The SQLite library needs glibc, so this cannot be Alpine.
 FROM eclipse-temurin:21-jre-noble
 

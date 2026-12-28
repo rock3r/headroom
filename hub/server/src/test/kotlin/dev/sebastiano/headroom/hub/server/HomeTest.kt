@@ -1,9 +1,14 @@
 package dev.sebastiano.headroom.hub.server
 
+import dev.sebastiano.headroom.model.Provider
 import dev.sebastiano.headroom.model.QuotaErrorKind
+import dev.sebastiano.headroom.model.QuotaSnapshot
+import dev.sebastiano.headroom.model.ResetAvailability
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.time.Duration
 
 class HomeTest {
@@ -47,6 +52,35 @@ class HomeTest {
         assertEquals(keys.size, keys.toSet().size)
         // The key is the first line of what the page asks for.
         assertEquals(emptyList(), keys.filter { '\n' in it })
+    }
+
+    @Test
+    fun `the page changes with the second sign-in that an account needs`() {
+        val snapshot = assertNotNull(fine.state.snapshot)
+        val resets = ResetAvailability(emptyList(), requiresSignIn = true)
+        fun account(provider: Provider, snapshot: QuotaSnapshot) =
+            HubAccount(
+                fine.state.copy(
+                    account = fine.state.account.copy(provider = provider),
+                    snapshot = snapshot,
+                ),
+            )
+        val zai = account(Provider.ZAi, snapshot)
+        val needsZCode = account(Provider.ZAi, snapshot.copy(resets = resets))
+        val needsCursor = account(Provider.Grok, snapshot)
+        val failsCursor =
+            account(Provider.Grok, snapshot.copy(cursorLinked = true, cursorReadFailed = true))
+        val grok = account(Provider.Grok, snapshot.copy(cursorLinked = true))
+        listOf(fine, zai, grok).forEach { assertNull(it.linkOffer) }
+        assertEquals(LinkedService.ZCode, needsZCode.linkOffer?.service)
+        assertEquals(LinkedService.Cursor, needsCursor.linkOffer?.service)
+        val keys =
+            listOf(zai, needsZCode, needsCursor, failsCursor, grok).map {
+                home(listOf(it), listOf(mac), age = 0).key
+            }
+        // The first two are the same account, and so are the last three.
+        assertEquals(2, keys.take(2).toSet().size)
+        assertEquals(3, keys.drop(2).toSet().size)
     }
 
     private fun verdict(vararg accounts: HubAccount, devices: List<DeviceEntity> = listOf(mac)) =

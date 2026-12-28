@@ -80,6 +80,14 @@ internal interface SignInDao : AccountOrderDao, CredentialDao {
     )
     suspend fun known(provider: String): List<KnownAccount>
 
+    /** The accounts of [provider], each with the identity of its linked sign-in. */
+    @Query(
+        "SELECT accounts.id, label, nickname, identity FROM accounts " +
+            "LEFT JOIN credentials ON credentials.id = accounts.id || :suffix " +
+            "WHERE provider = :provider",
+    )
+    suspend fun linked(provider: String, suffix: String): List<KnownAccount>
+
     @Query("SELECT id, unsure, refreshing FROM credentials")
     fun observeMarks(): Flow<List<CredentialMarks>>
 
@@ -109,6 +117,25 @@ internal interface SignInDao : AccountOrderDao, CredentialDao {
             if (signIn.accountId == null) signIn.question(known, owner)
             else SavedSignIn.Another(owner).takeUnless { old != null && signIn.fits(old, owner) }
         return problem ?: write(signIn, old, newId)
+    }
+
+    /**
+     * Saves a second sign-in of the account [FinishedSignIn.accountId]. A new one must be for the
+     * same account of the [service] as before, because an attempt that is not clear belongs to it.
+     */
+    @Transaction
+    suspend fun link(signIn: FinishedSignIn, service: LinkedService): SavedSignIn {
+        if (!signIn.isAllowed()) return SavedSignIn.Gone
+        val known = linked(service.provider.id, service.credentialId(""))
+        val account = known.find { it.id == signIn.accountId } ?: return SavedSignIn.Gone
+        val owner = known.find { it.identity != null && it.identity == signIn.identity }
+        val isOther = owner == null && account.identity != null
+        if (isOther || owner != null && owner.id != account.id) return SavedSignIn.Another(owner)
+        val id = service.credentialId(account.id)
+        val revision = (byId(id)?.revision ?: 0) + 1
+        val sealed = signIn.seal(signIn.tokens.toCredential(id), revision)
+        upsert(CredentialEntity(id, revision, sealed, identity = signIn.identity))
+        return SavedSignIn.Done(account.id, isNew = false)
     }
 
     private suspend fun write(
