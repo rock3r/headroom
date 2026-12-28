@@ -25,6 +25,7 @@ internal class SettlingResets(
     private val scope: CoroutineScope,
     private val clock: () -> Instant,
 ) {
+    private val moves = sources.moves
     private val lock = SynchronizedObject()
     private val usedTimes = mutableMapOf<String, Instant>()
 
@@ -47,9 +48,13 @@ internal class SettlingResets(
             poolId: String,
             attemptKey: ResetAttemptKey,
         ): RedeemOutcome {
-            val sentAt = firstSentAt(attemptKey)
-            return provider.redeem(account, poolId, attemptKey).also {
-                settle(poolId, attemptKey, sentAt, it)
+            if (moves.isHeld(account.provider)) return RedeemOutcome.Cooldown
+            // The history is part of it: a move must not miss a reset that was just used.
+            return moves.gate.pass({ RedeemOutcome.Cooldown }) {
+                val sentAt = firstSentAt(attemptKey)
+                provider.redeem(account, poolId, attemptKey).also {
+                    settle(poolId, attemptKey, sentAt, it)
+                }
             }
         }
 
@@ -67,17 +72,22 @@ internal class SettlingResets(
             account: Account,
             poolId: String,
             attemptKey: ResetAttemptKey,
-        ): RedeemOutcome {
-            val sentAt = firstSentAt(attemptKey)
-            return provider.check(account, poolId, attemptKey).also {
-                settle(poolId, attemptKey, sentAt, it)
+        ): RedeemOutcome =
+            moves.gate.pass({ RedeemOutcome.Unconfirmed }) {
+                val sentAt = firstSentAt(attemptKey)
+                provider.check(account, poolId, attemptKey).also {
+                    settle(poolId, attemptKey, sentAt, it)
+                }
+            }
+
+        override suspend fun askForMore(account: Account): AskOutcome {
+            if (moves.isHeld(account.provider)) return AskOutcome.Throttled
+            return moves.gate.pass({ AskOutcome.Throttled }) {
+                provider.askForMore(account).also { outcome ->
+                    if (outcome is AskOutcome.Granted) sources.refresh(account.id)
+                }
             }
         }
-
-        override suspend fun askForMore(account: Account): AskOutcome =
-            provider.askForMore(account).also { outcome ->
-                if (outcome is AskOutcome.Granted) sources.refresh(account.id)
-            }
 
         private suspend fun settle(
             poolId: String,

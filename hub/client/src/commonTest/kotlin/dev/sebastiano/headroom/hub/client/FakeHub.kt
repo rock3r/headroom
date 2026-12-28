@@ -167,6 +167,15 @@ internal class FakeHub : HubConnector {
             return HubAnswer.Ok(HubResetAnswer.Refused(ResetRefusalReason.Busy))
         }
 
+        override suspend fun move(
+            token: String,
+            request: HubMoveRequest,
+        ): HubAnswer<HubMoveAnswer> {
+            call("move")
+            assertEquals(TOKEN, token)
+            return HubAnswer.Ok(HubMoveAnswer.NotThere)
+        }
+
         override suspend fun notices(token: String, after: Long): HubAnswer<LiveNotices> {
             call("notices")
             assertEquals(TOKEN, token)

@@ -23,7 +23,12 @@ import okio.IOException
 import okio.Path
 
 /** Connecting to a hub of the user's own, and leaving it again. */
-public class HeadroomHub internal constructor(link: HubLink, private val scope: CoroutineScope) {
+public class HeadroomHub
+internal constructor(
+    link: HubLink,
+    private val scope: CoroutineScope,
+    private val moves: MoveKeeper = MoveKeeper(),
+) {
     private val controller = link.controller
     private val live = link.live
 
@@ -123,7 +128,10 @@ public class HeadroomHub internal constructor(link: HubLink, private val scope: 
         controller.check(quietly = true)
     }
 
+    /** It does nothing while accounts are on their way to the hub: see [HeadroomMoves]. */
     public fun leave() {
+        val phase = moves.current.value?.phase
+        if (phase == MovePhase.Preparing || phase == MovePhase.CommitPending) return
         controller.leave()
     }
 }

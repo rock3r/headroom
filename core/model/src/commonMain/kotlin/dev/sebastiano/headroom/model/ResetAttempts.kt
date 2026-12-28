@@ -96,6 +96,10 @@ public class ResetAttempts(
             }
         }
 
+    /** Every attempt of the account that still counts, settled or not. */
+    public fun of(accountId: String): List<ResetAttempt> =
+        synchronized(lock) { current().filter { it.accountId == accountId } }
+
     /** Saves an attempt that is about to be sent. When this is false, it must not be sent. */
     public fun start(attempt: ResetAttempt): Boolean =
         synchronized(lock) {

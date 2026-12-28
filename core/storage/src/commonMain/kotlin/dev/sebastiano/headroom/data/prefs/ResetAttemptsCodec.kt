@@ -16,13 +16,17 @@ public object ResetAttemptsCodec {
         json.encodeToString(attempts.map(::StoredAttempt))
 
     /** Text that cannot be read gives no attempts. */
-    public fun decode(text: String): List<ResetAttempt> =
+    public fun decode(text: String): List<ResetAttempt> = read(text).orEmpty()
+
+    public fun canDecode(text: String): Boolean = read(text) != null
+
+    private fun read(text: String): List<ResetAttempt>? =
         try {
             json.decodeFromString<List<StoredAttempt>>(text).map(StoredAttempt::toDomain)
         } catch (_: SerializationException) {
-            emptyList()
+            null
         } catch (_: IllegalArgumentException) {
-            emptyList()
+            null
         }
 
     /** Headroom 1.6 and older saved only the first four fields. */

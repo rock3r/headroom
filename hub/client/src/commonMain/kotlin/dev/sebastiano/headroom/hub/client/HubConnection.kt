@@ -51,6 +51,9 @@ public interface HubConnection : AutoCloseable {
     /** The hub talks to the provider before it answers, so this can take a while. */
     public suspend fun reset(token: String, request: HubResetRequest): HubAnswer<HubResetAnswer>
 
+    /** Only [HubAnswer.Ok] says where a move is. */
+    public suspend fun move(token: String, request: HubMoveRequest): HubAnswer<HubMoveAnswer>
+
     /** The notices after the one with the number [after]. */
     public suspend fun notices(token: String, after: Long): HubAnswer<LiveNotices>
 

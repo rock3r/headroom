@@ -94,6 +94,15 @@ public class HubLive(
         reset(it, request)
     }
 
+    /** @return null when the hub cannot be found. Nothing was sent then. */
+    public suspend fun move(request: HubMoveRequest): HubAnswer<HubMoveAnswer>? = ask {
+        move(it, request)
+    }
+
+    /** The hub that this app is connected to now, whether it answers or not. */
+    public val pairedHubId: String?
+        get() = paired.hub.value?.hubId
+
     /** The notices after the one with the number [after], or null when the hub did not say them. */
     public suspend fun notices(after: Long): LiveNotices? =
         (ask { notices(it, after) } as? HubAnswer.Ok)?.value

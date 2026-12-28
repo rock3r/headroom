@@ -34,6 +34,19 @@ public class SecureTokenStore(private val values: SecureValueStore) : TokenStore
         read(accountId)
     }
 
+    /**
+     * As [load], for an account that is about to be given away.
+     *
+     * @throws IOException when there should be a credential, and it cannot be read.
+     */
+    internal suspend fun loadForSure(accountId: String): StoredCredential? = mutex.withLock {
+        read(accountId).also {
+            if (it == null && values.read(revisionKey(accountId)) != null) {
+                throw IOException("Could not read the sign-in from the keychain")
+            }
+        }
+    }
+
     override suspend fun save(
         credential: StoredCredential,
         expectedRevision: Long?,

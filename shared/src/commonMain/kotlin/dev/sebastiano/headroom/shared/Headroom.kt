@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
+import kotlinx.io.IOException
 
 /** What Headroom is built from. The iOS opener passes the real ones; tests pass fakes. */
 internal class HeadroomParts(
@@ -51,6 +52,9 @@ internal class HeadroomParts(
     val zone: () -> TimeZone = TimeZone::currentSystemDefault,
     /** Where the stats and history chart maths runs: off the main thread. */
     val compute: CoroutineDispatcher = Dispatchers.Default,
+    /** All that a hub needs to go on with the accounts. */
+    val records: AccountRecords = NoRecords,
+    val moveStore: MoveStore = ForgetfulMoveStore(),
     val openHub: (CoroutineScope) -> HubLink = { scope ->
         HubLink(NetworkHubConnector(), ForgetfulHubMemory(), ForgetfulHubState(), scope)
     },
@@ -68,16 +72,19 @@ internal class HeadroomParts(
 public class Headroom
 internal constructor(parts: HeadroomParts, private val scope: CoroutineScope) {
     private val clock = parts.clock
+    /** Before all else: it says whether the app may use its own sign-ins. */
+    private val moveKeeper = MoveKeeper(parts.moveStore)
     private val hubLink = parts.openHub(scope)
     private val settingsRepository = HubOrOwnSettings(parts.settings, hubLink.live)
     private val sources =
         Sources(
-            parts.repository,
+            GatedAccounts(parts.repository, moveKeeper),
             parts.resetEvents,
             clock,
             parts.zone,
             settingsRepository,
             HubAccounts(hubLink.live, scope),
+            moveKeeper,
         )
     private val signInManager =
         SignInManager(parts.tokenStore, parts.repository, fetchers = parts.quotaFetchers)
@@ -94,9 +101,9 @@ internal constructor(parts: HeadroomParts, private val scope: CoroutineScope) {
                 steps = parts.signInSteps,
                 scope = scope,
                 completeAgain = { accountId, tokens ->
-                    signInManager.reauthenticate(accountId, tokens)
+                    unlessMoving { signInManager.reauthenticate(accountId, tokens) }
                 },
-                complete = { tokens -> signInManager.complete(tokens) },
+                complete = { tokens -> unlessMoving { signInManager.complete(tokens) } },
             ),
             scope,
         )
@@ -122,12 +129,12 @@ internal constructor(parts: HeadroomParts, private val scope: CoroutineScope) {
             clock = clock,
             startZCode = parts.startZCode,
             saveZCode = { accountId, tokens ->
-                signInManager.signInToZCode(accountId, tokens)
+                unlessMoving { signInManager.signInToZCode(accountId, tokens) }
                 sources.refresh(accountId)
             },
             startCursor = parts.startCursor,
             saveCursor = { accountId, tokens ->
-                signInManager.signInToCursor(accountId, tokens)
+                unlessMoving { signInManager.signInToCursor(accountId, tokens) }
                 sources.refresh(accountId)
             },
             onHub = { service ->
@@ -145,7 +152,27 @@ internal constructor(parts: HeadroomParts, private val scope: CoroutineScope) {
     public val horizon: HeadroomHorizon = HeadroomHorizon(sources, scope, clock)
 
     /** The user's own hub. While there is one, it has the accounts, and this app shows them. */
-    public val hub: HeadroomHub = HeadroomHub(hubLink, scope)
+    public val hub: HeadroomHub = HeadroomHub(hubLink, scope, moveKeeper)
+
+    /** Gives the accounts of this app to the hub. */
+    public val moves: HeadroomMoves =
+        HeadroomMoves(
+            AccountMover(
+                moveKeeper,
+                MoverParts(
+                    parts.repository,
+                    MoveExport(parts.records, clock),
+                    LeavingAccounts(parts.repository, parts.alerts, signInManager::signOut),
+                    parts.compute,
+                ),
+                hubLink.live,
+                scope,
+            ),
+            moveKeeper,
+            parts.repository,
+            hubLink.live,
+            scope,
+        )
 
     public val notifications: HeadroomNotifications =
         HeadroomNotifications(sources, settingsRepository, parts.alerts, clock, parts.zone)
@@ -204,6 +231,13 @@ internal constructor(parts: HeadroomParts, private val scope: CoroutineScope) {
                 )
             }
             .distinctUntilChanged()
+
+    /** A sign-in that was started before a move must not add or change an account during it. */
+    private suspend fun <T> unlessMoving(signIn: suspend () -> T): T =
+        moveKeeper.gate.pass(
+            { throw IOException("The accounts are on their way to a hub") },
+            signIn,
+        )
 
     private fun ticks(): Flow<Instant> = flow {
         while (true) {
