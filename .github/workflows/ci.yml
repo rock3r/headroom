@@ -269,8 +269,10 @@ jobs:
           ./gradlew :app:pixel9api37DebugAndroidTest
           -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
 
+      # Only on main, where every branch can read it. A copy from a pull request takes more than 2 GB
+      # of the 10 GB for all caches, and GitHub then removes the Gradle caches.
       - name: Save emulator and API 37 system image
-        if: always() && steps.gmd-cache.outputs.cache-hit != 'true'
+        if: always() && github.ref == 'refs/heads/main' && steps.gmd-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: |
