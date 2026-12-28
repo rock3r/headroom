@@ -1,0 +1,32 @@
+# README.md in this folder says how to use this file.
+name: headroom-hub
+
+services:
+  hub:
+    image: headroom-hub
+    pull_policy: never
+    restart: unless-stopped
+    # Your own user, so that the hub can read the key and write the data.
+    user: "${HUB_USER:-1000:1000}"
+    ports:
+      # Only on this address. Do not forward the port from your router.
+      - "${HUB_ADDRESS:?Set HUB_ADDRESS in the .env file}:8750:8750"
+    environment:
+      # The container does not know the address of its computer.
+      HEADROOM_HUB_ADDRESSES: "${HUB_ADDRESS},${HUB_NAMES:-}"
+    volumes:
+      - ./data:/data
+    secrets:
+      - headroom-hub-key
+    # The hub finishes a request to a provider before it stops.
+    stop_grace_period: 20s
+    read_only: true
+    tmpfs:
+      # Java loads the SQLite library from here.
+      - /tmp:exec,mode=1777
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+secrets:
+  headroom-hub-key:
+    file: ./key/headroom-hub-key
