@@ -145,9 +145,8 @@ class ProviderSignInTest {
         val page = owner.get(SIGN_IN).body()
         assertContains(page, "ABCD-1234")
         assertContains(page, "https://github.com/login/device")
-        val before = owner.state("$SIGN_IN?")
         providers.isCopilotApproved = true
-        waitUntil { owner.state("$SIGN_IN?") != before }
+        waitUntil { owner.state("$SIGN_IN?").endsWith("Done") }
         assertEquals("/?account-added", owner.get(SIGN_IN).location())
     }
 
@@ -246,7 +245,8 @@ class ProviderSignInTest {
 
     private fun Owner.addCopilot() {
         start("copilot")
-        waitUntil { !state("$SIGN_IN?").endsWith("TypeCode") }
+        val ends = listOf("Done", "Compare")
+        waitUntil { ends.any(state("$SIGN_IN?")::endsWith) }
         if (state("$SIGN_IN?").endsWith("Done")) get(SIGN_IN)
     }
 
