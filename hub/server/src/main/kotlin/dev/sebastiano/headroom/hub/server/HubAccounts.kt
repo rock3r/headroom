@@ -156,6 +156,9 @@ internal class HubAccounts(
             requests = refreshes,
         )
 
+    val asks: HubAsks =
+        HubAsks(database.resetAskDao(), providers.resets, resetAccounts, clock, refreshes)
+
     val notices: HubNotices = HubNotices(database.noticeDao(), clock)
 
     private val automatic =

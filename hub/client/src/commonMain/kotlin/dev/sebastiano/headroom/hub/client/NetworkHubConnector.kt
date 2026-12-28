@@ -201,7 +201,14 @@ internal class NetworkHubConnection(
             HttpStatusCode.Forbidden,
             HttpStatusCode.NotFound ->
                 HubAnswer.Ok(HubResetAnswer.Refused(ResetRefusalReason.Unknown))
-            else -> answer(response) { HubResetAnswer.Attempt(HubJson.decodeFromString(it)) }
+            else ->
+                answer(response) {
+                    if (request is HubResetRequest.Ask) {
+                        HubResetAnswer.Asked(HubJson.decodeFromString(it))
+                    } else {
+                        HubResetAnswer.Attempt(HubJson.decodeFromString(it))
+                    }
+                }
         }
     }
 
@@ -331,6 +338,10 @@ private fun HttpRequestBuilder.describe(request: HubResetRequest) {
         is HubResetRequest.Settle -> {
             method = HttpMethod.Post
             url.encodedPath = "$attempt/${request.action}"
+        }
+        is HubResetRequest.Ask -> {
+            method = HttpMethod.Put
+            url.encodedPath = HubResetPaths.ask(request.accountId, request.key)
         }
     }
 }

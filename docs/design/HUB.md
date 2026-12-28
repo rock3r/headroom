@@ -1,6 +1,6 @@
 # Headroom Hub: design of milestone 1
 
-**Status:** in progress, 2026-12-28. Steps 1 to 5 of the [order of work](#order-of-work) are done. Step 6 is done except for asking Z.AI for another reset. The Hub page is not in released Mac apps yet, because there is no released hub.
+**Status:** in progress, 2026-12-28. Steps 1 to 5 of the [order of work](#order-of-work) are done. Step 6 is done, except that a ZCode or Cursor sign-in cannot start in the Mac app yet. The Hub page is not in released Mac apps yet, because there is no released hub.
 The product decisions are in the epic, [rock3r/headroom#122](https://github.com/rock3r/headroom/issues/122). This document says how to build its first milestone.
 
 Milestone 1 is a hub on Linux that owns the accounts, reads the quotas and uses the resets, and a Mac app that connects to it over the local network or Tailscale.
@@ -343,7 +343,14 @@ The hub runs one scheduler. It looks once a minute, and at once after a change o
 
 ### Asking Z.AI for another reset
 
-This is not built yet. These requests get keys too. The hub saves the key for Z.AI and the time of the next allowed request, which today are only in memory. The hub never asks by itself.
+The hub asks only when the user asks for it in an app. It never asks by itself.
+
+- The app sends a new random key for each decision of the user. The same key again gives the same answer, and Z.AI gets no second request.
+- The hub saves the key before the request goes out. When the answer is lost, or Z.AI has a failure that may pass, the next request has the same key for Z.AI.
+- The hub saves when the next request may go out. Before that time it answers "not yet" itself, for every device, also after a restart.
+- One account has one request at a time. Another device gets the answer that the hub is busy.
+- After Z.AI has given a reset, the hub syncs the account.
+- An account has the capability `askForReset` when its ZCode sign-in works. An app without this capability does not show the button.
 
 ### In the app
 
@@ -454,7 +461,7 @@ If the hub cannot be reached, the app leaves anyway, and tells the user to remov
 - The app uses a reset of a hub's account through the hub, with the ticket that belongs to the numbers on the screen. When the resets have changed since, it shows the new ones and asks the user again.
 - When the hub gives no answer to such a request, the app sends the same request again. The hub knows the key, so this uses no second reset. An unclear attempt is on the hub, so every device shows it. The user can check it also when no reset is left.
 - The app says what automatic use did, from the hub's notices. It starts with the first notice after pairing.
-- Asking Z.AI for another reset is not possible on a hub yet.
+- The user can ask Z.AI for another reset. The hub sends the request.
 - The app keeps the last state on disk, without secrets. When the hub is unreachable, it shows these numbers with their age.
 - Alerts, the order of windows and the appearance stay on each Mac. Account names, account order, automatic resets and history length belong to the hub.
 - `Info.plist` gets `NSLocalNetworkUsageDescription`, which it does not have today. macOS shows this text when it asks the user to allow access to the local network.

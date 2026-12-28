@@ -2,6 +2,8 @@ package dev.sebastiano.headroom.hub.client
 
 import dev.sebastiano.headroom.hub.protocol.HubAddress
 import dev.sebastiano.headroom.hub.protocol.HubJson
+import dev.sebastiano.headroom.hub.protocol.LiveAsk
+import dev.sebastiano.headroom.hub.protocol.LiveAskAnswer
 import dev.sebastiano.headroom.hub.protocol.LiveAttempt
 import dev.sebastiano.headroom.hub.protocol.LiveAttemptAction
 import dev.sebastiano.headroom.hub.protocol.LiveAttemptState
@@ -109,6 +111,19 @@ class NetworkHubConnectionTest {
             listOf("PUT $path", "POST $path/check", "POST $path/retry", "POST $path/close"),
             seen,
         )
+    }
+
+    @Test
+    fun `the hub asks for another reset`() = runTest {
+        val seen = mutableListOf<String>()
+        val connection = connection { request ->
+            seen += "${request.method.value} ${request.url.encodedPath}"
+            respond("""{"answer":"notYet","retryAt":5}""")
+        }
+        val answer = connection.use { it.reset("token", HubResetRequest.Ask("a", "k")) }
+        val ask = LiveAsk(LiveAskAnswer.NotYet, retryAt = 5)
+        assertEquals(HubAnswer.Ok(HubResetAnswer.Asked(ask)), answer)
+        assertEquals(listOf("PUT /v1/accounts/a/resets/asks/k"), seen)
     }
 
     @Test

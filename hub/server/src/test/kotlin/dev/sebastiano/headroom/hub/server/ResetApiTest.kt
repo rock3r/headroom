@@ -38,6 +38,7 @@ class ResetApiTest {
         val paths =
             listOf(
                 "PUT" to HubResetPaths.attempt("a", KEY),
+                "PUT" to HubResetPaths.ask("a", KEY),
                 "POST" to HubResetPaths.check("a", KEY),
                 "POST" to HubResetPaths.retry("a", KEY),
                 "POST" to HubResetPaths.close("a", KEY),

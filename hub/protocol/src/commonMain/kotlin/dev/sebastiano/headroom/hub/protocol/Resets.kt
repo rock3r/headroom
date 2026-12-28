@@ -22,6 +22,37 @@ public object HubResetPaths {
 
     /** `POST` without a body. The user gives up on it, and can use another reset. */
     public fun close(accountId: String, key: String): String = "${attempt(accountId, key)}/close"
+
+    /**
+     * `PUT` without a body, with a new random key for each decision of the user. The hub asks the
+     * provider for another reset. The answer is a [LiveAsk], or a [ResetRefusal] with status 409.
+     * An app that got no answer sends the same request again, and the provider does not count it as
+     * a second one.
+     */
+    public fun ask(accountId: String, key: String): String =
+        "/v1/accounts/$accountId/resets/asks/$key"
+}
+
+/**
+ * What the provider said when the user asked for another reset.
+ *
+ * @property retryAt when asking again may work, in milliseconds since 1970, if the hub knows it.
+ */
+@Serializable public data class LiveAsk(val answer: LiveAskAnswer, val retryAt: Long? = null)
+
+/** An older app reads an answer that it does not know as [Unknown]. */
+@Serializable(with = LiveAskAnswerSerializer::class)
+public enum class LiveAskAnswer(internal val wireName: String) {
+    /** The account has another reset. */
+    Granted("granted"),
+    NotYet("notYet"),
+    /** The provider got too many requests. */
+    Throttled("throttled"),
+    SignInAgain("signInAgain"),
+    Network("network"),
+    /** This account cannot ask. */
+    Unsupported("unsupported"),
+    Unknown("unknown"),
 }
 
 /**
@@ -129,6 +160,14 @@ internal object LiveAttemptStateSerializer :
         "LiveAttemptState",
         LiveAttemptState.entries,
         LiveAttemptState.Unconfirmed,
+        { it.wireName },
+    )
+
+internal object LiveAskAnswerSerializer :
+    KSerializer<LiveAskAnswer> by named(
+        "LiveAskAnswer",
+        LiveAskAnswer.entries,
+        LiveAskAnswer.Unknown,
         { it.wireName },
     )
 

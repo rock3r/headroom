@@ -1,13 +1,18 @@
 package dev.sebastiano.headroom.hub.server
 
+import dev.sebastiano.headroom.hub.protocol.HubResetPaths
+import dev.sebastiano.headroom.hub.protocol.LiveCapability
 import dev.sebastiano.headroom.hub.protocol.SignInProblem
 import dev.sebastiano.headroom.hub.protocol.SignInRequest
 import dev.sebastiano.headroom.hub.protocol.SignInStage
+import dev.sebastiano.headroom.model.AskOutcome
 import dev.sebastiano.headroom.model.Provider
 import dev.sebastiano.headroom.model.ResetAvailability
 import dev.sebastiano.headroom.model.ResetPool
 import dev.sebastiano.headroom.model.ResetScope
+import dev.sebastiano.headroom.quota.AskAnswer
 import dev.sebastiano.headroom.quota.ProviderCredentials
+import dev.sebastiano.headroom.quota.ResetAsker
 import dev.sebastiano.headroom.quota.ResetClients
 import dev.sebastiano.headroom.quota.ResetRead
 import dev.sebastiano.headroom.quota.ResetReader
@@ -29,7 +34,7 @@ class LinkedSignInTest {
 
     private val clock = FakeClock()
     private val providers =
-        FakeProviders().apply { resets = ResetClients(listOf(Cards), emptyList()) }
+        FakeProviders().apply { resets = ResetClients(listOf(Cards), emptyList(), listOf(Cards)) }
 
     @Test
     fun `the user signs in to ZCode in the dashboard and the hub sees the resets`() {
@@ -56,6 +61,23 @@ class LinkedSignInTest {
             val text = Files.readString(file, Charsets.ISO_8859_1)
             listOf(ZCODE_TOKEN, REFRESH_TOKEN, "zcode-1").forEach { assertFalse(it in text, it) }
         }
+    }
+
+    @Test
+    fun `a device asks for another reset`() = withOwner { owner ->
+        val token = owner.connect()
+        val device = Device(owner, token)
+        val id = owner.addZAi(API_KEY)
+        val path = HubResetPaths.ask(id, "11111111-2222-3333-4444-555555555555")
+        owner.stream(token).use { stream ->
+            val before = stream.next { it.accounts.singleOrNull()?.quota?.resets != null }
+            assertFalse(LiveCapability.ASK_FOR_RESET in before.accounts.single().can)
+            providers.isZCodeApproved = true
+            device.link(id)
+            stream.next { LiveCapability.ASK_FOR_RESET in it.accounts.single().can }
+        }
+        assertEquals(400, device.send("PUT", HubResetPaths.ask(id, "a.b")).statusCode())
+        assertEquals("""{"answer":"granted"}""", device.send("PUT", path).body())
     }
 
     @Test
@@ -169,17 +191,23 @@ class LinkedSignInTest {
         }
 
     /** Shows its resets only with the ZCode sign-in, as Z.AI does. */
-    private object Cards : ResetReader {
+    private object Cards : ResetReader, ResetAsker {
         override val provider = Provider.ZAi
 
         override suspend fun read(credentials: ProviderCredentials): ResetRead {
             val isSignedIn = (credentials.zCode as? ZCodeSignIn.Ready)?.jwt == ZCODE_TOKEN
             val pools = listOf(ResetPool(POOL, "Reset", 1, ResetScope.Unknown))
             return ResetRead.Known(
-                if (isSignedIn) ResetAvailability(pools)
+                if (isSignedIn) ResetAvailability(pools, canAskForMore = true)
                 else ResetAvailability(emptyList(), requiresSignIn = true),
             )
         }
+
+        override suspend fun ask(credentials: ProviderCredentials): AskOutcome =
+            error("The hub saves what the next request needs")
+
+        override suspend fun askOnce(credentials: ProviderCredentials, key: String): AskAnswer =
+            AskAnswer(AskOutcome.Granted(poolId = null))
     }
 
     private companion object {

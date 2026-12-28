@@ -493,6 +493,17 @@ class ZAiResetsTest {
     }
 
     @Test
+    fun `one request has the caller's key and remembers nothing`() = runTest {
+        server.enqueueStatus(429)
+        server.enqueueStatus(429)
+        repeat(2) {
+            val answer = resets.askOnce(credentials(), "key-1")
+            assertEquals(AskAnswer(AskOutcome.Throttled, nextAt = FIXED_NOW + 10.minutes), answer)
+        }
+        assertEquals(listOf("key-1", "key-1"), requests().map(::askKey))
+    }
+
+    @Test
     fun `asking without a usable ZCode sign-in sends nothing`() = runTest {
         assertEquals(
             AskOutcome.Failed(QuotaErrorKind.Auth),

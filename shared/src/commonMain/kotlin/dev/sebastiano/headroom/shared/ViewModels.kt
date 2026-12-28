@@ -454,7 +454,7 @@ internal object UiMapping {
                     ?.resets
                     // The second sign-in that would show them happens on the hub.
                     ?.takeUnless { isHub && it.requiresSignIn }
-                    ?.let { resets(state, it, isHub) },
+                    ?.let { resets(state, it) },
             balance = snapshot?.balance?.let { BalanceUi(it.amount, it.unit) },
             separateAllowances = state.account.provider.windowsAreSeparateAllowances,
             justReset = justReset,
@@ -474,7 +474,6 @@ internal object UiMapping {
     private fun resets(
         state: AccountState,
         resets: ResetAvailability,
-        isHub: Boolean,
     ): AccountResetsUi {
         val provider = state.account.provider
         val windows = state.snapshot?.windows.orEmpty()
@@ -482,8 +481,7 @@ internal object UiMapping {
             availableNow = resets.availableNow,
             queued = resets.queued,
             pools = resets.pools.map { pool(provider, windows, it) },
-            // The hub cannot ask yet.
-            canAskForMore = resets.canAskForMore && !isHub,
+            canAskForMore = resets.canAskForMore,
             requiresSignIn = resets.requiresSignIn,
             canRedeem = state.canUseResets && provider.canRedeemResets(),
             ineligibleReason = resets.ineligibleReason,

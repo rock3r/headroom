@@ -5,6 +5,8 @@ import dev.sebastiano.headroom.hub.client.HubLive
 import dev.sebastiano.headroom.hub.client.HubResetAnswer
 import dev.sebastiano.headroom.hub.client.HubResetRequest
 import dev.sebastiano.headroom.hub.protocol.LiveAccount
+import dev.sebastiano.headroom.hub.protocol.LiveAsk
+import dev.sebastiano.headroom.hub.protocol.LiveAskAnswer
 import dev.sebastiano.headroom.hub.protocol.LiveAttempt
 import dev.sebastiano.headroom.hub.protocol.LiveAttemptAction
 import dev.sebastiano.headroom.hub.protocol.LiveAttemptAnswer
@@ -13,6 +15,7 @@ import dev.sebastiano.headroom.hub.protocol.LiveResetPool
 import dev.sebastiano.headroom.hub.protocol.ResetRefusalReason
 import dev.sebastiano.headroom.hub.protocol.UseReset
 import dev.sebastiano.headroom.model.Account
+import dev.sebastiano.headroom.model.AskOutcome
 import dev.sebastiano.headroom.model.QuotaErrorKind
 import dev.sebastiano.headroom.model.RedeemOutcome
 import dev.sebastiano.headroom.model.ResetAttempt
@@ -134,6 +137,17 @@ internal class HubResets(private val live: HubLive, private val accountId: Strin
         poolId: String,
         attemptKey: ResetAttemptKey,
     ): RedeemOutcome = settle(attemptKey.value, LiveAttemptAction.CHECK)
+
+    /** The hub asks only once for a key, so a request without an answer can go again. */
+    override suspend fun askForMore(account: Account): AskOutcome {
+        val request = HubResetRequest.Ask(accountId, ResetAttemptKey.mint().value)
+        repeat(TRIES) { tried ->
+            if (tried > 0) delay(PAUSE)
+            val answer = live.reset(request)
+            if (answer is HubAnswer.Ok) return answer.value.toAskOutcome()
+        }
+        return AskOutcome.Failed(QuotaErrorKind.Network)
+    }
 
     private val hubAccount: LiveAccount?
         get() = live.view.value?.state?.accounts?.find { it.id == accountId }
@@ -257,16 +271,38 @@ private val LiveAttemptState.step: Int
 
 private fun HubResetAnswer.toResult(): HubResult =
     when (this) {
-        is HubResetAnswer.Attempt -> attempt.toResult()
+        is HubResetAnswer.Attempt -> attempt.result()
         is HubResetAnswer.Refused ->
             when (reason) {
                 ResetRefusalReason.Busy -> HubResult(RedeemOutcome.Cooldown)
                 ResetRefusalReason.OldTicket -> nothingUsed(HubResetProblem.Changed)
                 else -> nothingUsed(null)
             }
+        is HubResetAnswer.Asked -> nothingUsed(null)
     }
 
-private fun LiveAttempt.toResult(): HubResult =
+private fun HubResetAnswer.toAskOutcome(): AskOutcome =
+    when (this) {
+        is HubResetAnswer.Asked -> ask.toOutcome()
+        // Another device asks right now.
+        is HubResetAnswer.Refused ->
+            if (reason == ResetRefusalReason.Busy) AskOutcome.Throttled
+            else AskOutcome.Failed(QuotaErrorKind.Unknown)
+        is HubResetAnswer.Attempt -> AskOutcome.Failed(QuotaErrorKind.Unknown)
+    }
+
+private fun LiveAsk.toOutcome(): AskOutcome =
+    when (answer) {
+        LiveAskAnswer.Granted -> AskOutcome.Granted(poolId = null)
+        LiveAskAnswer.NotYet -> AskOutcome.NotYet(retryAt?.toInstant())
+        LiveAskAnswer.Throttled -> AskOutcome.Throttled
+        LiveAskAnswer.SignInAgain -> AskOutcome.Failed(QuotaErrorKind.Auth)
+        LiveAskAnswer.Network -> AskOutcome.Failed(QuotaErrorKind.Network)
+        LiveAskAnswer.Unsupported -> AskOutcome.Unsupported
+        LiveAskAnswer.Unknown -> AskOutcome.Failed(QuotaErrorKind.Unknown)
+    }
+
+private fun LiveAttempt.result(): HubResult =
     when (state) {
         LiveAttemptState.Used -> HubResult(RedeemOutcome.Success(resetsLeft))
         LiveAttemptState.NotUsed ->

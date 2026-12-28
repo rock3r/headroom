@@ -44,6 +44,9 @@ public object LiveCapability {
     public const val SIGN_IN_AGAIN: String = "signInAgain"
     public const val USE_RESET: String = "useReset"
 
+    /** Ask the provider for another reset, see [HubResetPaths.ask]. */
+    public const val ASK_FOR_RESET: String = "askForReset"
+
     /** Sign in to ZCode for this account, see [SignInRequest.link]. */
     public const val LINK_ZCODE: String = "linkZCode"
 

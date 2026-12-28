@@ -22,6 +22,7 @@ import dev.sebastiano.headroom.model.ResetPool
 import dev.sebastiano.headroom.model.ResetScope
 import dev.sebastiano.headroom.model.ResetTarget
 import dev.sebastiano.headroom.model.WindowKind
+import dev.sebastiano.headroom.quota.AskAnswer
 import dev.sebastiano.headroom.quota.ProviderCredentials
 import dev.sebastiano.headroom.quota.QuotaFetchers
 import dev.sebastiano.headroom.quota.ResetAsker
@@ -127,6 +128,9 @@ class SyncedResetProviderTest {
             calls += credentials
             return AskOutcome.Granted(poolId = null)
         }
+
+        override suspend fun askOnce(credentials: ProviderCredentials, key: String): AskAnswer =
+            AskAnswer(ask(credentials))
     }
 
     private val codexRedeemer = RecordingRedeemer(Provider.Codex)
