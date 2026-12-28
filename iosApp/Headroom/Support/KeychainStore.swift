@@ -22,6 +22,10 @@ final class KeychainStore: NSObject, SecureValueStore {
         return String(data: data, encoding: .utf8)
     }
 
+    func isUnreadable(key: String) -> Bool {
+        read(key: key) == nil && SecItemCopyMatching(baseQuery(for: key) as CFDictionary, nil) != errSecItemNotFound
+    }
+
     func write(key: String, value: String) -> Bool {
         let data = Data(value.utf8)
         let update = [kSecValueData as String: data] as CFDictionary

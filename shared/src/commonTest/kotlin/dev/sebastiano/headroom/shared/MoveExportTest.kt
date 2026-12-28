@@ -145,10 +145,14 @@ class MoveExportTest {
         assertEquals("token", store.loadForSure("a")?.accessToken)
         values.entries["credential.a"] = "damaged"
         assertFailsWith<IOException> { store.loadForSure("a") }
-        values.entries -= "credential.a"
-        assertFailsWith<IOException> { store.loadForSure("a") }
         values.entries["credential.a"] = CredentialCodec.encode(fakeSignIn("a", "token"))
+        values.refused += listOf("credential.a", "revision.a")
+        assertFailsWith<IOException> { store.loadForSure("a") }
+        values.refused.clear()
         assertEquals("token", store.loadForSure("a")?.accessToken)
+        // Its revision stays, and that is no sign-in.
+        store.delete("a")
+        assertNull(store.loadForSure("a"))
     }
 
     @Test
