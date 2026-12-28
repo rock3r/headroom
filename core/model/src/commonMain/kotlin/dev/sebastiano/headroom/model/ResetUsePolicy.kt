@@ -142,7 +142,7 @@ public object ResetUsePolicy {
     }
 
     private fun AccountState.redeemablePools(): List<ResetPool> =
-        if (!account.provider.canRedeemResets()) emptyList()
+        if (!canUseResets || !account.provider.canRedeemResets()) emptyList()
         else snapshot?.resets?.pools.orEmpty().filter { it.canUseNow }
 
     /** True too when the reset only names limits that Headroom does not see. */

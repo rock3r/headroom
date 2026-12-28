@@ -186,6 +186,9 @@ enum WindowScenes {
                    ("accounts", CGSize(width: 500, height: 420), AnyView(AccountsSettings(onAdd: {}, onSignIn: { _ in })))].map { name, size, view in
             Scene(name: "settings-\(name)-hub", size: size, view: framed(view, Fixtures.onHub(Fixtures.typical())))
         }
+        let zai = Fixtures.account("zai", title: "Z.AI", plan: "Pro", limits: [Limit()])
+        scenes.append(Scene(name: "settings-general-hub-uses-resets", size: CGSize(width: 500, height: 660),
+                            view: framed(GeneralSettings(), Fixtures.onHub(Fixtures.typical() + [zai], useResets: 30))))
         return scenes
     }
 

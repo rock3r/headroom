@@ -5,6 +5,7 @@ import dev.sebastiano.headroom.hub.protocol.HubDevice
 import dev.sebastiano.headroom.hub.protocol.HubHello
 import dev.sebastiano.headroom.hub.protocol.HubProtocol
 import dev.sebastiano.headroom.hub.protocol.LiveHistory
+import dev.sebastiano.headroom.hub.protocol.LiveNotices
 import dev.sebastiano.headroom.hub.protocol.LivePoint
 import dev.sebastiano.headroom.hub.protocol.LiveState
 import dev.sebastiano.headroom.hub.protocol.NumberAnswer
@@ -12,6 +13,7 @@ import dev.sebastiano.headroom.hub.protocol.PairAnswer
 import dev.sebastiano.headroom.hub.protocol.PairRefusal
 import dev.sebastiano.headroom.hub.protocol.PairRequest
 import dev.sebastiano.headroom.hub.protocol.PairingLink
+import dev.sebastiano.headroom.hub.protocol.ResetRefusalReason
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Clock
@@ -155,6 +157,21 @@ internal class FakeHub : HubConnector {
 
         override suspend fun signIn(token: String, request: HubSignInRequest) =
             HubAnswer.Unreachable
+
+        override suspend fun reset(
+            token: String,
+            request: HubResetRequest,
+        ): HubAnswer<HubResetAnswer> {
+            call("reset")
+            assertEquals(TOKEN, token)
+            return HubAnswer.Ok(HubResetAnswer.Refused(ResetRefusalReason.Busy))
+        }
+
+        override suspend fun notices(token: String, after: Long): HubAnswer<LiveNotices> {
+            call("notices")
+            assertEquals(TOKEN, token)
+            return HubAnswer.Ok(LiveNotices(emptyList(), isIncomplete = after > 0))
+        }
 
         override suspend fun history(
             token: String,

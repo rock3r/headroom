@@ -24,10 +24,10 @@ enum Fixtures {
     static let stranger = UnknownAccountUi(id: "new", providerName: "Tomorrow AI", name: "ada@example.com")
 
     /// The same accounts on a hub.
-    static func onHub(_ accounts: [AccountUi], health: HubHealth = .fine, hasState: Bool = true, canSignIn: Bool = true, unknown: [UnknownAccountUi] = []) -> AppModel {
+    static func onHub(_ accounts: [AccountUi], health: HubHealth = .fine, hasState: Bool = true, canSignIn: Bool = true, unknown: [UnknownAccountUi] = [], useResets: Int32 = 0) -> AppModel {
         let model = model(accounts)
         model.hubState = HubStateConnected(address: "192.168.1.20:8750", version: "1.8.0", health: health, checkedAt: nil, isChecking: false, notice: nil)
-        model.hubLive = HubLiveUi(isLive: health == .fine, hasState: hasState, canSignIn: canSignIn, unknownAccounts: unknown)
+        model.hubLive = HubLiveUi(isLive: health == .fine, hasState: hasState, canSignIn: canSignIn, canChangeSettings: true, useResetsMinutes: useResets, hubId: "hub", lastNotice: 0, unknownAccounts: unknown)
         return model
     }
 
@@ -153,7 +153,7 @@ enum Fixtures {
         Limit(id: "session", label: "Session", kind: "session", used: used, resetsIn: hours)
     }
 
-    static func resets(_ count: Int32) -> AccountResetsUi {
+    static func resets(_ count: Int32, isUnclear: Bool = false) -> AccountResetsUi {
         let pool = ResetPoolUi(
             id: "codex", label: "Full reset", available: count, status: "available", scope: "codex",
             scopeWindows: ["Session", "Weekly"], soonestExpiryEpochSeconds: epoch(24 * 9, now: now), canUseNow: count > 0,
@@ -161,7 +161,8 @@ enum Fixtures {
             anyTime: true, scopeWindowIds: ["session", "weekly"], clearsWindowIds: ["session", "weekly"], isOffered: true
         )
         return AccountResetsUi(availableNow: count, queued: 0, pools: [pool], canAskForMore: false, requiresSignIn: false,
-                               canRedeem: true, ineligibleReason: nil, showsSummary: true, holdsNone: count == 0, notes: [], hasFooter: true)
+                               canRedeem: true, ineligibleReason: nil, showsSummary: true, holdsNone: count == 0, notes: [], hasFooter: count > 0,
+                               hasUnclearAttempt: isUnclear)
     }
 
     /// As Claude gave them out in December 2026: long names, and more than one in line.
@@ -181,7 +182,7 @@ enum Fixtures {
             pool("fable-6", "New model launch: one more Fable reset at 6 months' tenure", clears: "weekly_scoped_fable", in: 1800),
         ]
         return AccountResetsUi(availableNow: 1, queued: 3, pools: pools, canAskForMore: false, requiresSignIn: false, canRedeem: true,
-                               ineligibleReason: nil, showsSummary: true, holdsNone: false, notes: ["queued"], hasFooter: true)
+                               ineligibleReason: nil, showsSummary: true, holdsNone: false, notes: ["queued"], hasFooter: true, hasUnclearAttempt: false)
     }
 
     static func epoch(_ hours: Double, now: Date) -> KotlinLong {
@@ -284,8 +285,12 @@ enum Fixtures {
             Scene(name: "hub-off", model: onHub(typical, health: .unreachable)),
             Scene(name: "hub-off-and-empty", model: onHub([], health: .unreachable, hasState: false)),
             Scene(name: "resets", model: model(typical), configure: { $0.toggle(typical[1].id) }),
-            resetScene("reset-confirm", RedeemUiConfirm(pool: resets(2).pools[0], canGoBack: false, keepsWeeklyDay: false, mayHaveUsedOne: false)),
-            resetScene("reset-confirm-another", RedeemUiConfirm(pool: resets(2).pools[0], canGoBack: false, keepsWeeklyDay: false, mayHaveUsedOne: true)),
+            resetScene("reset-confirm", RedeemUiConfirm(pool: resets(2).pools[0], canGoBack: false, keepsWeeklyDay: false, mayHaveUsedOne: false, usedAtEpochSeconds: nil)),
+            resetScene("reset-confirm-another", RedeemUiConfirm(pool: resets(2).pools[0], canGoBack: false, keepsWeeklyDay: false, mayHaveUsedOne: true, usedAtEpochSeconds: nil)),
+            resetScene("reset-confirm-in-doubt", RedeemUiConfirm(pool: resets(2).pools[0], canGoBack: false, keepsWeeklyDay: false, mayHaveUsedOne: false, usedAtEpochSeconds: KotlinLong(longLong: Int64(now.timeIntervalSince1970) - 600))),
+            resetScene("reset-changed", RedeemUiFinished(outcome: "changed", resetsLeft: nil, retryAfterEpochSeconds: nil, canTryAgain: true, canCheckAgain: false, canUseAnother: false)),
+            resetScene("reset-hub-away", RedeemUiFinished(outcome: "hubAway", resetsLeft: nil, retryAfterEpochSeconds: nil, canTryAgain: true, canCheckAgain: false, canUseAnother: false)),
+            Scene(name: "hub-uses-resets", model: onHub(typical, useResets: 30), configure: { $0.toggle(typical[1].id) }),
             resetScene("reset-unconfirmed", RedeemUiFinished(outcome: "unconfirmed", resetsLeft: nil, retryAfterEpochSeconds: nil, canTryAgain: true, canCheckAgain: false, canUseAnother: true)),
             resetScene("reset-working", RedeemUiResetting(pool: resets(2).pools[0])),
             Scene(name: "reset-by-itself", model: model(typical), configure: { state in
@@ -307,6 +312,9 @@ enum Fixtures {
             }),
             Scene(name: "resets-long-names", model: model([
                 account("claude", title: "Claude", plan: "Max 20x", limits: [Limit(used: 34, resetsIn: 91, pace: 46), session(18)], resets: launchResets()),
+            ]), configure: { $0.toggle($0.model.accounts[0].id) }),
+            Scene(name: "resets-unclear", model: onHub([
+                account("codex", title: "ChatGPT Codex", plan: "Pro", limits: [Limit(used: 21, resetsIn: 118, pace: 33)], resets: resets(0, isUnclear: true)),
             ]), configure: { $0.toggle($0.model.accounts[0].id) }),
             Scene(name: "cursor-included", model: model([grok(cursor: nil, sharesCursor: true)]), configure: { $0.toggle($0.model.accounts[0].id) }),
             Scene(name: "cursor-unread", model: model([grok(cursor: "readFailed")]), configure: { $0.toggle($0.model.accounts[0].id) }),

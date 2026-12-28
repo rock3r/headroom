@@ -90,13 +90,15 @@ public sealed interface RedeemUi {
 
     /**
      * [keepsWeeklyDay] is true for Claude, whose weekly day does not move with a reset. With
-     * [mayHaveUsedOne], the last attempt was never confirmed, so this could be a second reset.
+     * [mayHaveUsedOne], the last attempt was never confirmed, so this could be a second reset. With
+     * [usedAtEpochSeconds], a reset was used then that the provider still shows.
      */
     public data class Confirm(
         val pool: ResetPoolUi,
         val canGoBack: Boolean,
         val keepsWeeklyDay: Boolean,
         val mayHaveUsedOne: Boolean,
+        val usedAtEpochSeconds: Long?,
     ) : RedeemUi
 
     public data class Resetting(val pool: ResetPoolUi) : RedeemUi
@@ -105,7 +107,9 @@ public sealed interface RedeemUi {
 
     /**
      * [outcome] is `success`, `nothingToReset`, `noCredit`, `cooldown`, `ineligible`,
-     * `unconfirmed`, `rateLimited`, `signInAgain`, `failed` or `unsupported`.
+     * `unconfirmed`, `rateLimited`, `signInAgain`, `failed` or `unsupported`. With a hub, it can
+     * also be `hubAway`, or `changed` when the resets are not those that the user saw. Nothing was
+     * used then.
      */
     public data class Finished(
         val outcome: String,
@@ -249,6 +253,9 @@ internal constructor(
         UiMapping.pool(Provider.Codex, emptyList(), it)
     }
     private var keepsWeeklyDay = false
+
+    /** What the open sheet uses resets through while there is a hub. */
+    private var hubResets: HubResets? = null
     internal val settling = SettlingResets(sources, provider, events, scope, clock)
 
     /** The account whose expiring reset [HeadroomAutoResets] is using now, if any. */
@@ -265,8 +272,9 @@ internal constructor(
     public fun watch(onChange: (RedeemUi) -> Unit): Watch =
         scope.watch(
             session.flatMapLatest {
-                it?.step?.map { step -> ResetsMapping.step(step, keepsWeeklyDay, pools) }
-                    ?: flowOf(RedeemUi.Idle)
+                it?.step?.map { step ->
+                    ResetsMapping.step(step, keepsWeeklyDay, pools).with(hubResets?.problem)
+                } ?: flowOf(RedeemUi.Idle)
             },
             onChange,
         )
@@ -305,15 +313,20 @@ internal constructor(
             val state =
                 sources.resettable().firstOrNull { it.account.id == accountId } ?: return@launch
             currentCoroutineContext().ensureActive()
-            val availability = state.snapshot?.resets ?: return@launch
+            val hub = sources.hubResets(accountId)
+            // The hub takes a request only for the numbers that the user sees.
+            val availability =
+                (if (hub == null) state.snapshot?.resets else hub.availability(state.account))
+                    ?: return@launch
             val windows = state.snapshot?.windows.orEmpty()
             pools = { UiMapping.pool(state.account.provider, windows, it) }
             keepsWeeklyDay = state.account.provider == Provider.Claude
+            hubResets = hub
             val redeem =
                 RedeemSession(
                     account = state.account,
                     availability = availability,
-                    provider = settling.of(state.account),
+                    provider = hub ?: settling.of(state.account),
                     intent = if (askForMore) RedeemIntent.AskForMore else RedeemIntent.Use,
                 )
             session.value = redeem
@@ -337,7 +350,15 @@ internal constructor(
 
     public fun confirm(): Unit = run { it.confirm() }
 
-    public fun tryAgain(): Unit = run { it.tryAgain() }
+    /** After resets that have changed, the user sees the new ones and decides again. */
+    public fun tryAgain() {
+        val accountId = openAccountId
+        if (hubResets?.problem == HubResetProblem.Changed && !isBusy && accountId != null) {
+            start(accountId, askForMore = false)
+        } else {
+            run { it.tryAgain() }
+        }
+    }
 
     public fun checkAgain(): Unit = run { it.checkAgain() }
 
@@ -364,6 +385,9 @@ internal constructor(
     }
 }
 
+private fun RedeemUi.with(problem: HubResetProblem?): RedeemUi =
+    if (problem != null && this is RedeemUi.Finished) copy(outcome = problem.id) else this
+
 internal object ResetsMapping {
     fun step(
         step: RedeemStep,
@@ -378,6 +402,7 @@ internal object ResetsMapping {
                     step.canGoBack,
                     keepsWeeklyDay,
                     step.mayHaveUsedOne,
+                    step.usedAt?.epochSeconds,
                 )
             is RedeemStep.Resetting -> RedeemUi.Resetting(pools(step.pool))
             is RedeemStep.Checking -> RedeemUi.Checking(pools(step.pool))

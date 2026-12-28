@@ -30,7 +30,7 @@ struct ResetFlowTests {
     }
 
     @Test func theFlowBelongsToItsAccount() {
-        show(RedeemUiConfirm(pool: pool, canGoBack: false, keepsWeeklyDay: false, mayHaveUsedOne: false))
+        show(RedeemUiConfirm(pool: pool, canGoBack: false, keepsWeeklyDay: false, mayHaveUsedOne: false, usedAtEpochSeconds: nil))
         #expect(model.resetAccountId == "codex")
     }
 
@@ -50,7 +50,7 @@ struct ResetFlowTests {
     }
 
     @Test func escapeLeavesTheConfirmation() {
-        show(RedeemUiConfirm(pool: pool, canGoBack: false, keepsWeeklyDay: false, mayHaveUsedOne: false))
+        show(RedeemUiConfirm(pool: pool, canGoBack: false, keepsWeeklyDay: false, mayHaveUsedOne: false, usedAtEpochSeconds: nil))
         #expect(model.stepBackInReset())
         #expect(model.resetFlow.accountId == nil)
     }

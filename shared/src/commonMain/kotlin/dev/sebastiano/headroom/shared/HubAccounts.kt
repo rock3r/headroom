@@ -25,10 +25,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * The accounts of the user's hub, in the place of the app's own ones. The hub adds accounts, syncs
@@ -51,6 +53,17 @@ internal class HubAccounts(private val live: HubLive, scope: CoroutineScope) : A
     override suspend fun refresh(accountId: String?) {
         live.send(HubRequest.Refresh(accountId))
     }
+
+    /** Syncs the account, and says whether new numbers came. */
+    suspend fun synced(accountId: String): Boolean {
+        fun fetchedAt(view: HubView?) =
+            view?.state?.accounts?.find { it.id == accountId }?.quota?.fetchedAt ?: 0
+        val before = fetchedAt(live.view.value)
+        if (!live.send(HubRequest.Refresh(accountId))) return false
+        return withTimeoutOrNull(longestSync) { live.view.first { fetchedAt(it) > before } } != null
+    }
+
+    fun resetsOf(accountId: String): HubResets = HubResets(live, accountId)
 
     /**
      * Read again after each sync that brought new numbers, and when the hub is back. The last
@@ -117,6 +130,7 @@ internal class HubAccounts(private val live: HubLive, scope: CoroutineScope) : A
     private companion object {
         val shortestPause = 1.seconds
         val longestPause = 60.seconds
+        val longestSync = 30.seconds
     }
 }
 

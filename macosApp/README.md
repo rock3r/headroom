@@ -116,4 +116,4 @@ A wrong name stops the launch and prints all of them. These moments contact no h
 `headroom://` links open the app: `headroom://account/<id>` shows an account in the panel, and `headroom://signin/<id>` signs one in again.
 Notifications use the same links.
 In debug builds, a pairing link of a hub (`headroom://hub?…`) opens the Hub page, which asks before it contacts anything.
-Released builds do not have the Hub page yet, because a hub cannot use resets yet.
+Released builds do not have the Hub page yet, because there is no released hub yet.

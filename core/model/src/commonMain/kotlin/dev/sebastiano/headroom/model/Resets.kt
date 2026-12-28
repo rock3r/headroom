@@ -257,6 +257,13 @@ public sealed interface AskOutcome {
     public data object Unsupported : AskOutcome
 }
 
+/** How the user can find out what an attempt did whose answer never came. */
+public data class ResetSettling(
+    /** It can be sent again, as that can only use the same reset. */
+    val canSendAgain: Boolean,
+    val canCheck: Boolean,
+)
+
 /**
  * Reads and redeems one provider's resets. The UI flow is the same for every provider: each one
  * only supplies its pools and its copy.
@@ -278,6 +285,16 @@ public interface ResetProvider {
 
     /** The attempt of [account] whose answer never came, or null. */
     public fun openAttempt(account: Account): ResetAttempt? = null
+
+    /** What can be done about the [openAttempt] of [account]. */
+    public fun settling(account: Account): ResetSettling =
+        ResetSettling(account.provider.canSendResetAgain(), account.provider.canCheckReset())
+
+    /**
+     * When a reset of this pool was used that the provider still shows, so that the number of
+     * resets may be too high. Null when all is well.
+     */
+    public fun doubtfulUse(account: Account, poolId: String): Instant? = null
 
     /**
      * Gives up on an open attempt, so the account can use another reset. The one it was for may be

@@ -64,14 +64,17 @@ struct ResetsSection: View {
 }
 
 /// What the user can do about an account's spare resets.
-enum ResetButton { case use, ask, signIn }
+enum ResetButton { case use, check, ask, signIn }
 
 extension AppModel {
     /// None for the sample accounts, for an account whose sign-in expired, and while a reset is at work.
     func resetButtons(_ account: AccountUi) -> [ResetButton] {
         guard let resets = account.resets, !isDemo, !account.signInExpired, !isResetBusy, resets.ineligibleReason == nil else { return [] }
         if resets.requiresSignIn { return [.signIn] }
-        guard resets.canRedeem, resets.hasFooter, automaticResetAccountId != account.id, !isSettling(account) else { return [] }
+        guard resets.canRedeem, automaticResetAccountId != account.id, !isSettling(account) else { return [] }
+        // It comes before another reset, and the last one may be gone from the list.
+        if resets.hasUnclearAttempt { return [.check] + (resets.canAskForMore ? [.ask] : []) }
+        guard resets.hasFooter else { return [] }
         let canUse = resets.pools.contains { $0.isOffered && $0.canUseNow }
         return (canUse ? [.use] : []) + (resets.canAskForMore ? [.ask] : [])
     }
@@ -82,7 +85,10 @@ private struct ResetsSummary: View {
     let account: AccountUi
     let resets: AccountResetsUi
     @Environment(AppModel.self) private var model
-    @AppStorage(ResetHabits.useBeforeKey) private var useBefore = 0
+    @AppStorage(ResetHabits.useBeforeKey) private var useBeforeHere = 0
+
+    /// A hub uses the resets of its accounts itself.
+    private var useBefore: Int { model.hubLive.map { Int($0.useResetsMinutes) } ?? useBeforeHere }
 
     var body: some View {
         let buttons = model.resetButtons(account)
@@ -117,6 +123,7 @@ private struct ResetsSummary: View {
             if let used = model.automaticResets[account.id], used.timeIntervalSinceNow > -7 * 86_400 {
                 ResetDetail(Text("Headroom used a spare reset for you on \(Formats.long(used))."))
             }
+            if buttons.contains(.check) { ResetDetail(Text("The last reset is not confirmed yet.")) }
             if !buttons.isEmpty { actions(buttons) }
             // After the button, which uses one of those above.
             if showsPools { QueuedResets(pools: resets.pools.filter(\.isQueued)) }
@@ -168,6 +175,9 @@ private struct ResetsSummary: View {
         case .use:
             Button("Use Spare Reset…") { model.startReset(accountId: account.id, askForMore: false) }
                 .accessibilityLabel("Use a spare reset for \(account.title)")
+        case .check:
+            Button("Check the Last Reset…") { model.startReset(accountId: account.id, askForMore: false) }
+                .accessibilityLabel("Check the last spare reset for \(account.title)")
         case .ask:
             Button("Ask for a Spare Reset") { model.startReset(accountId: account.id, askForMore: true) }
                 .accessibilityLabel("Ask \(account.providerName) for a spare reset")

@@ -2,19 +2,22 @@ package dev.sebastiano.headroom.shared
 
 import dev.sebastiano.headroom.auth.InMemoryTokenStore
 import dev.sebastiano.headroom.hub.client.HubAnswer
-import dev.sebastiano.headroom.hub.client.HubConnection
-import dev.sebastiano.headroom.hub.client.HubConnector
 import dev.sebastiano.headroom.hub.client.HubController
 import dev.sebastiano.headroom.hub.client.HubRequest
+import dev.sebastiano.headroom.hub.client.HubResetAnswer
+import dev.sebastiano.headroom.hub.client.HubResetRequest
 import dev.sebastiano.headroom.hub.client.HubSignInRequest
-import dev.sebastiano.headroom.hub.protocol.HubAddress
-import dev.sebastiano.headroom.hub.protocol.HubDevice
-import dev.sebastiano.headroom.hub.protocol.HubHello
-import dev.sebastiano.headroom.hub.protocol.HubProtocol
 import dev.sebastiano.headroom.hub.protocol.LiveAccount
+import dev.sebastiano.headroom.hub.protocol.LiveAttempt
+import dev.sebastiano.headroom.hub.protocol.LiveAttemptAction
+import dev.sebastiano.headroom.hub.protocol.LiveAttemptState
 import dev.sebastiano.headroom.hub.protocol.LiveCapability
 import dev.sebastiano.headroom.hub.protocol.LiveError
 import dev.sebastiano.headroom.hub.protocol.LiveHistory
+import dev.sebastiano.headroom.hub.protocol.LiveNotice
+import dev.sebastiano.headroom.hub.protocol.LiveNoticeKind
+import dev.sebastiano.headroom.hub.protocol.LiveNoticeReason
+import dev.sebastiano.headroom.hub.protocol.LiveNotices
 import dev.sebastiano.headroom.hub.protocol.LivePoint
 import dev.sebastiano.headroom.hub.protocol.LiveQuota
 import dev.sebastiano.headroom.hub.protocol.LiveResetPool
@@ -26,10 +29,7 @@ import dev.sebastiano.headroom.hub.protocol.LiveState
 import dev.sebastiano.headroom.hub.protocol.LiveWindow
 import dev.sebastiano.headroom.hub.protocol.LiveWindowKind
 import dev.sebastiano.headroom.hub.protocol.LiveWindowPart
-import dev.sebastiano.headroom.hub.protocol.NumberAnswer
-import dev.sebastiano.headroom.hub.protocol.PairAnswer
-import dev.sebastiano.headroom.hub.protocol.PairRequest
-import dev.sebastiano.headroom.hub.protocol.PairingLink
+import dev.sebastiano.headroom.hub.protocol.ResetRefusalReason
 import dev.sebastiano.headroom.hub.protocol.SettingsChange
 import dev.sebastiano.headroom.hub.protocol.SignInRequest
 import dev.sebastiano.headroom.model.Account
@@ -61,10 +61,8 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -178,24 +176,174 @@ class HubModeTest {
     }
 
     @Test
-    fun `the app uses no reset of a hub account`() = runTest {
+    fun `the app uses no reset of a hub account by itself`() = runTest {
         val app = headroom(this)
         app.connect(this)
-        send(state(account("theirs", used = 100.0, resets = expiringReset())))
+        send(state(account("theirs", used = 100.0, resets = expiringReset("ticket"))))
 
-        val shown = app.overview(this).accounts.single().resets
-        assertEquals(1, shown?.availableNow)
-        assertEquals(false, shown?.canRedeem)
-        assertEquals(emptyList(), app.notifications.resetOffers(emptyList()).post)
-        assertFalse(app.resets.redeem.startOffered("theirs"))
-        app.resets.redeem.start("theirs", askForMore = false)
-        runCurrent()
-        assertEquals(RedeemUi.Idle, latest<RedeemUi>(this) { app.resets.redeem.watch(it) })
         val used = mutableListOf<AutoResetUi>()
         app.resets.automatic.useExpiring({ 60 }, emptyList(), used::add)
         assertEquals(emptyList(), used)
         assertEquals(0, resets.redeems)
-        assertEquals(emptyList(), hub.requests)
+        assertEquals(emptyList(), hub.resetRequests)
+    }
+
+    @Test
+    fun `the app offers a reset only when this device may use it`() = runTest {
+        val app = headroom(this)
+        app.connect(this)
+        val out = account("theirs", used = 100.0, resets = expiringReset("ticket"))
+        send(state(out))
+        assertEquals(false, app.overview(this).accounts.single().resets?.canRedeem)
+        assertEquals(emptyList(), app.notifications.resetOffers(emptyList()).post)
+
+        send(state(out.copy(can = setOf(LiveCapability.USE_RESET))).copy(number = 2))
+        assertEquals(true, app.overview(this).accounts.single().resets?.canRedeem)
+        assertEquals(1, app.notifications.resetOffers(emptyList()).post.size)
+    }
+
+    @Test
+    fun `an unclear attempt can be opened when no reset is left`() = runTest {
+        val app = headroom(this)
+        app.connect(this)
+        val unclear =
+            LiveAttempt("k", "gone", "Weekly reset", LiveAttemptState.Unconfirmed, at = 1_000)
+                .copy(can = setOf(LiveAttemptAction.CHECK))
+        val none = LiveResets(emptyList())
+        val out = account("theirs", 100.0, none).copy(can = canUseResets)
+        send(state(out.copy(attempts = listOf(unclear))))
+        val shown = app.overview(this).accounts.single().resets
+        assertEquals(true, shown?.hasUnclearAttempt)
+        assertEquals(listOf("Weekly reset" to 0), shown?.pools?.map { it.label to it.available })
+
+        app.resets.redeem.start("theirs", askForMore = false)
+        runCurrent()
+        val step = assertIs<RedeemUi.Finished>(latest(this) { app.resets.redeem.watch(it) })
+        assertTrue(step.canCheckAgain)
+
+        send(state(out).copy(number = 2))
+        assertEquals(false, app.overview(this).accounts.single().resets?.hasUnclearAttempt)
+    }
+
+    @Test
+    fun `the user sees the new resets when they have changed`() = runTest {
+        val app = headroom(this)
+        app.connect(this)
+        fun step() = latest<RedeemUi>(this) { app.resets.redeem.watch(it) }
+        val out = account("theirs", 100.0, expiringReset("old")).copy(can = canUseResets)
+        send(state(out))
+        app.resets.redeem.start("theirs", askForMore = false)
+        runCurrent()
+        assertIs<RedeemUi.Confirm>(step())
+        val refused = HubResetAnswer.Refused(ResetRefusalReason.OldTicket)
+        hub.onReset = { HubAnswer.Ok(refused) }
+        app.resets.redeem.confirm()
+        settle()
+        assertEquals("changed", assertIs<RedeemUi.Finished>(step()).outcome)
+
+        send(state(out.copy(quota = quotaWith("new"))).copy(number = 2))
+        app.resets.redeem.tryAgain()
+        runCurrent()
+        // The user decides again, so nothing is sent yet.
+        assertIs<RedeemUi.Confirm>(step())
+        assertEquals(1, hub.resetRequests.size)
+        app.resets.redeem.confirm()
+        settle()
+        val sent = assertIs<HubResetRequest.Use>(hub.resetRequests.last())
+        assertEquals("new", sent.content.ticket)
+        assertEquals(2, hub.resetRequests.toSet().size)
+    }
+
+    @Test
+    fun `an offered reset opens with new numbers from the hub`() = runTest {
+        val app = headroom(this)
+        app.connect(this)
+        val out = account("theirs", 100.0, expiringReset("old")).copy(can = canUseResets)
+        send(state(out))
+        val opened = async { app.resets.redeem.startOffered("theirs") }
+        runCurrent()
+        assertEquals(listOf<HubRequest>(HubRequest.Refresh("theirs")), hub.requests)
+        assertFalse(opened.isCompleted)
+        val synced = checkNotNull(quotaWith("new"))
+        send(
+            state(out.copy(quota = synced.copy(fetchedAt = synced.fetchedAt + 1))).copy(number = 2),
+        )
+        assertTrue(opened.await())
+
+        app.resets.redeem.close()
+        // The hub brings no new numbers this time.
+        assertFalse(app.resets.redeem.startOffered("theirs"))
+    }
+
+    @Test
+    fun `a reset without a ticket cannot be used now`() {
+        val account = account("a", resets = expiringReset(ticket = null))
+        fun status(of: LiveAccount) = of.toState()?.snapshot?.resets?.pools?.single()?.status
+        assertEquals(ResetPoolStatus.NotUsableYet, status(account))
+        // The user must still be able to open the resets, to say what happens with this one.
+        val open = LiveAttempt("k", "pool", "Resets", LiveAttemptState.Unconfirmed, at = 0)
+        assertEquals(ResetPoolStatus.Ready, status(account.copy(attempts = listOf(open))))
+    }
+
+    @Test
+    fun `the user can tell the hub to use resets that expire`() = runTest {
+        val app = headroom(this)
+        app.connect(this)
+        val settings = LiveSettings(15, keepLongHistory = true, useResetsMinutes = 30)
+        val can = setOf(LiveCapability.CHANGE_SETTINGS)
+        send(state().copy(settings = settings, can = can, lastNotice = 7))
+        val shown = checkNotNull(latest<HubLiveUi?>(this) { app.hub.watchLive(it) })
+        assertEquals(30, shown.useResetsMinutes)
+        assertTrue(shown.canChangeSettings)
+        assertEquals(7, shown.lastNotice)
+        assertEquals("hub-1", shown.hubId)
+
+        app.hub.setUseResetsMinutes(5)
+        settle()
+        assertEquals(
+            listOf<HubRequest>(HubRequest.Settings(SettingsChange(useResetsMinutes = 5))),
+            hub.requests,
+        )
+    }
+
+    @Test
+    fun `the app says what the hub did in its own words`() = runTest {
+        val app = headroom(this)
+        app.connect(this)
+        fun notice(number: Long, kind: LiveNoticeKind, reason: LiveNoticeReason? = null) =
+            LiveNotice(
+                number = number,
+                at = now.toEpochMilliseconds(),
+                kind = kind,
+                accountId = "theirs",
+                provider = "codex",
+                accountName = "Work",
+                poolLabel = "Resets",
+                expiresAt = (now + 5.minutes).toEpochMilliseconds(),
+                reason = reason,
+            )
+        hub.notices =
+            LiveNotices(
+                listOf(
+                    notice(3, LiveNoticeKind.ResetUsed),
+                    notice(4, LiveNoticeKind.ResetMayBeUsed),
+                    notice(5, LiveNoticeKind.ResetNotUsed, LiveNoticeReason.SignInAgain),
+                    notice(6, LiveNoticeKind.ResetLost, LiveNoticeReason.NotSynced),
+                    notice(7, LiveNoticeKind.Unknown),
+                ),
+                isIncomplete = true,
+            )
+        val told = checkNotNull(app.hub.notices(after = 2))
+        assertEquals(listOf(2L), hub.noticesAfter)
+        assertEquals(
+            listOf("success", "unconfirmed", "signInAgain", "notSynced"),
+            told.notices.map { it.result.outcome },
+        )
+        assertEquals(listOf(false, false, false, true), told.notices.map { it.isLost })
+        assertEquals("Work", told.notices.first().result.accountName)
+        // The one that this app does not know counts as seen too.
+        assertEquals(7, told.last)
+        assertTrue(told.isIncomplete)
     }
 
     @Test
@@ -326,7 +474,7 @@ class HubModeTest {
     fun `every part of an account arrives`() {
         val part = LiveWindowPart("p", "Part", 5.0, colorSlot = 2)
         val message =
-            account("a", used = 30.0, resets = expiringReset())
+            account("a", used = 30.0, resets = expiringReset("ticket"))
                 .copy(nickname = "Work", error = LiveError.SignIn, isKeyExpired = true)
         val quota = checkNotNull(message.quota)
         val window = quota.windows.single().copy(parts = listOf(part), isSecondary = true)
@@ -374,7 +522,7 @@ class HubModeTest {
         )
 
     private fun Headroom.connect(scope: TestScope) {
-        hub.open(link.text)
+        hub.open(pairingLinkToHub.text)
         hub.confirm("Studio")
         scope.settle()
         hub.enter("123456")
@@ -382,7 +530,7 @@ class HubModeTest {
     }
 
     private fun HubController.connect(scope: TestScope) {
-        open(link.text)
+        open(pairingLinkToHub.text)
         confirm("Studio")
         scope.settle()
         enter("123456")
@@ -439,7 +587,11 @@ class HubModeTest {
                 ),
         )
 
-    private fun expiringReset() =
+    private val canUseResets = setOf(LiveCapability.USE_RESET)
+
+    private fun quotaWith(ticket: String) = account("theirs", 100.0, expiringReset(ticket)).quota
+
+    private fun expiringReset(ticket: String?) =
         LiveResets(
             listOf(
                 LiveResetPool(
@@ -450,79 +602,8 @@ class HubModeTest {
                     timing = LiveResetTiming.AnyTime,
                     coversKinds = setOf(LiveWindowKind.Weekly),
                     expiries = listOf((now + 20.minutes).toEpochMilliseconds()),
+                    ticket = ticket,
                 ),
             ),
         )
-}
-
-private val link =
-    PairingLink(
-        "hub-1",
-        listOf(HubAddress("192.168.1.5", 8750)),
-        code = "01".repeat(16),
-        fingerprint = "a1".repeat(32),
-    )
-
-/** A hub that says yes to everything. */
-private class FakeHub : HubConnector {
-    val states = MutableSharedFlow<HubAnswer<LiveState>>(replay = 1)
-    val requests = mutableListOf<HubRequest>()
-    val signIns = mutableListOf<HubSignInRequest>()
-    val histories = mutableListOf<String>()
-    var history = LiveHistory(emptyList())
-    var isAway = false
-    var failingHistories = 0
-
-    suspend fun goAway() {
-        isAway = true
-        states.emit(HubAnswer.Unreachable)
-    }
-
-    override fun connect(address: HubAddress, fingerprint: String): HubConnection =
-        object : HubConnection {
-            override val address = address
-
-            override suspend fun hello() =
-                if (isAway) HubAnswer.Unreachable
-                else
-                    HubAnswer.Ok(
-                        HubHello(HubProtocol.PRODUCT, "hub-1", "1.8.0", HubProtocol.VERSION, false),
-                    )
-
-            override suspend fun pair(request: PairRequest) =
-                HubAnswer.Ok(PairAnswer("the token", "Studio", secondsToConfirm = 600))
-
-            override suspend fun device(token: String) =
-                HubAnswer.Ok(HubDevice("Studio", paired = true))
-
-            override suspend fun confirm(token: String, number: String) =
-                HubAnswer.Ok(NumberAnswer(correct = true, triesLeft = 3))
-
-            override suspend fun leave(token: String) = HubAnswer.Ok(Unit)
-
-            override fun live(token: String): Flow<HubAnswer<LiveState>> = states.transformWhile {
-                emit(it)
-                it is HubAnswer.Ok
-            }
-
-            override suspend fun send(token: String, request: HubRequest): HubAnswer<Boolean> {
-                requests += request
-                return HubAnswer.Ok(true)
-            }
-
-            override suspend fun signIn(token: String, request: HubSignInRequest) =
-                HubAnswer.Unreachable.also { signIns += request }
-
-            override suspend fun history(
-                token: String,
-                accountId: String,
-                windowId: String,
-            ): HubAnswer<LiveHistory> {
-                histories += "$accountId/$windowId"
-                if (failingHistories-- > 0) return HubAnswer.Unreachable
-                return HubAnswer.Ok(history)
-            }
-
-            override fun close(): Unit = Unit
-        }
 }

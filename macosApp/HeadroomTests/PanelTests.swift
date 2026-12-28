@@ -323,6 +323,17 @@ struct RowWordsTests {
         #expect(model.resetButtons(accounts[1]).isEmpty)
         #expect(Fixtures.model(accounts, isDemo: true).resetButtons(accounts[1]).isEmpty)
     }
+
+    @Test func anUnclearAttemptCanBeOpenedWithoutAnyResetLeft() {
+        func buttons(_ resets: AccountResetsUi) -> [ResetButton] {
+            let account = Fixtures.account("codex", title: "ChatGPT Codex", limits: [Fixtures.session(20)], resets: resets)
+            return Fixtures.model([account]).resetButtons(account)
+        }
+        #expect(buttons(Fixtures.resets(0)).isEmpty)
+        #expect(buttons(Fixtures.resets(0, isUnclear: true)) == [.check])
+        // It has to be settled before the next one.
+        #expect(buttons(Fixtures.resets(2, isUnclear: true)) == [.check])
+    }
 }
 
 /// What the bells and the switches in Settings show, and what a click on a bell does.

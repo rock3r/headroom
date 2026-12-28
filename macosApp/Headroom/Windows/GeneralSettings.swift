@@ -43,18 +43,19 @@ struct GeneralSettings: View {
                     if model.isHub { footnote("Your hub refreshes the limits, so this is the same for all your devices.") }
                 }
                 Section {
-                    Picker("Use spare resets before they expire", selection: $useBefore) {
+                    Picker("Use spare resets before they expire", selection: binding(minutes, useResets)) {
                         Text("Never").tag(0)
                         Divider()
                         ForEach(ResetHabits.choices, id: \.self) { Text("\($0) minutes before").tag($0) }
                     }
-                    // Headroom tells what it did, so macOS has to let it.
-                    .onChange(of: useBefore) { if useBefore > 0 { allowNotifications() } }
-                    .disabled(model.isHub)
+                    .disabled(model.hubLive.map { !$0.isLive || !$0.canChangeSettings } ?? false)
                 } footer: {
-                    footnote(model.isHub ? "Headroom cannot use the spare resets of accounts on a hub yet." : useBefore == 0
-                        ? "Headroom can use a spare reset by itself when it is about to expire, rather than let it go to waste."
-                        : "Headroom uses a spare reset that is about to expire and tells you what you got back. This Mac must be awake then.")
+                    VStack(spacing: 6) {
+                        footnote(useResetsNote)
+                        if minutes > 0, model.isHub, model.accounts.contains(where: { $0.providerId == "zai" }) {
+                            footnote("Z.AI does not let your hub choose which spare reset it uses. If you use one in ZCode at the same moment, your hub could use the next one.")
+                        }
+                    }
                 }
                 if let updates { UpdateSettings(updates: updates) }
             }
@@ -83,6 +84,24 @@ struct GeneralSettings: View {
                 Label("Allow Headroom in System Settings to finish.", systemImage: "exclamationmark.triangle")
                     .foregroundStyle(.quietInk)
             }
+        }
+    }
+
+    /// The hub's own setting, or the one of this Mac.
+    private var minutes: Int { model.hubLive.map { Int($0.useResetsMinutes) } ?? useBefore }
+
+    private func useResets(_ minutes: Int) {
+        if model.isHub { model.headroom.hub.setUseResetsMinutes(minutes: Int32(minutes)) } else { useBefore = minutes }
+        // Headroom tells what it did, so macOS has to let it.
+        if minutes > 0 { allowNotifications() }
+    }
+
+    private var useResetsNote: LocalizedStringKey {
+        switch (model.isHub, minutes) {
+        case (true, 0): "Your hub can use a spare reset by itself when it is about to expire. This is the same for all your devices."
+        case (true, _): "Your hub uses a spare reset that is about to expire, also while this Mac sleeps. This is the same for all your devices."
+        case (false, 0): "Headroom can use a spare reset by itself when it is about to expire, rather than let it go to waste."
+        case (false, _): "Headroom uses a spare reset that is about to expire and tells you what you got back. This Mac must be awake then."
         }
     }
 

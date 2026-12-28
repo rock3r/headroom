@@ -1,5 +1,6 @@
 package dev.sebastiano.headroom.model
 
+import kotlin.time.Instant
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -17,12 +18,15 @@ public sealed interface RedeemStep {
 
     /**
      * The user confirms the reset. [canGoBack] returns to the choice of pool. With
-     * [mayHaveUsedOne], the last attempt was never confirmed, so this could be a second reset.
+     * [mayHaveUsedOne], the last attempt was never confirmed, so this could be a second reset. With
+     * [usedAt], a reset was used then that the provider still shows, so this could be one more than
+     * the user wants.
      */
     public data class Confirm(
         val pool: ResetPool,
         val canGoBack: Boolean,
         val mayHaveUsedOne: Boolean = false,
+        val usedAt: Instant? = null,
     ) : RedeemStep
 
     /** The provider is resetting. The sheet cannot be closed now. */
@@ -123,7 +127,8 @@ public class RedeemSession(
         if (finished.outcome != RedeemOutcome.Unconfirmed) return redeem(pool, mintKey())
         // Once the attempt has ended, its key would use the next reset.
         val open = provider.openAttempt(account)?.takeIf { it.key == attemptKey?.value }
-        if (open == null) state.value = account.provider.unconfirmed(pool, isKnown = false)
+        if (open == null)
+            state.value = provider.settling(account).unconfirmed(pool, isKnown = false)
         else redeem(pool, ResetAttemptKey(open.key))
     }
 
@@ -170,7 +175,7 @@ public class RedeemSession(
     private fun settle(pool: ResetPool, outcome: RedeemOutcome) {
         state.value =
             if (outcome == RedeemOutcome.Unconfirmed)
-                openAttempt() ?: account.provider.unconfirmed(pool, isKnown = false)
+                openAttempt() ?: provider.settling(account).unconfirmed(pool, isKnown = false)
             else RedeemStep.Finished(pool, outcome)
     }
 
@@ -178,14 +183,18 @@ public class RedeemSession(
     private fun openAttempt(): RedeemStep? {
         val open = provider.openAttempt(account) ?: return null
         attemptKey = ResetAttemptKey(open.key)
-        return account.provider.unconfirmed(
-            availability.poolOf(open),
-            isKnown = open.target != null,
-        )
+        return provider
+            .settling(account)
+            .unconfirmed(availability.poolOf(open), isKnown = open.target != null)
     }
 
     private fun confirmation(pool: ResetPool, canGoBack: Boolean) =
-        RedeemStep.Confirm(pool, canGoBack, mayHaveUsedOne = givingUpOn != null)
+        RedeemStep.Confirm(
+            pool,
+            canGoBack,
+            mayHaveUsedOne = givingUpOn != null,
+            usedAt = provider.doubtfulUse(account, pool.id),
+        )
 
     private fun firstStep(): RedeemStep =
         when {
@@ -205,10 +214,10 @@ public class RedeemSession(
 }
 
 /** With [isKnown] false, nothing can be sent or checked any more. */
-private fun Provider.unconfirmed(pool: ResetPool, isKnown: Boolean) =
+private fun ResetSettling.unconfirmed(pool: ResetPool, isKnown: Boolean) =
     RedeemStep.Finished(
         pool,
         RedeemOutcome.Unconfirmed,
-        canTryAgain = isKnown && canSendResetAgain(),
-        canCheckAgain = isKnown && canCheckReset(),
+        canTryAgain = isKnown && canSendAgain,
+        canCheckAgain = isKnown && canCheck,
     )

@@ -192,6 +192,10 @@ public data class AccountResetsUi(
     val notes: List<String>,
     /** The card has a footer: a note, or a button to use or ask for a reset. */
     val hasFooter: Boolean,
+    /**
+     * Nobody knows yet what the last attempt did. The user can open it, also when no reset is left.
+     */
+    val hasUnclearAttempt: Boolean,
 )
 
 public data class ResetPoolUi(
@@ -478,9 +482,10 @@ internal object UiMapping {
             availableNow = resets.availableNow,
             queued = resets.queued,
             pools = resets.pools.map { pool(provider, windows, it) },
-            canAskForMore = resets.canAskForMore,
+            // The hub cannot ask yet.
+            canAskForMore = resets.canAskForMore && !isHub,
             requiresSignIn = resets.requiresSignIn,
-            canRedeem = !isHub && provider.canRedeemResets(),
+            canRedeem = state.canUseResets && provider.canRedeemResets(),
             ineligibleReason = resets.ineligibleReason,
             showsSummary = resets.showsSummary,
             holdsNone = resets.holdsNone,
@@ -492,6 +497,7 @@ internal object UiMapping {
                     }
                 },
             hasFooter = resets.hasFooter,
+            hasUnclearAttempt = state.hasUnclearAttempt,
         )
     }
 
