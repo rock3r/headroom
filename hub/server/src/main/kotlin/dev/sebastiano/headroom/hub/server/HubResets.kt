@@ -87,6 +87,14 @@ internal class HubResets(
         work.launch { combine(accounts.all, minutes()) { all, _ -> all }.collect(::tidy) }
     }
 
+    /**
+     * Runs [block] while no attempt can start. It gets the accounts whose attempt has started
+     * already, and has not ended.
+     */
+    suspend fun <T> withoutNewAttempts(block: suspend (busy: Set<String>) -> T): T = gate.withLock {
+        block(running.value.keys)
+    }
+
     /** Uses one reset, or gives the attempt that already has this [key]. */
     suspend fun use(accountId: String, key: String, request: UseReset): ResetReply {
         val job = gate.withLock {
@@ -117,18 +125,21 @@ internal class HubResets(
     /**
      * Uses the next reset of [pool] without a person. Returns null when the account has another
      * attempt, or when it is not certain that the last used reset is gone from its list.
+     *
+     * @param mayStart looks a last time, when nothing else can change the attempts any more.
      */
     suspend fun useByItself(
         accountId: String,
         pool: ResetPool,
         limit: SendLimit,
+        mayStart: suspend (HubAccount) -> Boolean,
     ): ResetAttemptEntity? {
         val key = UUID.randomUUID().toString()
         val job = gate.withLock {
             if (running.value[accountId] != null) return null
             val account = accounts.list().find { it.state.account.id == accountId } ?: return null
             val permit = account.permitFor(pool, dao.ofAccount(accountId), clock.now())
-            if (permit != ResetPermit.Yes(usedAt = null)) return null
+            if (permit != ResetPermit.Yes(usedAt = null) || !mayStart(account)) return null
             run(accountId, key, null) {
                 sender.redeem(account.state.account, pool, key, NO_TICKET, limit)
             }
@@ -174,9 +185,10 @@ internal class HubResets(
                     ?: return ResetReply.Unknown
             val target = attempt.target
             when {
-                action !in attempt.actions || target == null ->
+                action !in attempt.actions ->
                     return ResetReply.Refused(ResetRefusalReason.NotPossible)
-                action == LiveAttemptAction.CLOSE -> {
+                // Without a target, there is nothing else to do.
+                target == null || action == LiveAttemptAction.CLOSE -> {
                     val closed = attempt.changed(LiveAttemptState.Closed, clock.now())
                     dao.save(closed)
                     return ResetReply.Attempt(closed)

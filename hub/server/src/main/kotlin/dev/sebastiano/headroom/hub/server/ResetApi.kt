@@ -14,13 +14,16 @@ import io.ktor.server.routing.post
 import io.ktor.server.routing.put
 
 /**
- * Lets a paired device use a reset, settle an attempt that is not clear, and ask for another reset.
+ * Lets a paired device use a reset, settle an attempt that is not clear, ask for another reset, and
+ * say that the resets of a moved account are right.
  */
 internal class ResetApi(
     private val devices: KnownDevices,
-    private val resets: HubResets,
-    private val asks: HubAsks,
+    private val accounts: HubAccounts,
 ) {
+    private val resets = accounts.resets
+    private val asks = accounts.asks
+
     fun install(route: Route) {
         with(route) {
             put(HubResetPaths.attempt("{id}", "{key}")) {
@@ -34,6 +37,12 @@ internal class ResetApi(
                 call.withAttempt(LiveCapability.ASK_FOR_RESET) { accountId, key ->
                     if (!KEY.matches(key)) respond(HttpStatusCode.BadRequest)
                     else reply(asks.ask(accountId, key))
+                }
+            }
+            post(HubResetPaths.confirm("{id}")) {
+                call.pairedDevice(devices, LiveCapability.CONFIRM_RESETS) {
+                    accounts.confirmResets(call.parameters["id"].orEmpty())
+                    call.respond(HttpStatusCode.NoContent)
                 }
             }
             val actions =

@@ -15,10 +15,10 @@ class LiveStateTest {
                 can = setOf("refresh"),
             )
         assertEquals(state, HubJson.decodeFromString<LiveState>(SAVED))
-        // Step 6 of the hub added the attempts. A hub from before does not send them.
+        // Later steps of the hub added more. A hub from before does not send it.
         val accountEnd = """"can":["refresh","rename"]"""
         val sent =
-            SAVED.replace(accountEnd, """$accountEnd,"attempts":[]""")
+            SAVED.replace(accountEnd, """$accountEnd,"attempts":[],"needsCheck":false""")
                 .replace(
                     """"keepLongHistory":true""",
                     """"keepLongHistory":true,"useResetsMinutes":0""",

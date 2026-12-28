@@ -33,6 +33,7 @@ import kotlinx.coroutines.launch
  *   it is for, and is saved before anything is sent. A new attempt for the same opportunity is
  *   possible only when the ones before it used nothing.
  * - An attempt whose answer got lost is settled first.
+ * - An account that an app has moved here may need a look from the user before all of this.
  *
  * Each account has its own turn, so a slow provider cannot make the hub miss the reset of another.
  */
@@ -70,12 +71,10 @@ internal class HubAutoResets(
     }
 
     private suspend fun look(id: String) {
-        if (leadMinutes > 0) {
+        val account = accounts.list().filter { it.state.account.id == id && !it.needsCheck }
+        if (leadMinutes > 0 && account.isNotEmpty()) {
             settleOwn(id)
-            expiring(accounts.list().filter { it.state.account.id == id })
-                .filter { canTry(it) }
-                .take(1)
-                .forEach { use(it) }
+            expiring(account).filter { canTry(it) }.take(1).forEach { use(it) }
         }
         teller.tell(id)
     }
@@ -118,7 +117,11 @@ internal class HubAutoResets(
         }
         val current =
             expiring(listOf(account)).find { it.isKnownAs(reset.key) && !it.needsSignIn } ?: return
-        val attempt = resets.useByItself(id, current.pool, limitFor(current.expiresAt))
+        // A move may have brought new attempts in the meantime.
+        val attempt =
+            resets.useByItself(id, current.pool, limitFor(current.expiresAt)) {
+                !it.needsCheck && canTry(current)
+            }
         when (attempt?.state) {
             null -> teller.failed(reset, LiveNoticeReason.Blocked)
             LiveAttemptState.Used -> teller.gaveBack(attempt, account.givenBackBy(current))

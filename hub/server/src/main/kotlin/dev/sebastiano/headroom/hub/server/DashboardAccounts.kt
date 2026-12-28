@@ -27,7 +27,7 @@ internal class DashboardAccounts(
                     if (account == null) call.goTo() else call.page { removeAccountPage(account) }
                 }
             }
-            listOf("$SIGN_IN/cancel", "$SIGN_IN/answer", SURE).forEach { path ->
+            listOf("$SIGN_IN/cancel", "$SIGN_IN/answer", SURE, CHECKED).forEach { path ->
                 get(path) { guard.signedIn(call) { call.goTo() } }
             }
             post(ADD) { guard.signedInForm(call) { call.start(it) } }
@@ -43,6 +43,12 @@ internal class DashboardAccounts(
                 guard.signedInForm(call) {
                     accounts.remove(it["id"].orEmpty())
                     call.goTo("/?${HomeNotice.AccountRemoved.key}")
+                }
+            }
+            post(CHECKED) {
+                guard.signedInForm(call) {
+                    accounts.confirmResets(it["id"].orEmpty())
+                    call.goTo()
                 }
             }
             post(SURE) {
@@ -119,6 +125,7 @@ internal class DashboardAccounts(
         const val SIGN_IN = "/account-sign-in"
         const val REMOVE = "/remove-account"
         const val SURE = "/account-is-sure"
+        const val CHECKED = "/resets-are-right"
         const val FIELD = "proof"
         const val OTHER = "other"
         const val UNSURE = "unsure"

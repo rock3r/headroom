@@ -47,6 +47,12 @@ public object LiveCapability {
     /** Ask the provider for another reset, see [HubResetPaths.ask]. */
     public const val ASK_FOR_RESET: String = "askForReset"
 
+    /** Say that the account's resets are right, see [HubResetPaths.confirm]. */
+    public const val CONFIRM_RESETS: String = "confirmResets"
+
+    /** Give the app's accounts to the hub, see [HubMovePaths]. */
+    public const val MOVE_ACCOUNTS: String = "moveAccounts"
+
     /** Sign in to ZCode for this account, see [SignInRequest.link]. */
     public const val LINK_ZCODE: String = "linkZCode"
 
@@ -96,6 +102,8 @@ public data class LiveSettings(
  * @property can what this device may do with the account: see [LiveCapability].
  * @property attempts to use a reset, oldest first: those that are not clear, and those of the last
  *   day.
+ * @property needsCheck whether an app that moved the account here may have used a reset that the
+ *   hub does not know. The hub uses none by itself until the user has looked at them.
  */
 @Serializable
 public data class LiveAccount(
@@ -112,6 +120,7 @@ public data class LiveAccount(
     val isRefreshing: Boolean = false,
     val can: Set<String> = emptySet(),
     val attempts: List<LiveAttempt> = emptyList(),
+    val needsCheck: Boolean = false,
 )
 
 /** What the last sync that worked found. */

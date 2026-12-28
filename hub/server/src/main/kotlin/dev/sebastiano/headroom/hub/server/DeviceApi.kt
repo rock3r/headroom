@@ -71,9 +71,11 @@ internal suspend inline fun <reified T> ApplicationCall.json(
 }
 
 /** Null when the body is too long or is something else. */
-internal suspend inline fun <reified T> ApplicationCall.receiveJson(): T? =
+internal suspend inline fun <reified T> ApplicationCall.receiveJson(
+    maxBytes: Long = MAX_REQUEST_BYTES,
+): T? =
     try {
-        receiveUpTo(MAX_REQUEST_BYTES)?.let { HubJson.decodeFromString<T>(it.decodeToString()) }
+        receiveUpTo(maxBytes)?.let { HubJson.decodeFromString<T>(it.decodeToString()) }
     } catch (_: SerializationException) {
         null
     }

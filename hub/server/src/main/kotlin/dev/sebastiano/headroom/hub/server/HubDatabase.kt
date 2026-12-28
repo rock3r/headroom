@@ -84,6 +84,9 @@ internal interface HubDao {
             ResetAttemptEntity::class,
             ResetAskEntity::class,
             NoticeEntity::class,
+            MoveEntity::class,
+            MovedEventEntity::class,
+            UncheckedAccountEntity::class,
         ],
     // No released hub has this database yet, so it can still change without a migration. After the
     // first release, each change needs a new version and a migration.
@@ -104,6 +107,8 @@ internal abstract class HubDatabase : RoomDatabase() {
     abstract fun resetAskDao(): ResetAskDao
 
     abstract fun noticeDao(): NoticeDao
+
+    abstract fun moveDao(): MoveDao
 
     abstract fun quotaDao(): HubQuotaDao
 

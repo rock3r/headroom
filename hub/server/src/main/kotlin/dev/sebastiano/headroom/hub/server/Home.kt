@@ -11,7 +11,7 @@ internal class Home(val accounts: List<HubAccount>, val devices: DeviceList) {
             // As digits, because an app can put any character in a name.
             val name = state.account.nickname?.encodeToByteArray()?.toHexString()
             "${state.account.id} $name ${state.snapshot?.fetchedAt?.toEpochMilliseconds()} " +
-                "${state.lastError} ${it.isUnsure} ${it.wasInterrupted} " +
+                "${state.lastError} ${it.isUnsure} ${it.needsCheck} ${it.wasInterrupted} " +
                 "${it.linkOffer?.service} ${state.cursorPrompt}"
         } + devices.all.listKey(isWaiting = devices.open != null)
 
