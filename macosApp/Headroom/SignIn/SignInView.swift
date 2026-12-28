@@ -53,7 +53,9 @@ struct SignInView: View {
         case let device as SignInUiDeviceCode:
             DeviceCodeStep(provider: provider(device.providerId), step: device)
         case let apiKey as SignInUiApiKey:
-            ApiKeyStep(provider: provider(apiKey.providerId), step: apiKey, onSubmit: { api.submitApiKey(key: $0) })
+            ApiKeyStep(provider: provider(apiKey.providerId), step: apiKey, isHub: model.isHub, onSubmit: { api.submitApiKey(key: $0) })
+        case let same as SignInUiSameAccount:
+            SameAccountStep(provider: provider(same.providerId), step: same, onAnswer: { api.answerSameAccount(accountId: $0, isSure: $1) })
         case let starting as SignInUiStarting:
             WaitingStep(provider: provider(starting.providerId), title: "Getting the sign-in ready", detail: starting.providerName)
         case let finishing as SignInUiFinishing:
@@ -65,7 +67,7 @@ struct SignInView: View {
             FailedStep(provider: provider(failed.providerId), reason: Texts.signInError(failed.error), onRetry: api.retry)
         default:
             if mode == .add {
-                ProviderPicker(providers: model.providers, cursor: model.cursorOffer, onPick: pick)
+                ProviderPicker(providers: model.providers, cursor: model.cursorOffer, isHub: model.isHub, onPick: pick)
             } else {
                 ProgressView("Getting the sign-in ready")
             }
@@ -100,7 +102,7 @@ struct SignInView: View {
         guard mode == .add else { return false }
         if isConnectingCursor { return !(model.cursorStep is ServiceSignInUiDone) }
         return switch model.signInStep {
-        case is SignInUiBrowser, is SignInUiDeviceCode, is SignInUiApiKey, is SignInUiFailed: true
+        case is SignInUiBrowser, is SignInUiDeviceCode, is SignInUiApiKey, is SignInUiSameAccount, is SignInUiFailed: true
         default: false
         }
     }

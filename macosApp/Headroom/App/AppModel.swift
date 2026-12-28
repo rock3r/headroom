@@ -111,7 +111,10 @@ final class AppModel {
     /// The accounts are on the user's hub, which also syncs them.
     var isHub: Bool { hubLive != nil }
 
-    /// Where the user adds an account to the hub, or signs in to one again.
+    /// Whether the user signs in to a provider here. A hub can refuse it: then its dashboard does it.
+    var signsInHere: Bool { hubLive?.canSignIn ?? true }
+
+    /// Where the user looks after the hub.
     var hubDashboard: URL? {
         isHub ? (hubState as? HubStateConnected).flatMap { HubTexts.dashboard($0.address) } : nil
     }

@@ -24,10 +24,10 @@ enum Fixtures {
     static let stranger = UnknownAccountUi(id: "new", providerName: "Tomorrow AI", name: "ada@example.com")
 
     /// The same accounts on a hub.
-    static func onHub(_ accounts: [AccountUi], health: HubHealth = .fine, hasState: Bool = true, unknown: [UnknownAccountUi] = []) -> AppModel {
+    static func onHub(_ accounts: [AccountUi], health: HubHealth = .fine, hasState: Bool = true, canSignIn: Bool = true, unknown: [UnknownAccountUi] = []) -> AppModel {
         let model = model(accounts)
         model.hubState = HubStateConnected(address: "192.168.1.20:8750", version: "1.8.0", health: health, checkedAt: nil, isChecking: false, notice: nil)
-        model.hubLive = HubLiveUi(isLive: health == .fine, hasState: hasState, unknownAccounts: unknown)
+        model.hubLive = HubLiveUi(isLive: health == .fine, hasState: hasState, canSignIn: canSignIn, unknownAccounts: unknown)
         return model
     }
 

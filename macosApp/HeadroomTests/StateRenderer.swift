@@ -121,6 +121,22 @@ enum WindowScenes {
             model.signInStep = step
             return Scene(name: "signin-\(name)", size: signIn, view: framed(SignInView(mode: .add, height: signIn.height) {}, model))
         }
+        let hubSteps: [(String, any SignInUi)] = [
+            ("picker", SignInUiIdle.shared),
+            ("key", SignInUiApiKey(providerId: "zai", providerName: "Z.AI", keyRejected: false, rejection: nil)),
+            ("same", SignInUiSameAccount(providerId: "copilot", providerName: "GitHub Copilot", accounts: [
+                SignInUiKnownAccount(id: "a", name: "Work"), SignInUiKnownAccount(id: "b", name: "a-very-long-name-for-an-account@example.com"),
+            ])),
+            ("same-many", SignInUiSameAccount(providerId: "zai", providerName: "Z.AI", accounts: (1...6).map {
+                SignInUiKnownAccount(id: "\($0)", name: "Z.AI \($0)")
+            })),
+            ("failed", SignInUiFailed(providerId: "claude", providerName: "Claude", error: "hubNetwork")),
+        ]
+        scenes += hubSteps.map { name, step in
+            let model = Fixtures.onHub(Fixtures.typical())
+            model.signInStep = step
+            return Scene(name: "hub-signin-\(name)", size: signIn, view: framed(SignInView(mode: .add, height: signIn.height) {}, model))
+        }
         let cursor: [(String, any ServiceSignInUi)] = [
             ("waiting", ServiceSignInUiWaiting(url: "https://example.com", opened: 1)), ("done", ServiceSignInUiDone.shared),
             ("failed", ServiceSignInUiFailed(error: "network")),
