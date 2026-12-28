@@ -61,18 +61,25 @@ internal class SignInApi(
         val provider = request?.provider?.let(Provider::fromId)
         val account =
             request?.accountId?.let { id -> accounts.list().find { it.state.account.id == id } }
+        val service = request?.link?.let(LinkedService::of)
+        val isWrongLink =
+            request?.link != null && (account == null || service?.provider != provider)
         when {
             provider == null -> respond(HttpStatusCode.BadRequest)
             request.accountId != null && account == null -> respond(HttpStatusCode.NotFound)
             account != null && account.state.account.provider != provider ->
                 respond(HttpStatusCode.BadRequest)
+            isWrongLink -> respond(HttpStatusCode.BadRequest)
             else ->
                 try {
                     val owner =
                         SignInOwner(device.ownerKey) {
                             devices.device(device.id)?.let { it.number == null } == true
                         }
-                    val signIn = signIns.start(owner, provider, request.accountId, request.port)
+                    val signIn =
+                        if (service != null && account != null)
+                            signIns.startLink(owner, service, account.state.account.id)
+                        else signIns.start(owner, provider, request.accountId, request.port)
                     json(signIn.toMessage(problem = null))
                 } catch (_: AuthException.SignInFailed) {
                     // The provider does not send browsers to this port.
@@ -102,7 +109,11 @@ internal class SignInApi(
                     problem = problem?.problem,
                 )
             is SignInStep.TypeCode ->
-                empty.copy(stage = SignInStage.Code, url = now.url, code = now.code)
+                empty.copy(
+                    stage = SignInStage.Code,
+                    url = now.url,
+                    code = now.code.ifEmpty { null },
+                )
             SignInStep.EnterKey -> empty.copy(stage = SignInStage.Key, problem = problem?.problem)
             SignInStep.Working -> empty
             is SignInStep.Compare ->

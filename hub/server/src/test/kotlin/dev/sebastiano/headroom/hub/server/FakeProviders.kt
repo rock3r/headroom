@@ -14,15 +14,18 @@ import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.time.Clock
 
 internal const val ACCESS_TOKEN = "test-access-token"
+internal const val ZCODE_TOKEN = "test-zcode-token"
 internal const val API_KEY = "test-api-key"
 
-/** Claude, GitHub and Z.AI, as far as a sign-in needs them. Nothing leaves this computer. */
+/** Claude, GitHub, Z.AI and ZCode, as far as a sign-in needs them. Nothing leaves this computer. */
 internal class FakeProviders {
     val requests = CopyOnWriteArrayList<AuthHttpRequest>()
     @Volatile var claudeAccount = "claude-1"
     @Volatile var claudeOrganization = "org-1"
     @Volatile var claudeStatus = 200
     @Volatile var isCopilotApproved = false
+    @Volatile var zCodeAccount = "zcode-1"
+    @Volatile var isZCodeApproved = false
     @Volatile var beforeAnswer: suspend () -> Unit = {}
     @Volatile var quotaError: QuotaErrorKind? = null
     @Volatile var resets: ResetClients = ResetClients.None
@@ -53,11 +56,22 @@ internal class FakeProviders {
                 )
             url.endsWith("/copilot_internal/v2/token") ->
                 ok("""{"token":"$ACCESS_TOKEN","expires_at":4000000000}""")
+            url.endsWith("/oauth/cli/init") -> ok(ZCODE_PAGE)
+            "/oauth/cli/poll/" in url -> ok(zCodeAnswer())
+            url.endsWith("/api/auth/z/login") ->
+                ok("""{"code":200,"data":{"access_token":"$ACCESS_TOKEN","expires_in":3600}}""")
             else -> error("Nothing answers at $url")
         }
     }
 
     private fun ok(body: String) = AuthHttpResponse(200, body)
+
+    private fun zCodeAnswer() =
+        if (!isZCodeApproved) """{"code":0,"data":{"status":"pending"}}"""
+        else
+            """{"code":0,"data":{"status":"ready","token":"$ZCODE_TOKEN",""" +
+                """"zai":{"access_token":"$REFRESH_TOKEN"},""" +
+                """"user":{"id":"$zCodeAccount","email":"$zCodeAccount@example.com"}}}"""
 
     private fun claudeTokens() =
         """{"access_token":"$ACCESS_TOKEN","refresh_token":"$REFRESH_TOKEN",""" +
@@ -77,6 +91,9 @@ internal class FakeProviders {
     }
 
     private companion object {
+        const val ZCODE_PAGE =
+            """{"code":0,"data":{"flow_id":"f","poll_interval_sec":1,""" +
+                """"authorize_url":"https://chat.z.ai/auth?flow=f"}}"""
         const val GITHUB_CODE =
             """{"user_code":"ABCD-1234","device_code":"d","interval":1,"expires_in":900,""" +
                 """"verification_uri":"https://github.com/login/device"}"""

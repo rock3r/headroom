@@ -62,7 +62,10 @@ internal class DashboardAccounts(
                 ?: return goTo(ADD)
         val session = session().orEmpty()
         val owner = SignInOwner(session) { access.sessions.isOpen(session) }
-        signIns.start(owner, provider, account?.state?.account?.id)
+        val id = account?.state?.account?.id
+        val service = form["service"]?.let(LinkedService::of)
+        if (id != null && service?.provider == provider) signIns.startLink(owner, service, id)
+        else signIns.start(owner, provider, id)
         goTo(SIGN_IN)
     }
 
@@ -85,7 +88,7 @@ internal class DashboardAccounts(
         val text = form[FIELD].orEmpty()
         val problem =
             if (text.isBlank()) "This field is empty."
-            else signIns.submit(signIn, text.trim())?.text(signIn.provider.displayName)
+            else signIns.submit(signIn, text.trim())?.text(signIn)
         if (problem == null) goTo(SIGN_IN) else showStep(FieldProblem(FIELD, problem))
     }
 

@@ -81,9 +81,11 @@ internal class LiveFeed(
 
     companion object {
         private val HubAccount.capabilities: Set<String>
-            get() =
-                if (canUseResets) accountCapabilities
-                else accountCapabilities - LiveCapability.USE_RESET
+            get() = buildSet {
+                addAll(accountCapabilities)
+                if (!canUseResets) remove(LiveCapability.USE_RESET)
+                LinkedService.of(state.account.provider)?.let { add(it.capability) }
+            }
 
         val accountCapabilities: Set<String> =
             setOf(

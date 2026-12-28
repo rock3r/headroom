@@ -22,12 +22,14 @@ internal fun HTML.signInStepPage(
     left: Duration,
     problem: FieldProblem?,
 ) {
-    val name = signIn.provider.displayName
+    val name = signIn.name
     val step = signIn.step
     val heading =
         when (step) {
             is SignInStep.Compare -> "Is this another account?"
-            is SignInStep.Failed -> "The account was not added"
+            is SignInStep.Failed ->
+                if (signIn.accountId == null) "The account was not added"
+                else "The sign-in was not saved"
             is SignInStep.EnterKey -> "Add an API key for $name"
             else -> "Sign in to $name"
         }
@@ -60,7 +62,7 @@ private fun MAIN.bringBack(
     step: SignInStep.BringBack,
     problem: FieldProblem?,
 ) {
-    val name = signIn.provider.displayName
+    val name = signIn.name
     ol("steps") {
         li {
             p { +"Open $name in a new tab and sign in there." }
@@ -87,12 +89,16 @@ private fun MAIN.bringBack(
 }
 
 private fun MAIN.typeCode(signIn: ProviderSignIn, step: SignInStep.TypeCode) {
-    val name = signIn.provider.displayName
-    p {
-        +"Open the sign-in page. "
-        +"Check that it shows this code, or type the code there."
+    val name = signIn.name
+    if (step.code.isEmpty()) {
+        p { +"Open the sign-in page and sign in there. This page then goes on by itself." }
+    } else {
+        p {
+            +"Open the sign-in page. "
+            +"Check that it shows this code, or type the code there."
+        }
+        p("number text") { +step.code }
     }
-    p("number text") { +step.code }
     div("buttons") {
         a(href = step.url, target = "_blank", classes = "button primary") {
             rel = "noreferrer"
@@ -127,7 +133,7 @@ private fun FlowContent.proofForm(
     }
 
 private fun MAIN.compare(signIn: ProviderSignIn, step: SignInStep.Compare) {
-    val name = signIn.provider.displayName
+    val name = signIn.name
     p {
         if (signIn.provider.usesApiKey) +"Two $name keys can belong to one subscription. "
         else +"$name does not say which account this is. "
@@ -150,18 +156,25 @@ private fun MAIN.compare(signIn: ProviderSignIn, step: SignInStep.Compare) {
 }
 
 private fun MAIN.failed(signIn: ProviderSignIn, step: SignInStep.Failed) {
-    p { +step.trouble.text(signIn.provider.displayName) }
+    p { +step.trouble.text(signIn) }
     div("buttons") {
         val again =
-            signIn.accountId?.let { mapOf("id" to it) } ?: mapOf("provider" to signIn.provider.id)
+            signIn.accountId?.let { linkFields(it, signIn.service) }
+                ?: mapOf("provider" to signIn.provider.id)
         postButton(DashboardAccounts.ADD, "Start again", "primary", again)
         a(href = "/", classes = "button secondary") { +"Back" }
     }
 }
 
-/** What went wrong at the provider with this [name], for a page. */
-internal fun SignInTrouble.text(name: String): String =
-    when (problem) {
+/** The form that starts a new sign-in of an account, or a second one at a [service]. */
+internal fun linkFields(accountId: String, service: LinkedService?): Map<String, String> =
+    if (service == null) mapOf("id" to accountId)
+    else mapOf("id" to accountId, "service" to service.key)
+
+/** What went wrong in this [signIn], for a page. */
+internal fun SignInTrouble.text(signIn: ProviderSignIn): String {
+    val name = signIn.name
+    return when (problem) {
         SignInProblem.WrongText ->
             "This is not from the page that you opened here. Copy all of the text again."
         SignInProblem.NotAKey -> "An API key cannot contain spaces."
@@ -173,12 +186,15 @@ internal fun SignInTrouble.text(name: String): String =
         SignInProblem.UnsafePage -> "$name sent an address that is not safe."
         SignInProblem.OtherAccount ->
             if (otherAccount == null) "This is another $name account. Sign in to the right one."
+            else if (signIn.service != null)
+                "The hub uses this $name account for another account already: $otherAccount."
             else "This is the account $otherAccount, which the hub has already."
         SignInProblem.Gone -> "It took too long, or the account was removed."
         SignInProblem.NotSaved -> "The hub could not save it. Check the disk of its computer."
         SignInProblem.Refused,
         SignInProblem.Unknown -> "$name did not accept the sign-in. Start again."
     }
+}
 
 private fun FlowContent.watchStep(signIn: ProviderSignIn, text: String) =
     watch(

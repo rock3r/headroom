@@ -54,7 +54,10 @@ internal sealed interface SignInStep {
      */
     class BringBack(val url: String, val showsCode: Boolean) : SignInStep
 
-    /** Type [code] at [url]. The hub finds out by itself when that is done. */
+    /**
+     * Type [code] at [url], or only sign in there when it is empty. The hub finds out by itself
+     * when that is done.
+     */
     class TypeCode(val code: String, val url: String) : SignInStep
 
     data object EnterKey : SignInStep
@@ -73,13 +76,21 @@ internal sealed interface SignInStep {
 /** @property otherAccount the name of the account that the user signed in to, if it is known. */
 internal class SignInTrouble(val problem: SignInProblem, val otherAccount: String? = null)
 
-/** One sign-in at a provider, from the choice of the provider to the saved account. */
+/**
+ * One sign-in at a provider, from the choice of the provider to the saved account.
+ *
+ * @property service where the user signs in, when this is a second sign-in of the account.
+ */
 internal class ProviderSignIn(
     val provider: Provider,
     val accountId: String?,
     val owner: SignInOwner,
     val end: Instant,
+    val service: LinkedService? = null,
 ) {
+    /** Where the user signs in. */
+    val name: String = service?.displayName ?: provider.displayName
+
     val id: String = UUID.randomUUID().toString()
 
     @Volatile var step: SignInStep = SignInStep.Working
@@ -97,6 +108,31 @@ internal class ProviderSignIn(
 /** @property snapshot the quota, when the hub had to read it to test an API key. */
 internal class FoundTokens(val tokens: TokenSet, val snapshot: QuotaSnapshot?)
 
+/** The sign-ins that have not ended. Each owner has one at a time. */
+private class OpenSignIns(private val clock: InstantSource) {
+    private val open = ConcurrentHashMap<String, ProviderSignIn>()
+
+    /** Ends the one that this owner had before. */
+    fun add(signIn: ProviderSignIn) {
+        open.values.filter { isOver(it) }.forEach { remove(it.owner.key) }
+        open.put(signIn.owner.key, signIn)?.let(::end)
+    }
+
+    fun of(ownerKey: String): ProviderSignIn? = open[ownerKey]?.takeUnless(::isOver)
+
+    fun remove(ownerKey: String) {
+        open.remove(ownerKey)?.let(::end)
+    }
+
+    fun isOver(signIn: ProviderSignIn): Boolean = clock.instant() >= signIn.end
+
+    private fun end(signIn: ProviderSignIn) {
+        signIn.isCancelled = true
+        signIn.found = null
+        signIn.waiting?.cancel()
+    }
+}
+
 /**
  * The sign-ins at providers that somebody is doing now. They are only in memory, so a restart ends
  * them. Each owner has one at a time.
@@ -109,7 +145,10 @@ internal class ProviderSignIns(
 ) {
     /** A browser that goes away does not stop what it has started. */
     private val work = CoroutineScope(context + SupervisorJob())
-    private val open = ConcurrentHashMap<String, ProviderSignIn>()
+    private val open = OpenSignIns(clock)
+
+    private val newEnd: Instant
+        get() = clock.instant() + lifetime.toJavaDuration()
 
     /**
      * @param accountId the account that needs a new sign-in, or null to add an account.
@@ -124,10 +163,8 @@ internal class ProviderSignIns(
     ): ProviderSignIn {
         val method = providers.methods.remote(provider)
         val authorization = (method as? AuthMethod.Browser)?.flow?.authorize(port)
-        open.values.filter { isOver(it) }.forEach { cancel(it.owner.key) }
-        val end = clock.instant() + lifetime.toJavaDuration()
-        val signIn = ProviderSignIn(provider, accountId, owner, end)
-        open.put(owner.key, signIn)?.let(::end)
+        val signIn = ProviderSignIn(provider, accountId, owner, newEnd)
+        open.add(signIn)
         if (authorization != null) {
             signIn.authorization = authorization
             val codePage = authorization.manualAuthorizeUrl.takeIf { port == null }
@@ -139,15 +176,25 @@ internal class ProviderSignIns(
         return signIn
     }
 
+    /** Starts a second sign-in of this account, at the [service]. */
+    suspend fun startLink(
+        owner: SignInOwner,
+        service: LinkedService,
+        accountId: String,
+    ): ProviderSignIn {
+        val signIn = ProviderSignIn(service.provider, accountId, owner, newEnd, service)
+        open.add(signIn)
+        askForCode(signIn, service.flow(providers.methods))
+        return signIn
+    }
+
     /** The sign-in of this owner, or null when there is none or it took too long. */
-    fun of(ownerKey: String): ProviderSignIn? = open[ownerKey]?.takeUnless(::isOver)
+    fun of(ownerKey: String): ProviderSignIn? = open.of(ownerKey)
 
     fun left(signIn: ProviderSignIn): Duration =
         java.time.Duration.between(clock.instant(), signIn.end).toKotlinDuration()
 
-    fun cancel(ownerKey: String) {
-        open.remove(ownerKey)?.let(::end)
-    }
+    fun cancel(ownerKey: String) = open.remove(ownerKey)
 
     /**
      * Uses what the user brought back from the provider, or an API key. Returns what is wrong with
@@ -250,11 +297,8 @@ internal class ProviderSignIns(
         signIn.found = found
         signIn.step =
             try {
-                val saved =
-                    accounts.save(found.tokens, signIn.accountId, answer, found.snapshot) {
-                        !signIn.isCancelled && !isOver(signIn) && signIn.owner.isAllowed()
-                    }
-                when (saved) {
+                when (val saved = save(signIn, found, answer)) {
+                    null -> failed(SignInProblem.Refused)
                     is SavedSignIn.Done -> SignInStep.Done(saved.accountId, saved.isNew)
                     is SavedSignIn.Ask -> SignInStep.Compare(saved.accounts)
                     is SavedSignIn.Another -> failed(SignInProblem.OtherAccount, saved.owner?.name)
@@ -266,16 +310,22 @@ internal class ProviderSignIns(
         if (signIn.step !is SignInStep.Compare) signIn.found = null
     }
 
+    private suspend fun save(
+        signIn: ProviderSignIn,
+        found: FoundTokens,
+        answer: SignInAnswer?,
+    ): SavedSignIn? {
+        val isAllowed = suspend {
+            !signIn.isCancelled && !open.isOver(signIn) && signIn.owner.isAllowed()
+        }
+        val (service, accountId) = signIn.service to signIn.accountId
+        return if (service != null && accountId != null)
+            accounts.link(service, accountId, found.tokens, isAllowed)
+        else accounts.save(found.tokens, accountId, answer, found.snapshot, isAllowed)
+    }
+
     private fun failed(problem: SignInProblem, otherAccount: String? = null) =
         SignInStep.Failed(SignInTrouble(problem, otherAccount))
-
-    private fun isOver(signIn: ProviderSignIn): Boolean = clock.instant() >= signIn.end
-
-    private fun end(signIn: ProviderSignIn) {
-        signIn.isCancelled = true
-        signIn.found = null
-        signIn.waiting?.cancel()
-    }
 
     private class TryAgain(val problem: SignInProblem, cause: Throwable? = null) : Exception(cause)
 

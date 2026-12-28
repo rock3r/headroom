@@ -1,6 +1,6 @@
 # Headroom Hub: design of milestone 1
 
-**Status:** in progress, 2026-12-28. Steps 1 to 5 of the [order of work](#order-of-work) are done. Step 6 is done except for Z.AI, whose resets need a ZCode sign-in on the hub. The Hub page is not in released Mac apps yet, because there is no released hub.
+**Status:** in progress, 2026-12-28. Steps 1 to 5 of the [order of work](#order-of-work) are done. Step 6 is done except for asking Z.AI for another reset. The Hub page is not in released Mac apps yet, because there is no released hub.
 The product decisions are in the epic, [rock3r/headroom#122](https://github.com/rock3r/headroom/issues/122). This document says how to build its first milestone.
 
 Milestone 1 is a hub on Linux that owns the accounts, reads the quotas and uses the resets, and a Mac app that connects to it over the local network or Tailscale.
@@ -343,7 +343,7 @@ The hub runs one scheduler. It looks once a minute, and at once after a change o
 
 ### Asking Z.AI for another reset
 
-This is not built yet. It needs the ZCode sign-in on the hub, as every use of a Z.AI reset does. These requests get keys too. The hub saves the key for Z.AI and the time of the next allowed request, which today are only in memory. The hub never asks by itself.
+This is not built yet. These requests get keys too. The hub saves the key for Z.AI and the time of the next allowed request, which today are only in memory. The hub never asks by itself.
 
 ### In the app
 
@@ -368,6 +368,7 @@ Pages for device codes, ZCode and Cursor have no redirect address or `state`. Fo
 - A sign-in lasts 10 minutes, works once, and belongs to the device or dashboard session that started it, one provider and one account.
 - At the end the hub checks again that the device is still paired. When the user signs in to an existing account again, the account must still exist, and this never creates a new one.
 - In the dashboard, the user pastes the address of the failed page. It must contain the right `state`. This is also true for the code that Claude shows, which has the `state` at its end.
+- ZCode and Cursor sign-ins start at the account that needs them. The user signs in at the service's page, and the hub finds out by itself. In the API, the request names the service in `link`.
 - Device codes and API keys work the same way in the app and the dashboard.
 
 ### When is it the same account?
@@ -376,7 +377,7 @@ Two hub accounts for one subscription would each have their own lock, and could 
 
 - The provider and its account ID. For Claude, also the organization.
 - For API keys, a keyed hash of the key. Two keys of one subscription look like two accounts, so the hub asks the user when a second key for the same provider is added.
-- ZCode and Cursor sign-ins have their own identity, and can be linked to one account only.
+- ZCode and Cursor sign-ins have their own identity, and can be linked to one account only. A new sign-in must be for the same ZCode or Cursor account as before. To change it, the user removes the account and adds it again.
 - Without any ID, as with Copilot, the hub asks the user.
 - While the user is not sure, the hub adds the account and shows its quotas, but uses no resets for it, neither by hand nor automatically.
 - Each saved attempt names the identity that got the request, including the ZCode sign-in. A check or retry with another identity is refused.
@@ -448,7 +449,7 @@ If the hub cannot be reached, the app leaves anyway, and tells the user to remov
 
 - `:shared` shows the hub's accounts in place of the app's own ones as long as the app is connected. The screens keep their types.
 - The hub also decides the time between two syncs. The setting on the Mac changes it for all devices.
-- "Add account" and "Sign in again" sign in to the provider on this Mac, and the hub gets the account. When the hub does not allow this, they open its dashboard. Cursor and ZCode sign-ins are not part of it yet.
+- "Add account" and "Sign in again" sign in to the provider on this Mac, and the hub gets the account. When the hub does not allow this, they open its dashboard. Cursor and ZCode sign-ins are not part of it yet: the user does them in the dashboard.
 - An account whose provider this version of the app does not know has no row. The panel names the provider and asks for an update of the app.
 - The app uses a reset of a hub's account through the hub, with the ticket that belongs to the numbers on the screen. When the resets have changed since, it shows the new ones and asks the user again.
 - When the hub gives no answer to such a request, the app sends the same request again. The hub knows the key, so this uses no second reset. An unclear attempt is on the hub, so every device shows it. The user can check it also when no reset is left.

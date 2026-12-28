@@ -14,6 +14,12 @@ internal class AccountIdentity(private val box: SecretBox) {
     fun of(tokens: TokenSet): String? =
         parts(tokens)?.let { box.fingerprint(it.joinToString("\n")) }
 
+    /** Says which account of the [service] this is. Each one can be linked only once. */
+    fun of(service: LinkedService, tokens: TokenSet): String? {
+        val account = tokens.providerAccountId ?: tokens.label?.lowercase() ?: return null
+        return box.fingerprint(listOf(service.key, "link", account).joinToString("\n"))
+    }
+
     private fun parts(tokens: TokenSet): List<String>? {
         val provider = tokens.provider.id
         if (tokens.kind == CredentialKind.ApiKey) return listOf(provider, "key", tokens.accessToken)

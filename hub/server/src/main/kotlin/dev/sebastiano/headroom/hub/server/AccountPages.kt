@@ -92,6 +92,14 @@ private fun FlowContent.account(account: HubAccount, age: (Long) -> Duration) {
             +agoText(age(snapshot.fetchedAt.toEpochMilliseconds()).inWholeSeconds)
         }
     }
+    account.linkOffer?.let { offer ->
+        div {
+            p("hint") { +offer.reason }
+            val fields = linkFields(id, offer.service)
+            val text = "Sign in to ${offer.service.displayName}"
+            postButton(DashboardAccounts.ADD, text, "secondary", fields)
+        }
+    }
 }
 
 private fun FlowContent.limits(

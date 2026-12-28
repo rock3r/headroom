@@ -26,13 +26,24 @@ public object HubSignInPaths {
  * @property accountId the account that needs a new sign-in, or null to add an account.
  * @property port where the device listens for the browser, for a provider that sends the browser
  *   back to its own computer. Null when nothing listens: the user then pastes a text.
+ * @property link [ZCODE] or [CURSOR], to give the account [accountId] a second sign-in there. Its
+ *   own sign-in stays.
  */
 @Serializable
 public data class SignInRequest(
     val provider: String,
     val accountId: String? = null,
     val port: Int? = null,
-)
+    val link: String? = null,
+) {
+    public companion object {
+        /** For a Z.AI account: its resets need it. */
+        public const val ZCODE: String = "zcode"
+
+        /** For a Grok account: the limits of its Cursor models need it. */
+        public const val CURSOR: String = "cursor"
+    }
+}
 
 /**
  * What the user brings back: an API key, or the whole address that the browser came back with. A
@@ -54,7 +65,7 @@ public data class SignInChoice(val accountId: String? = null, val isSure: Boolea
  *
  * @property url the page to open, at [SignInStage.Browser] and [SignInStage.Code].
  * @property state must be in the page's address and in the one that the browser comes back with.
- * @property code what the user types at the page.
+ * @property code what the user types at the page. Null when the page asks for none.
  * @property accounts what the new account can be the same as, at [SignInStage.Compare].
  * @property accountId the saved account, at [SignInStage.Done].
  * @property isNew whether the hub did not have that account before.

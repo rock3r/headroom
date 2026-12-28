@@ -2,10 +2,8 @@ package dev.sebastiano.headroom.hub.server
 
 import dev.sebastiano.headroom.auth.AuthMethods
 import dev.sebastiano.headroom.auth.CredentialProvider
-import dev.sebastiano.headroom.auth.CursorCredential
 import dev.sebastiano.headroom.auth.TokenRefresher
 import dev.sebastiano.headroom.auth.TokenSet
-import dev.sebastiano.headroom.auth.ZCodeCredential
 import dev.sebastiano.headroom.data.AccountsRepository
 import dev.sebastiano.headroom.data.account.AccountQuotaFetcher
 import dev.sebastiano.headroom.data.account.resetCredentials
@@ -231,12 +229,36 @@ internal class HubAccounts(
         return saved
     }
 
+    /**
+     * Saves a second sign-in of an account, or nothing, and reads its numbers again. Returns null
+     * when the [service] does not say whose sign-in it is.
+     */
+    suspend fun link(
+        service: LinkedService,
+        accountId: String,
+        found: TokenSet,
+        isAllowed: suspend () -> Boolean,
+    ): SavedSignIn? {
+        val whose = identity.of(service, found) ?: return null
+        val signIn =
+            FinishedSignIn(
+                tokens = found,
+                identity = whose,
+                accountId = accountId,
+                isAllowed = isAllowed,
+                seal = tokens::seal,
+            )
+        val saved = signIns.link(signIn, service)
+        if (saved is SavedSignIn.Done) work.launch { repository.refresh(accountId) }
+        return saved
+    }
+
     /** The user has found out that this is no account that the hub already had. */
     suspend fun setSure(accountId: String) = signIns.setSure(accountId)
 
     /** Deletes the account with its history and all its sign-ins. */
     suspend fun remove(accountId: String) {
-        val linked = listOf(ZCodeCredential.idFor(accountId), CursorCredential.idFor(accountId))
+        val linked = LinkedService.entries.map { it.credentialId(accountId) }
         signIns.remove(accountId, linked + accountId)
     }
 
