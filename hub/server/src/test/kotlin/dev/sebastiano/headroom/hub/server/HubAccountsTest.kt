@@ -176,7 +176,7 @@ class HubAccountsTest {
             HubAccounts(
                 database,
                 SecretBox(ByteArray(MASTER_KEY_BYTES)),
-                claude.access,
+                claude.access(),
                 settings,
                 object : Clock {
                     override fun now(): Instant = this@Fixture.now()

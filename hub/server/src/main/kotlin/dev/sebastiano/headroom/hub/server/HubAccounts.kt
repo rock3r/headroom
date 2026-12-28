@@ -8,7 +8,9 @@ import dev.sebastiano.headroom.auth.TokenSet
 import dev.sebastiano.headroom.auth.ZCodeCredential
 import dev.sebastiano.headroom.data.AccountsRepository
 import dev.sebastiano.headroom.data.account.AccountQuotaFetcher
+import dev.sebastiano.headroom.data.account.resetCredentials
 import dev.sebastiano.headroom.data.db.roomAccounts
+import dev.sebastiano.headroom.data.db.roomResetEvents
 import dev.sebastiano.headroom.hub.protocol.LiveSettings
 import dev.sebastiano.headroom.model.AccountState
 import dev.sebastiano.headroom.model.Provider
@@ -65,11 +67,13 @@ internal class ProviderAccess(
  * @property isUnsure see [CredentialEntity.unsure].
  * @property wasInterrupted whether the provider refuses the sign-in, and the hub stopped while it
  *   renewed that one.
+ * @property resets only [HubResets.all] fills it.
  */
 internal data class HubAccount(
     val state: AccountState,
     val isUnsure: Boolean = false,
     val wasInterrupted: Boolean = false,
+    val resets: AccountResets = AccountResets(),
 )
 
 /** The accounts of the hub: their sign-ins, their numbers, and the scheduler that syncs them. */
@@ -87,7 +91,10 @@ internal class HubAccounts(
     }
     private val work = CoroutineScope(context + SupervisorJob() + failures)
 
-    /** Apart from [work], so that a token refresh can end when everything else has stopped. */
+    /**
+     * Apart from [work], so that a token refresh, or a request that uses a reset, can end when
+     * everything else has stopped.
+     */
     private val refreshes = CoroutineScope(context + SupervisorJob() + failures)
 
     val tokens: HubTokenStore = HubTokenStore(database.credentialDao(), box)
@@ -103,11 +110,13 @@ internal class HubAccounts(
             refreshScope = refreshes,
         )
 
+    private val fetcher = AccountQuotaFetcher(credentials, providers.fetchers, providers.resets)
+
     val repository: AccountsRepository =
         roomAccounts(
             quotas = database.quotaDao(),
             order = database.accountOrderDao(),
-            fetch = AccountQuotaFetcher(credentials, providers.fetchers, providers.resets)::fetch,
+            fetch = fetcher::fetch,
             clock = clock::now,
             scope = work,
             retention = { settings.value.retention },
@@ -120,6 +129,7 @@ internal class HubAccounts(
 
     fun start() {
         sync.start(work)
+        resets.start()
     }
 
     /** All accounts, now and after each change. */
@@ -131,6 +141,17 @@ internal class HubAccounts(
                 ::withMarks,
             )
             .distinctUntilChanged()
+
+    val resets: HubResets =
+        HubResets(
+            database.resetAttemptDao(),
+            roomResetEvents(database.quotaDao(), clock::now),
+            providers.resets,
+            ResetAccounts(all, ::list, repository::refresh, fetcher::resetCredentials),
+            clock,
+            work,
+            requests = refreshes,
+        )
 
     suspend fun list(): List<HubAccount> =
         withMarks(repository.current(), signIns.observeMarks().first())
@@ -203,8 +224,9 @@ internal class HubAccounts(
     }
 
     /**
-     * Stops the scheduler, then waits for token refreshes that have started: their old tokens may
-     * not work any more. Close the database after this.
+     * Stops the scheduler, then waits for token refreshes that have started, because their old
+     * tokens may not work any more, and for requests that use a reset. Close the database after
+     * this.
      */
     suspend fun stop() {
         work.coroutineContext.job.cancelAndJoin()

@@ -1,7 +1,9 @@
 package dev.sebastiano.headroom.hub.server
 
 import dev.sebastiano.headroom.hub.protocol.LiveAccount
+import dev.sebastiano.headroom.hub.protocol.LiveAttempt
 import dev.sebastiano.headroom.hub.protocol.LiveBalance
+import dev.sebastiano.headroom.hub.protocol.LiveDoubt
 import dev.sebastiano.headroom.hub.protocol.LiveError
 import dev.sebastiano.headroom.hub.protocol.LiveQuota
 import dev.sebastiano.headroom.hub.protocol.LiveResetPool
@@ -30,23 +32,39 @@ internal fun HubAccount.toMessage(can: Set<String>): LiveAccount {
         providerName = account.provider.displayName,
         label = account.label,
         nickname = account.nickname,
-        quota = state.snapshot?.toMessage(),
+        quota = state.snapshot?.toMessage(resets.tickets),
         error = state.lastError?.toMessage(),
         isKeyExpired = state.authReason == AuthFailureReason.KeyExpired,
         wasInterrupted = wasInterrupted,
         isUnsure = isUnsure,
         isRefreshing = state.isRefreshing,
         can = can,
+        attempts = resets.attempts.map { it.toMessage() },
     )
 }
 
-private fun QuotaSnapshot.toMessage() =
+internal fun ResetAttemptEntity.toMessage(): LiveAttempt =
+    LiveAttempt(
+        key = attemptKey,
+        poolId = poolId,
+        poolLabel = poolLabel,
+        state = state,
+        at = at,
+        expiresAt = expiresAt,
+        isAutomatic = isAutomatic,
+        answer = answer,
+        resetsLeft = resetsLeft,
+        retryAt = retryAt,
+        can = actions,
+    )
+
+private fun QuotaSnapshot.toMessage(tickets: Map<String, PoolTicket>) =
     LiveQuota(
         fetchedAt = fetchedAt.toEpochMilliseconds(),
         plan = planLabel,
         windows = windows.map { it.toMessage() },
         balance = balance?.let { LiveBalance(it.amount, it.unit) },
-        resets = resets?.toMessage(),
+        resets = resets?.toMessage(tickets),
         resetsReadFailed = resetsReadFailed,
         cursorLinked = cursorLinked,
         cursorReadFailed = cursorReadFailed,
@@ -72,16 +90,17 @@ private fun QuotaWindow.toMessage() =
         parts = parts.map { LiveWindowPart(it.id, it.label, it.usedPercent, it.colorSlot) },
     )
 
-private fun ResetAvailability.toMessage() =
+private fun ResetAvailability.toMessage(tickets: Map<String, PoolTicket>) =
     LiveResets(
-        pools = pools.map { it.toMessage() },
+        pools = pools.map { it.toMessage(tickets[it.id]) },
         requiresSignIn = requiresSignIn,
         canAskForMore = canAskForMore,
         ineligibleReason = ineligibleReason,
     )
 
-private fun ResetPool.toMessage() =
-    LiveResetPool(
+private fun ResetPool.toMessage(ticket: PoolTicket?): LiveResetPool {
+    val usedAt = ticket?.usedAt
+    return LiveResetPool(
         id = id,
         label = label,
         available = available,
@@ -91,7 +110,10 @@ private fun ResetPool.toMessage() =
         coversKinds = scope.kinds?.mapTo(mutableSetOf()) { it.toMessage() },
         coversWindows = scope.windowIds,
         expiries = expiries.map { it.toEpochMilliseconds() },
+        ticket = ticket?.id?.takeIf { usedAt == null },
+        doubt = usedAt?.let { LiveDoubt(ticket.id, it.toEpochMilliseconds()) },
     )
+}
 
 private fun QuotaErrorKind.toMessage() =
     when (this) {

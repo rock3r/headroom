@@ -56,6 +56,7 @@ private constructor(
                 val accounts =
                     HubAccounts(database, box, providers, settings.values, clock.asClock())
                 opened += AutoCloseable { runBlocking { accounts.stop() } }
+                accounts.resets.recover()
                 val signIns = ProviderSignIns(providers, accounts, clock)
                 opened += AutoCloseable { runBlocking { signIns.stop() } }
                 val setup = SetupStore(database.hubDao(), box)
@@ -63,7 +64,8 @@ private constructor(
                 val about = HubAbout(identity.hubId, hubVersion, identity.fingerprint)
                 val pairing = Pairing(database.deviceDao(), clock)
                 val firstNumber = firstStateNumber(database.hubDao(), clock)
-                val feed = LiveFeed(accounts, settings.values, pairing.known, firstNumber)
+                val feed =
+                    LiveFeed(accounts.resets.all, settings.values, pairing.known, firstNumber)
                 val live = LiveApi(pairing.known, accounts, settings, feed)
                 val guard = DashboardGuard(access, config.addresses)
                 val devices = DashboardDevices(about, guard, pairing, config::linkHosts)
@@ -80,6 +82,7 @@ private constructor(
                             listOf(
                                 DeviceApi(pairing)::install,
                                 live::install,
+                                ResetApi(pairing.known, accounts.resets)::install,
                                 SignInApi(pairing.known, accounts, signIns)::install,
                             ),
                         )

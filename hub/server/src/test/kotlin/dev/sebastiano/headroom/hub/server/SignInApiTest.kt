@@ -219,7 +219,7 @@ class SignInApiTest {
 }
 
 /** One app that is paired with the hub. */
-private class Device(private val owner: Owner, val token: String) {
+internal class Device(private val owner: Owner, val token: String) {
     fun send(method: String, path: String, json: String = "{}"): HttpResponse<String> =
         HubClient(owner.hub.port).sendJson(method, path, json, "Authorization" to "Bearer $token")
 

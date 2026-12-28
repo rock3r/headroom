@@ -266,9 +266,8 @@ The apps' current code is made for one device and a short time. Five parts of it
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Prepared: target saved
-    Prepared --> Sending: saved before the request
-    Prepared --> NotUsed: too late, or hub restarted
+    [*] --> Sending: target saved before the request
+    [*] --> NotUsed: nothing to send
     Sending --> Used: provider confirmed it
     Sending --> NotUsed: clear no, and no earlier send is uncertain
     Sending --> Unconfirmed: anything else, or hub restarted
@@ -277,6 +276,9 @@ stateDiagram-v2
     Unconfirmed --> Sending: user retries, same key and target
     Unconfirmed --> Closed: user closes it, or the reset has expired
 ```
+
+The hub does not save the time between "prepare" and "send" as a state of its own. If it stops there, nothing is saved, and nothing was used.
+A request that ends before the send is saved too, as `NotUsed`. So the same request can never be sent later.
 
 Only answers on a fixed list for each provider count as "clearly said no". Everything else is `Unconfirmed`: timeouts, server errors, and answers that the hub does not understand.
 
@@ -290,11 +292,13 @@ So each pool in the state has a **ticket**, a random value. A request must inclu
 A request with an old ticket is refused. The app shows the new numbers and asks again.
 
 After a used reset, the pool has **no** ticket until the hub has read the resets again and the used one is gone. A normal sync is not enough: today the repository keeps the old resets when only their part of the sync fails.
-If the provider still shows the used reset after 10 minutes, the hub gives no normal ticket. The user can choose **Use another reset anyway**. This names the earlier use, and warns that the number may be old and that a second reset may be used. In the prepare step the hub also checks that the reset that the user saw is still the one it would use.
+If the provider still shows the used reset after 10 minutes, the hub gives no normal ticket. It sends a `doubt` in its place: a ticket together with the time of the earlier use. The user can choose **Use another reset anyway**. This names the earlier use, and warns that the number may be old and that a second reset may be used. In the prepare step the hub also checks that the reset that the user saw is still the one it would use.
 
 - An account handles one attempt at a time. Other requests are refused as `busy`.
 - Automatic use waits at least three minutes after a used reset, as today.
 - While an account has an unconfirmed attempt, it takes no new one.
+- The hub refuses with status 409 and a reason: `busy`, `oldTicket`, `otherRequest` or `notPossible`. It saves nothing for these.
+- The answer to a request comes when the attempt is over. If the app got no answer, it sends the same request again, and gets the same attempt.
 - The same key with the same content returns the saved attempt, and sends nothing. The same key with other content is an error.
 
 ### Unconfirmed attempts

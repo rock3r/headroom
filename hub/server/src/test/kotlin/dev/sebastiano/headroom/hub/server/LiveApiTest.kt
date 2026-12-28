@@ -63,7 +63,10 @@ class LiveApiTest {
             val account = added.accounts.single()
             assertEquals("zai", account.provider)
             assertEquals(40.0, account.quota?.windows?.single()?.usedPercent)
-            assertEquals(setOf("refresh", "rename", "remove", "signInAgain"), account.can)
+            assertEquals(
+                setOf("refresh", "rename", "remove", "signInAgain", "useReset"),
+                account.can,
+            )
 
             val path = HubLivePaths.account(account.id)
             assertEquals(204, owner.call(token, "PATCH", path, json(AccountChange(" Work "))))
@@ -184,9 +187,6 @@ class LiveApiTest {
             .sendJson(method, path, json, "Authorization" to "Bearer $token")
             .statusCode()
 
-    private fun Owner.stream(token: String) =
-        Events(HubClient(hub.port).lines(HubLivePaths.EVENTS, "Authorization" to "Bearer $token"))
-
     private fun withOwner(test: (Owner) -> Unit) =
         withHub(temp, providers = providers.access) { hub ->
             test(Owner(hub, HubClient(hub.port).setUp(hub)))
@@ -205,8 +205,11 @@ internal fun Owner.signInId(): String {
     return Regex("""name="sign-in" value="(.*?)"""").find(page)!!.groupValues[1]
 }
 
+internal fun Owner.stream(token: String) =
+    Events(HubClient(hub.port).lines(HubLivePaths.EVENTS, "Authorization" to "Bearer $token"))
+
 /** Reads a stream in its own thread. */
-private class Events(answer: HttpResponse<Stream<String>>) : AutoCloseable {
+internal class Events(answer: HttpResponse<Stream<String>>) : AutoCloseable {
     private val lines = answer.body()
     private val states = LinkedBlockingQueue<LiveState>()
     val seen = CopyOnWriteArrayList<String>()
