@@ -50,6 +50,7 @@ public object LiveCapability {
  *
  * @property number only grows, also after a restart of the hub. An app ignores a lower one.
  * @property can what this device may do with the hub: see [LiveCapability].
+ * @property lastNotice the number of the newest [LiveNotice], or 0 when there is none.
  */
 @Serializable
 public data class LiveState(
@@ -57,13 +58,21 @@ public data class LiveState(
     val accounts: List<LiveAccount>,
     val settings: LiveSettings,
     val can: Set<String> = emptySet(),
+    val lastNotice: Long = 0,
 )
 
 /**
  * @property syncMinutes the time between two syncs. With 0, the hub syncs only when somebody asks.
  * @property keepLongHistory keeps a year of usage history instead of 60 days.
+ * @property useResetsMinutes how long before it expires the hub uses a reset by itself. With 0, it
+ *   leaves them to the user.
  */
-@Serializable public data class LiveSettings(val syncMinutes: Int, val keepLongHistory: Boolean)
+@Serializable
+public data class LiveSettings(
+    val syncMinutes: Int,
+    val keepLongHistory: Boolean,
+    val useResetsMinutes: Int = 0,
+)
 
 /**
  * One account. All times are in milliseconds since 1970.
@@ -198,4 +207,5 @@ public data class LivePoint(val at: Long, val usedPercent: Double, val resetsAt:
 public data class SettingsChange(
     val syncMinutes: Int? = null,
     val keepLongHistory: Boolean? = null,
+    val useResetsMinutes: Int? = null,
 )

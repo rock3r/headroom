@@ -7,6 +7,7 @@ import dev.sebastiano.headroom.hub.protocol.UseReset
 import dev.sebastiano.headroom.model.ResetEventLog
 import dev.sebastiano.headroom.model.ResetPool
 import dev.sebastiano.headroom.quota.ResetClients
+import java.util.UUID
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
@@ -107,10 +108,32 @@ internal class HubResets(
                 account.poolFor(request, attempts)
                     ?: return ResetReply.Refused(ResetRefusalReason.OldTicket)
             run(accountId, key, request) {
-                sender.redeem(account.state.account, pool, key, request)
+                sender.redeem(account.state.account, pool, key, request.ticket)
             }
         }
         return ResetReply.Attempt(job.await())
+    }
+
+    /**
+     * Uses the next reset of [pool] without a person. Returns null when the account has another
+     * attempt, or when it is not certain that the last used reset is gone from its list.
+     */
+    suspend fun useByItself(
+        accountId: String,
+        pool: ResetPool,
+        limit: SendLimit,
+    ): ResetAttemptEntity? {
+        val key = UUID.randomUUID().toString()
+        val job = gate.withLock {
+            if (running.value[accountId] != null) return null
+            val account = accounts.list().find { it.state.account.id == accountId } ?: return null
+            val permit = account.permitFor(pool, dao.ofAccount(accountId), clock.now())
+            if (permit != ResetPermit.Yes(usedAt = null)) return null
+            run(accountId, key, null) {
+                sender.redeem(account.state.account, pool, key, NO_TICKET, limit)
+            }
+        }
+        return job.await()
     }
 
     private fun HubAccount.poolFor(
@@ -132,7 +155,12 @@ internal class HubResets(
         }
 
     /** Does what the user chose for an attempt that is not clear: see [LiveAttemptAction]. */
-    suspend fun settle(accountId: String, key: String, action: String): ResetReply {
+    suspend fun settle(
+        accountId: String,
+        key: String,
+        action: String,
+        limit: SendLimit? = null,
+    ): ResetReply {
         val job = gate.withLock {
             if (running.value[accountId] != null) {
                 return ResetReply.Refused(ResetRefusalReason.Busy)
@@ -154,7 +182,7 @@ internal class HubResets(
                     return ResetReply.Attempt(closed)
                 }
                 action == LiveAttemptAction.RETRY ->
-                    run(accountId, key, null) { sender.sendAgain(account, attempt, target) }
+                    run(accountId, key, null) { sender.sendAgain(account, attempt, target, limit) }
                 else -> run(accountId, key, null) { sender.check(account, attempt, target) }
             }
         }
@@ -236,6 +264,9 @@ internal class HubResets(
     private companion object {
         /** A device that was away for a short time still sees how an attempt ended. */
         val SHOWN_FOR = 24.hours
+
+        /** The hub decides by itself, and no device can send the same request. */
+        const val NO_TICKET = ""
     }
 }
 

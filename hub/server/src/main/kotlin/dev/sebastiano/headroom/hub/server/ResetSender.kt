@@ -3,7 +3,6 @@ package dev.sebastiano.headroom.hub.server
 import dev.sebastiano.headroom.data.account.ResetCredentials
 import dev.sebastiano.headroom.hub.protocol.LiveAttemptAnswer
 import dev.sebastiano.headroom.hub.protocol.LiveAttemptState
-import dev.sebastiano.headroom.hub.protocol.UseReset
 import dev.sebastiano.headroom.model.Account
 import dev.sebastiano.headroom.model.QuotaErrorKind
 import dev.sebastiano.headroom.model.RedeemOutcome
@@ -47,12 +46,17 @@ internal class ResetSender(
     private val work: CoroutineScope,
     private val onSending: (accountId: String) -> Unit,
 ) {
-    /** Uses the next reset of [pool], if it is still the one that the user saw. */
+    /**
+     * Uses the next reset of [pool], if it is still the one that the user saw.
+     *
+     * @param limit when the hub does this by itself.
+     */
     suspend fun redeem(
         account: Account,
         pool: ResetPool,
         key: String,
-        request: UseReset,
+        ticket: String,
+        limit: SendLimit? = null,
     ): ResetAttemptEntity {
         val now = clock.now().toEpochMilliseconds()
         val attempt =
@@ -62,10 +66,12 @@ internal class ResetSender(
                 provider = account.provider.id,
                 poolId = pool.id,
                 poolLabel = pool.label,
-                ticket = request.ticket,
+                ticket = ticket,
                 at = now,
                 changedAt = now,
                 state = LiveAttemptState.NotUsed,
+                expiresAt = limit?.let { pool.soonestExpiry }?.toEpochMilliseconds(),
+                isAutomatic = limit != null,
             )
         val (redeemer, credentials) =
             when (val access = accessTo(account)) {
@@ -73,13 +79,16 @@ internal class ResetSender(
                 is Access.Missing -> return attempt.unused(access.outcome)
             }
         val target =
-            when (val prepared = redeemer.prepare(credentials, pool.id, key)) {
+            when (val prepared = limit.before { redeemer.prepare(credentials, pool.id, key) }) {
                 is ResetPreparation.Ready -> prepared.target
                 is ResetPreparation.Stopped -> return attempt.unused(prepared.outcome)
             }
         if (!target.isNextOf(pool)) {
             work.launch { accounts.refresh(account.id) }
             return attempt.copy(answer = LiveAttemptAnswer.Changed).also { dao.save(it) }
+        }
+        limit?.refusal()?.let { refusal ->
+            return attempt.copy(answer = refusal.answer).also { dao.save(it) }
         }
         val sending =
             attempt.copy(
@@ -91,7 +100,7 @@ internal class ResetSender(
             )
         onSending(account.id)
         dao.save(sending)
-        return when (val outcome = redeemer.send(credentials, target, key)) {
+        return when (val outcome = limit.send { redeemer.send(credentials, target, key) }) {
             is RedeemOutcome.Success -> sending.used(account, outcome)
             RedeemOutcome.Unconfirmed ->
                 sending.changed(LiveAttemptState.Unconfirmed).also { dao.save(it) }
@@ -104,10 +113,16 @@ internal class ResetSender(
         account: Account,
         attempt: ResetAttemptEntity,
         target: ResetTarget,
+        limit: SendLimit? = null,
     ): ResetAttemptEntity =
-        attempt.settledBy(account) { access ->
+        attempt.settledBy(account) { (redeemer, credentials) ->
+            // Only for its answer's time.
+            if (limit != null) {
+                limit.before { redeemer.prepare(credentials, attempt.poolId, attempt.attemptKey) }
+                if (limit.refusal() != null) return@settledBy RedeemOutcome.Unconfirmed
+            }
             dao.save(attempt.changed(LiveAttemptState.Sending))
-            access.redeemer.send(access.credentials, target, attempt.attemptKey)
+            limit.send { redeemer.send(credentials, target, attempt.attemptKey) }
         }
 
     /** Looks if the reset of [attempt] was used. It uses nothing. */
@@ -184,6 +199,12 @@ internal class ResetSender(
         val LOOKS = listOf(ResetRefresh.DELAY, 28.seconds, 90.seconds)
     }
 }
+
+private suspend fun <T> SendLimit?.before(requests: suspend () -> T): T =
+    if (this == null) requests() else this.before(requests)
+
+private suspend fun SendLimit?.send(request: suspend () -> RedeemOutcome): RedeemOutcome =
+    if (this == null) request() else this.send(request)
 
 private fun RedeemOutcome.toAnswer(): LiveAttemptAnswer =
     when (this) {

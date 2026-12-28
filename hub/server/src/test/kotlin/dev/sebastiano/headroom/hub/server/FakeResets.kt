@@ -13,6 +13,8 @@ import dev.sebastiano.headroom.quota.ResetRead
 import dev.sebastiano.headroom.quota.ResetReader
 import dev.sebastiano.headroom.quota.ResetRedeemer
 import kotlin.time.Instant
+import kotlin.time.TimeSource
+import kotlinx.coroutines.currentCoroutineContext
 
 internal const val POOL = "pool-1"
 
@@ -28,6 +30,10 @@ internal class FakeResets(override val provider: Provider) : ResetReader, ResetR
     var answer: suspend (ResetTarget) -> RedeemOutcome = { use(it) }
     var checked: suspend (ResetTarget) -> RedeemOutcome = { RedeemOutcome.Unconfirmed }
     var beforeSend: suspend () -> Unit = {}
+
+    /** What the provider's clock shows when it answers [prepare]. */
+    var date: () -> Instant? = { null }
+    var time: TimeSource = TimeSource.Monotonic
 
     val clients = ResetClients(listOf(this), listOf(this))
 
@@ -62,9 +68,11 @@ internal class FakeResets(override val provider: Provider) : ResetReader, ResetR
         credentials: ProviderCredentials,
         poolId: String,
         attemptKey: String,
-    ): ResetPreparation =
-        left.firstOrNull()?.let { ResetPreparation.Ready(it) }
+    ): ResetPreparation {
+        currentCoroutineContext()[ProviderTime]?.note(date(), time.markNow(), time.markNow())
+        return left.firstOrNull()?.let { ResetPreparation.Ready(it) }
             ?: ResetPreparation.Stopped(RedeemOutcome.NoCredit)
+    }
 
     override suspend fun send(
         credentials: ProviderCredentials,

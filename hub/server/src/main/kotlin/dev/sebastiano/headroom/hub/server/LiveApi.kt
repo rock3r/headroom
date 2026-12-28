@@ -3,6 +3,7 @@ package dev.sebastiano.headroom.hub.server
 import dev.sebastiano.headroom.hub.protocol.AccountChange
 import dev.sebastiano.headroom.hub.protocol.AccountOrder
 import dev.sebastiano.headroom.hub.protocol.HubLivePaths
+import dev.sebastiano.headroom.hub.protocol.HubNoticePaths
 import dev.sebastiano.headroom.hub.protocol.LiveCapability
 import dev.sebastiano.headroom.hub.protocol.LiveHistory
 import dev.sebastiano.headroom.hub.protocol.LivePoint
@@ -49,6 +50,13 @@ internal class LiveApi(
             patch(HubLivePaths.account("{id}")) {
                 call.change<AccountChange>(LiveCapability.RENAME) { change ->
                     accounts.rename(call.parameters["id"].orEmpty(), change.nickname)
+                }
+            }
+            get(HubNoticePaths.NOTICES) {
+                call.allowed(null) {
+                    val after = call.request.queryParameters[HubNoticePaths.AFTER]?.toLongOrNull()
+                    if (after == null) call.respond(BadRequest)
+                    else call.json(accounts.notices.after(after))
                 }
             }
             get(HubLivePaths.history("{id}")) { call.allowed(null) { call.history() } }

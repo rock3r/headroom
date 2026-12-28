@@ -32,12 +32,14 @@ private class Moment(
     val number: Long,
     val accounts: List<HubAccount>,
     val settings: LiveSettings,
+    val lastNotice: Long,
 )
 
 /** Gives each paired device the state of the hub, and each change of it. */
 internal class LiveFeed(
     accounts: Flow<List<HubAccount>>,
     settings: StateFlow<LiveSettings>,
+    lastNotice: Flow<Long>,
     private val devices: KnownDevices,
     firstNumber: Long,
     context: CoroutineContext = Dispatchers.Default,
@@ -45,10 +47,10 @@ internal class LiveFeed(
     private val work = CoroutineScope(context + SupervisorJob())
 
     private val moments: StateFlow<Moment?> =
-        combine(accounts, settings, ::Pair)
+        combine(accounts, settings, lastNotice, ::Triple)
             .distinctUntilChanged()
-            .runningFold(null as Moment?) { last, (all, set) ->
-                Moment(last?.number?.plus(1) ?: firstNumber, all, set)
+            .runningFold(null as Moment?) { last, (all, set, notice) ->
+                Moment(last?.number?.plus(1) ?: firstNumber, all, set, notice)
             }
             .stateIn(work, SharingStarted.Eagerly, null)
 
@@ -74,6 +76,7 @@ internal class LiveFeed(
             accounts = accounts.map { it.toMessage(it.capabilities) },
             settings = settings,
             can = hubCapabilities,
+            lastNotice = lastNotice,
         )
 
     companion object {

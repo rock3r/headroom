@@ -101,6 +101,10 @@ public enum class LiveAttemptAnswer(internal val wireName: String) {
     Changed("changed"),
     /** The reset expired before it was clear if it was used. */
     Expired("expired"),
+    /** The provider did not say what time it is, so the hub did not use the reset by itself. */
+    NoClock("noClock"),
+    /** The hub does not use a reset by itself in the last minute before it expires. */
+    TooLate("tooLate"),
     Unknown("unknown"),
 }
 
