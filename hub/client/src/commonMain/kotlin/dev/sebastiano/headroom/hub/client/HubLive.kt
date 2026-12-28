@@ -2,6 +2,7 @@ package dev.sebastiano.headroom.hub.client
 
 import dev.sebastiano.headroom.hub.protocol.HubJson
 import dev.sebastiano.headroom.hub.protocol.LiveHistory
+import dev.sebastiano.headroom.hub.protocol.LiveNotices
 import dev.sebastiano.headroom.hub.protocol.LiveState
 import dev.sebastiano.headroom.hub.protocol.SignInProgress
 import kotlin.time.Duration.Companion.seconds
@@ -50,8 +51,9 @@ public class HubLive(
     private val wakes = MutableStateFlow(0)
     private val mutableView = MutableStateFlow(firstView())
 
-    /** Where the state in the [view] comes from. */
-    private var shownHubId = paired.hub.value?.hubId
+    /** The hub that the state in the [view] comes from. */
+    public var hubId: String? = paired.hub.value?.hubId
+        private set
 
     /** Null while there is no hub. */
     public val view: StateFlow<HubView?> = mutableView.asStateFlow()
@@ -87,6 +89,15 @@ public class HubLive(
     public suspend fun signIn(request: HubSignInRequest): HubAnswer<SignInProgress?> =
         ask { signIn(it, request) } ?: HubAnswer.Unreachable
 
+    /** @return null when the hub cannot be found. Nothing was sent then. */
+    public suspend fun reset(request: HubResetRequest): HubAnswer<HubResetAnswer>? = ask {
+        reset(it, request)
+    }
+
+    /** The notices after the one with the number [after], or null when the hub did not say them. */
+    public suspend fun notices(after: Long): LiveNotices? =
+        (ask { notices(it, after) } as? HubAnswer.Ok)?.value
+
     /** How much of a window was used over time, or null when the hub did not say it. */
     public suspend fun history(accountId: String, windowId: String): LiveHistory? =
         (ask { history(it, accountId, windowId) } as? HubAnswer.Ok)?.value
@@ -105,9 +116,9 @@ public class HubLive(
         }
 
     /** A new hub can take the place of an old one. Nothing of the old one may stay. */
-    private fun startWith(hubId: String) {
-        if (mutableView.value != null && shownHubId == hubId) return
-        shownHubId = hubId
+    private fun startWith(newId: String) {
+        if (mutableView.value != null && hubId == newId) return
+        hubId = newId
         keeper.clear()
         mutableView.value = HubView(null, isLive = false)
     }

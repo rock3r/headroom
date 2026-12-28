@@ -77,6 +77,14 @@ enum ResetNotices {
         }
     }
 
+    /// This Mac was away for so long that the hub has deleted some of its messages.
+    static var olderNewsIsGone: UNNotificationRequest {
+        let content = UNMutableNotificationContent()
+        content.title = String(localized: "Some messages of your hub are gone")
+        content.body = String(localized: "This Mac was away for a long time. Your hub may have used spare resets that you did not hear about.")
+        return request("hubNews:gone", content)
+    }
+
     /// It expired while Headroom was still trying.
     static func lost(_ result: AutoResetUi) -> UNNotificationRequest {
         if result.outcome == "unconfirmed" {

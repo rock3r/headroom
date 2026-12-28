@@ -82,7 +82,10 @@ private struct ResetsSummary: View {
     let account: AccountUi
     let resets: AccountResetsUi
     @Environment(AppModel.self) private var model
-    @AppStorage(ResetHabits.useBeforeKey) private var useBefore = 0
+    @AppStorage(ResetHabits.useBeforeKey) private var useBeforeHere = 0
+
+    /// A hub uses the resets of its accounts itself.
+    private var useBefore: Int { model.hubLive.map { Int($0.useResetsMinutes) } ?? useBeforeHere }
 
     var body: some View {
         let buttons = model.resetButtons(account)

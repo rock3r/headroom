@@ -11,6 +11,7 @@ final class AppServices {
     private let scheduler: SyncScheduler
     private let pages: BrowserPages
     private let resets: ResetKeeper
+    private let news: HubNews
     private var settling: Task<Void, Never>?
 
     init(model: AppModel, permission: NotificationPermission, open: @escaping @MainActor @Sendable (AppDelegate.Destination) -> Void) {
@@ -25,12 +26,14 @@ final class AppServices {
         scheduler = SyncScheduler(model: model)
         pages = BrowserPages(model: model)
         resets = ResetKeeper(model: model)
+        news = HubNews(model: model)
     }
 
     func start() {
         scheduler.start()
         pages.start()
         resets.start()
+        news.start()
         follow { [weak self] in self?.stateChanged() }
     }
 

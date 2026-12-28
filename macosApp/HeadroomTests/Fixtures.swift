@@ -24,10 +24,10 @@ enum Fixtures {
     static let stranger = UnknownAccountUi(id: "new", providerName: "Tomorrow AI", name: "ada@example.com")
 
     /// The same accounts on a hub.
-    static func onHub(_ accounts: [AccountUi], health: HubHealth = .fine, hasState: Bool = true, canSignIn: Bool = true, unknown: [UnknownAccountUi] = []) -> AppModel {
+    static func onHub(_ accounts: [AccountUi], health: HubHealth = .fine, hasState: Bool = true, canSignIn: Bool = true, unknown: [UnknownAccountUi] = [], useResets: Int32 = 0) -> AppModel {
         let model = model(accounts)
         model.hubState = HubStateConnected(address: "192.168.1.20:8750", version: "1.8.0", health: health, checkedAt: nil, isChecking: false, notice: nil)
-        model.hubLive = HubLiveUi(isLive: health == .fine, hasState: hasState, canSignIn: canSignIn, unknownAccounts: unknown)
+        model.hubLive = HubLiveUi(isLive: health == .fine, hasState: hasState, canSignIn: canSignIn, canChangeSettings: true, useResetsMinutes: useResets, hubId: "hub", lastNotice: 0, unknownAccounts: unknown)
         return model
     }
 
@@ -284,8 +284,12 @@ enum Fixtures {
             Scene(name: "hub-off", model: onHub(typical, health: .unreachable)),
             Scene(name: "hub-off-and-empty", model: onHub([], health: .unreachable, hasState: false)),
             Scene(name: "resets", model: model(typical), configure: { $0.toggle(typical[1].id) }),
-            resetScene("reset-confirm", RedeemUiConfirm(pool: resets(2).pools[0], canGoBack: false, keepsWeeklyDay: false, mayHaveUsedOne: false)),
-            resetScene("reset-confirm-another", RedeemUiConfirm(pool: resets(2).pools[0], canGoBack: false, keepsWeeklyDay: false, mayHaveUsedOne: true)),
+            resetScene("reset-confirm", RedeemUiConfirm(pool: resets(2).pools[0], canGoBack: false, keepsWeeklyDay: false, mayHaveUsedOne: false, usedAtEpochSeconds: nil)),
+            resetScene("reset-confirm-another", RedeemUiConfirm(pool: resets(2).pools[0], canGoBack: false, keepsWeeklyDay: false, mayHaveUsedOne: true, usedAtEpochSeconds: nil)),
+            resetScene("reset-confirm-in-doubt", RedeemUiConfirm(pool: resets(2).pools[0], canGoBack: false, keepsWeeklyDay: false, mayHaveUsedOne: false, usedAtEpochSeconds: KotlinLong(longLong: Int64(now.timeIntervalSince1970) - 600))),
+            resetScene("reset-changed", RedeemUiFinished(outcome: "changed", resetsLeft: nil, retryAfterEpochSeconds: nil, canTryAgain: true, canCheckAgain: false, canUseAnother: false)),
+            resetScene("reset-hub-away", RedeemUiFinished(outcome: "hubAway", resetsLeft: nil, retryAfterEpochSeconds: nil, canTryAgain: true, canCheckAgain: false, canUseAnother: false)),
+            Scene(name: "hub-uses-resets", model: onHub(typical, useResets: 30), configure: { $0.toggle(typical[1].id) }),
             resetScene("reset-unconfirmed", RedeemUiFinished(outcome: "unconfirmed", resetsLeft: nil, retryAfterEpochSeconds: nil, canTryAgain: true, canCheckAgain: false, canUseAnother: true)),
             resetScene("reset-working", RedeemUiResetting(pool: resets(2).pools[0])),
             Scene(name: "reset-by-itself", model: model(typical), configure: { state in

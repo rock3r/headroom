@@ -26,6 +26,8 @@ public data class AccountState(
     val isRefreshing: Boolean = false,
     /** Why an [QuotaErrorKind.Auth] sync failed, when the provider gave a specific reason. */
     val authReason: AuthFailureReason? = null,
+    /** False when a hub has the account and does not let this app use its resets. */
+    val canUseResets: Boolean = true,
 ) {
     /**
      * The weekly window if there is one, otherwise the longest window. The UI leads with it. Never

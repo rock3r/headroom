@@ -6,6 +6,7 @@ import dev.sebastiano.headroom.hub.client.HubConnector
 import dev.sebastiano.headroom.hub.client.HubFailure
 import dev.sebastiano.headroom.hub.client.HubHealth
 import dev.sebastiano.headroom.hub.client.HubRequest
+import dev.sebastiano.headroom.hub.client.HubResetRequest
 import dev.sebastiano.headroom.hub.client.HubSignInRequest
 import dev.sebastiano.headroom.hub.client.HubState
 import dev.sebastiano.headroom.hub.protocol.HubAddress
@@ -173,6 +174,10 @@ private class ScriptedHub(var trouble: HubFailure?) : HubConnector {
         override suspend fun signIn(token: String, request: HubSignInRequest) =
             HubAnswer.Unreachable
 
+        override suspend fun reset(token: String, request: HubResetRequest) = HubAnswer.Unreachable
+
+        override suspend fun notices(token: String, after: Long) = HubAnswer.Unreachable
+
         override suspend fun history(token: String, accountId: String, windowId: String) =
             HubAnswer.Ok(LiveHistory(emptyList()))
 
@@ -210,6 +215,10 @@ internal class LocalOnlyConnector(private val real: HubConnector) : HubConnector
 
         override suspend fun signIn(token: String, request: HubSignInRequest) =
             HubAnswer.Unreachable
+
+        override suspend fun reset(token: String, request: HubResetRequest) = HubAnswer.Unreachable
+
+        override suspend fun notices(token: String, after: Long) = HubAnswer.Unreachable
 
         override suspend fun history(token: String, accountId: String, windowId: String) =
             HubAnswer.Unreachable

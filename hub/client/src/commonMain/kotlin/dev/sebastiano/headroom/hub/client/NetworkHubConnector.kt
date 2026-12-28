@@ -8,9 +8,12 @@ import dev.sebastiano.headroom.hub.protocol.HubDevicePaths
 import dev.sebastiano.headroom.hub.protocol.HubHello
 import dev.sebastiano.headroom.hub.protocol.HubJson
 import dev.sebastiano.headroom.hub.protocol.HubLivePaths
+import dev.sebastiano.headroom.hub.protocol.HubNoticePaths
 import dev.sebastiano.headroom.hub.protocol.HubProtocol
+import dev.sebastiano.headroom.hub.protocol.HubResetPaths
 import dev.sebastiano.headroom.hub.protocol.HubSignInPaths
 import dev.sebastiano.headroom.hub.protocol.LiveHistory
+import dev.sebastiano.headroom.hub.protocol.LiveNotices
 import dev.sebastiano.headroom.hub.protocol.LiveState
 import dev.sebastiano.headroom.hub.protocol.NumberAnswer
 import dev.sebastiano.headroom.hub.protocol.NumberRequest
@@ -18,6 +21,8 @@ import dev.sebastiano.headroom.hub.protocol.PairAnswer
 import dev.sebastiano.headroom.hub.protocol.PairRefused
 import dev.sebastiano.headroom.hub.protocol.PairRequest
 import dev.sebastiano.headroom.hub.protocol.RefreshRequest
+import dev.sebastiano.headroom.hub.protocol.ResetRefusal
+import dev.sebastiano.headroom.hub.protocol.ResetRefusalReason
 import dev.sebastiano.headroom.hub.protocol.SignInProgress
 import dev.sebastiano.headroom.hub.protocol.SignInProof
 import io.ktor.client.HttpClient
@@ -176,6 +181,42 @@ internal class NetworkHubConnection(
         }
     }
 
+    override suspend fun reset(
+        token: String,
+        request: HubResetRequest,
+    ): HubAnswer<HubResetAnswer> = guarded {
+        val response =
+            http.request("https://$address") {
+                bearerAuth(token)
+                contentType(ContentType.Application.Json)
+                timeout { requestTimeoutMillis = providerTimeout.inWholeMilliseconds }
+                describe(request)
+            }
+        when (response.status) {
+            HttpStatusCode.Conflict -> {
+                val refusal = HubJson.decodeFromString<ResetRefusal>(response.bodyAsText())
+                HubAnswer.Ok(HubResetAnswer.Refused(refusal.reason))
+            }
+            HttpStatusCode.BadRequest,
+            HttpStatusCode.Forbidden,
+            HttpStatusCode.NotFound ->
+                HubAnswer.Ok(HubResetAnswer.Refused(ResetRefusalReason.Unknown))
+            else -> answer(response) { HubResetAnswer.Attempt(HubJson.decodeFromString(it)) }
+        }
+    }
+
+    override suspend fun notices(token: String, after: Long): HubAnswer<LiveNotices> =
+        call(
+            HttpMethod.Get,
+            HubNoticePaths.NOTICES,
+            {
+                bearerAuth(token)
+                parameter(HubNoticePaths.AFTER, after)
+            },
+        ) {
+            HubJson.decodeFromString(it)
+        }
+
     override suspend fun history(
         token: String,
         accountId: String,
@@ -214,12 +255,12 @@ internal class NetworkHubConnection(
         return try {
             work()
         } catch (_: IOException) {
-            noAnswer()
+            noAnswer
         } catch (_: CancellationException) {
             // URLSession reports a refused certificate as a cancelled request. That is not the
             // same as a caller that has gone.
             currentCoroutineContext().ensureActive()
-            noAnswer()
+            noAnswer
         } catch (_: SerializationException) {
             HubAnswer.NotAHub
         }
@@ -237,8 +278,8 @@ internal class NetworkHubConnection(
         }
     }
 
-    private fun noAnswer(): HubAnswer<Nothing> =
-        if (sawOtherCertificate) HubAnswer.OtherCertificate else HubAnswer.Unreachable
+    private val noAnswer: HubAnswer<Nothing>
+        get() = if (sawOtherCertificate) HubAnswer.OtherCertificate else HubAnswer.Unreachable
 
     private companion object {
         val timeout = 10.seconds
@@ -275,6 +316,21 @@ private fun HttpRequestBuilder.describe(request: HubRequest) {
             method = HttpMethod.Patch
             url.encodedPath = HubLivePaths.SETTINGS
             setBody(HubJson.encodeToString(request.change))
+        }
+    }
+}
+
+private fun HttpRequestBuilder.describe(request: HubResetRequest) {
+    val attempt = HubResetPaths.attempt(request.accountId, request.key)
+    when (request) {
+        is HubResetRequest.Use -> {
+            method = HttpMethod.Put
+            url.encodedPath = attempt
+            setBody(HubJson.encodeToString(request.content))
+        }
+        is HubResetRequest.Settle -> {
+            method = HttpMethod.Post
+            url.encodedPath = "$attempt/${request.action}"
         }
     }
 }

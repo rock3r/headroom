@@ -24,8 +24,15 @@ enum SpareResetTexts {
         case "noCredit": "No spare resets left"
         case "ineligible": "Spare reset no longer available"
         case "unsupported": "Spare resets are not available"
+        case "hubAway": "Your hub does not answer"
+        case "changed": "Your spare resets have changed"
         default: RedeemTexts.outcomeTitle(id)
         }
+    }
+
+    /// A sign-in to ZCode cannot be renewed on a hub yet.
+    static var zCodeOnHub: LocalizedStringKey {
+        "ZCode no longer accepts the sign-in on your hub. No spare reset was used. You cannot renew this sign-in on a hub yet."
     }
 
     static func outcomeBody(_ finished: RedeemUiFinished, provider: String) -> LocalizedStringKey {
@@ -39,6 +46,8 @@ enum SpareResetTexts {
         case "ineligible": "This spare reset cannot be used any more. Nothing was used."
         case "signInAgain": "\(provider) no longer accepts your sign-in. Sign in again, then try the spare reset."
         case "unsupported": "This account cannot use spare resets."
+        case "hubAway": "No spare reset was used, so you can try again."
+        case "changed": "No spare reset was used. Look at the new numbers before you decide again."
         case "cooldown", "unconfirmed", "rateLimited": RedeemTexts.outcomeBody(finished, provider: provider)
         default: "Something went wrong with \(provider). No spare reset was used, so you can try again."
         }

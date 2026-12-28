@@ -4,15 +4,20 @@ import dev.sebastiano.headroom.hub.client.HubConnector
 import dev.sebastiano.headroom.hub.client.HubController
 import dev.sebastiano.headroom.hub.client.HubLive
 import dev.sebastiano.headroom.hub.client.HubMemory
+import dev.sebastiano.headroom.hub.client.HubRequest
 import dev.sebastiano.headroom.hub.client.HubState
 import dev.sebastiano.headroom.hub.client.HubStateKeeper
 import dev.sebastiano.headroom.hub.client.HubView
 import dev.sebastiano.headroom.hub.protocol.LiveCapability
 import dev.sebastiano.headroom.hub.protocol.PAIRING_DIGITS
 import dev.sebastiano.headroom.hub.protocol.PairingLink
+import dev.sebastiano.headroom.hub.protocol.SettingsChange
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import okio.FileSystem
 import okio.IOException
 import okio.Path
@@ -45,6 +50,10 @@ public class HeadroomHub internal constructor(link: HubLink, private val scope: 
             isLive = it.isLive,
             hasState = it.state != null,
             canSignIn = LiveCapability.ADD_ACCOUNT in it.state?.can.orEmpty(),
+            canChangeSettings = LiveCapability.CHANGE_SETTINGS in it.state?.can.orEmpty(),
+            useResetsMinutes = it.state?.settings?.useResetsMinutes ?: 0,
+            hubId = live.hubId.orEmpty(),
+            lastNotice = it.state?.lastNotice ?: 0,
             unknownAccounts =
                 it.state
                     ?.accounts
@@ -61,6 +70,22 @@ public class HeadroomHub internal constructor(link: HubLink, private val scope: 
                     },
         )
     }
+
+    /**
+     * How long before it expires the hub uses a reset by itself, or 0 to leave them all to the
+     * user. It is one setting for all devices, and comes back with [watchLive].
+     */
+    public fun setUseResetsMinutes(minutes: Int) {
+        scope.launch {
+            live.send(HubRequest.Settings(SettingsChange(useResetsMinutes = minutes)))
+        }
+    }
+
+    /** What the hub said after the notice with the number [after], or null when it is away. */
+    public suspend fun notices(after: Long): HubNoticesUi? =
+        withContext(scope.coroutineContext.minusKey(Job)) {
+            live.notices(after)?.let { HubNoticeMapping.notices(it, after) }
+        }
 
     /** Whether [text] is a whole pairing link. */
     public fun isPairingLink(text: String): Boolean = PairingLink.parse(text) != null
@@ -111,6 +136,13 @@ public data class HubLiveUi(
     val hasState: Boolean,
     /** This app may add accounts to the hub and sign in to them again. */
     val canSignIn: Boolean,
+    val canChangeSettings: Boolean,
+    /** See [HeadroomHub.setUseResetsMinutes]. */
+    val useResetsMinutes: Int,
+    /** Tells one hub from another. */
+    val hubId: String,
+    /** The number of the newest notice, or 0. */
+    val lastNotice: Long,
     /** Accounts whose provider this app does not know. A newer app does. */
     val unknownAccounts: List<UnknownAccountUi>,
 )

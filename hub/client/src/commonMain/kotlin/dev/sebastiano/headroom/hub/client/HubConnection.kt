@@ -4,6 +4,7 @@ import dev.sebastiano.headroom.hub.protocol.HubAddress
 import dev.sebastiano.headroom.hub.protocol.HubDevice
 import dev.sebastiano.headroom.hub.protocol.HubHello
 import dev.sebastiano.headroom.hub.protocol.LiveHistory
+import dev.sebastiano.headroom.hub.protocol.LiveNotices
 import dev.sebastiano.headroom.hub.protocol.LiveState
 import dev.sebastiano.headroom.hub.protocol.NumberAnswer
 import dev.sebastiano.headroom.hub.protocol.PairAnswer
@@ -46,6 +47,12 @@ public interface HubConnection : AutoCloseable {
         token: String,
         request: HubSignInRequest,
     ): HubAnswer<SignInProgress?>
+
+    /** The hub talks to the provider before it answers, so this can take a while. */
+    public suspend fun reset(token: String, request: HubResetRequest): HubAnswer<HubResetAnswer>
+
+    /** The notices after the one with the number [after]. */
+    public suspend fun notices(token: String, after: Long): HubAnswer<LiveNotices>
 
     public suspend fun history(
         token: String,

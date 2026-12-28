@@ -2,15 +2,24 @@ package dev.sebastiano.headroom.hub.client
 
 import dev.sebastiano.headroom.hub.protocol.HubAddress
 import dev.sebastiano.headroom.hub.protocol.HubJson
+import dev.sebastiano.headroom.hub.protocol.LiveAttempt
+import dev.sebastiano.headroom.hub.protocol.LiveAttemptAction
+import dev.sebastiano.headroom.hub.protocol.LiveAttemptState
+import dev.sebastiano.headroom.hub.protocol.LiveNotices
 import dev.sebastiano.headroom.hub.protocol.LiveSettings
 import dev.sebastiano.headroom.hub.protocol.LiveState
+import dev.sebastiano.headroom.hub.protocol.ResetRefusalReason
 import dev.sebastiano.headroom.hub.protocol.SignInChoice
 import dev.sebastiano.headroom.hub.protocol.SignInProgress
 import dev.sebastiano.headroom.hub.protocol.SignInRequest
 import dev.sebastiano.headroom.hub.protocol.SignInStage
+import dev.sebastiano.headroom.hub.protocol.UseReset
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.MockRequestHandleScope
 import io.ktor.client.engine.mock.respond
+import io.ktor.client.request.HttpRequestData
+import io.ktor.client.request.HttpResponseData
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import kotlin.test.Test
@@ -77,6 +86,66 @@ class NetworkHubConnectionTest {
         assertEquals(expected, seen)
         assertFalse("secret" in steps.toString())
     }
+
+    @Test
+    fun `each request about a reset goes to its own address`() = runTest {
+        val seen = mutableListOf<String>()
+        val attempt = LiveAttempt("k", "pool", "Resets", LiveAttemptState.Used, at = 5)
+        val connection = connection { request ->
+            seen += "${request.method.value} ${request.url.encodedPath}"
+            respond(HubJson.encodeToString(attempt))
+        }
+        val requests =
+            listOf(
+                HubResetRequest.Use("a", "k", UseReset("pool", "ticket")),
+                HubResetRequest.Settle("a", "k", LiveAttemptAction.CHECK),
+                HubResetRequest.Settle("a", "k", LiveAttemptAction.RETRY),
+                HubResetRequest.Settle("a", "k", LiveAttemptAction.CLOSE),
+            )
+        val answers = connection.use { open -> requests.map { open.reset("token", it) } }
+        assertEquals(List(4) { HubAnswer.Ok(HubResetAnswer.Attempt(attempt)) }, answers)
+        val path = "/v1/accounts/a/resets/attempts/k"
+        assertEquals(
+            listOf("PUT $path", "POST $path/check", "POST $path/retry", "POST $path/close"),
+            seen,
+        )
+    }
+
+    @Test
+    fun `only an answer of the hub says that it used no reset`() = runTest {
+        suspend fun answer(status: HttpStatusCode, text: String = "") = connection {
+            respond(text, status)
+        }
+            .use { it.reset("token", HubResetRequest.Settle("a", "k", "check")) }
+        fun refused(reason: ResetRefusalReason) = HubAnswer.Ok(HubResetAnswer.Refused(reason))
+        assertEquals(
+            refused(ResetRefusalReason.OldTicket),
+            answer(HttpStatusCode.Conflict, """{"reason":"oldTicket"}"""),
+        )
+        assertEquals(refused(ResetRefusalReason.Unknown), answer(HttpStatusCode.NotFound))
+        assertEquals(HubAnswer.UnknownDevice, answer(HttpStatusCode.Unauthorized))
+        assertEquals(HubAnswer.NotAHub, answer(HttpStatusCode.InternalServerError))
+        assertFalse(answer(HttpStatusCode.OK, "no attempt") is HubAnswer.Ok)
+    }
+
+    @Test
+    fun `the hub hears which notice the app knows`() = runTest {
+        var asked = ""
+        val connection = connection { request ->
+            asked = request.url.encodedPathAndQuery
+            respond(HubJson.encodeToString(LiveNotices(emptyList(), isIncomplete = true)))
+        }
+        val answer = connection.use { it.notices("token", after = 7) }
+        assertEquals("/v1/notices?after=7", asked)
+        assertEquals(HubAnswer.Ok(LiveNotices(emptyList(), isIncomplete = true)), answer)
+    }
+
+    private fun connection(
+        answer: suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData,
+    ) =
+        NetworkHubConnection(HubAddress("hub.local", 8750)) { _, configure ->
+            HttpClient(MockEngine { answer(it) }) { configure() }
+        }
 
     @Test
     fun `a sign-in that the hub does not have is over`() = runTest {

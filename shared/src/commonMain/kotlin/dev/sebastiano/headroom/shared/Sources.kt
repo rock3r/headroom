@@ -78,8 +78,14 @@ internal class Sources(
     suspend fun current(): List<AccountState> =
         if (isHub) real.current() else own.current().ifEmpty { demo.current() }
 
-    /** The accounts whose resets this app can use. The hub does not let an app use them yet. */
-    suspend fun resettable(): List<AccountState> = if (isHub) emptyList() else own.current()
+    /** The accounts whose resets the user can use here: never the demo ones. */
+    suspend fun resettable(): List<AccountState> = real.current()
+
+    /** Uses a reset of this account through the hub, or null without a hub. */
+    fun hubResets(accountId: String): HubResets? = hub?.takeIf { it.isOn }?.resetsOf(accountId)
+
+    /** Syncs an account of the hub, and says whether new numbers came. */
+    suspend fun syncOnHub(accountId: String): Boolean = hub?.synced(accountId) == true
 
     suspend fun refresh(accountId: String?) {
         if (!isHub && own.current().isEmpty()) demo.refresh(accountId) else real.refresh(accountId)

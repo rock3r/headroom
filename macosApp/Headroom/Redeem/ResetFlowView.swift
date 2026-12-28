@@ -154,6 +154,9 @@ private struct ConfirmStep: View {
         if step.mayHaveUsedOne, step.pool.canUseNow {
             return "Your last spare reset was never confirmed, so it may have been used. This could be a second one."
         }
+        if let used = step.usedAtEpochSeconds?.int64Value, step.pool.canUseNow {
+            return "A spare reset was used on \(Formats.long(Date(epochSeconds: used))), and \(account.providerName) may still count it. This could be a second one."
+        }
         return switch step.pool.status {
         case "waitingForLimit": "You can use this spare reset once you reach a limit. You are not at a limit now."
         case "notUsableYet": "\(account.providerName) does not let you use this spare reset yet. Try again later."
@@ -187,7 +190,7 @@ private struct FinishedStep: View {
         VStack(alignment: .leading, spacing: 6) {
             StepTitle(Text(SpareResetTexts.outcomeTitle(step.outcome)), symbol: symbol, isWarning: isWarning, takesFocus: true)
             if !succeeded || step.resetsLeft != nil {
-                ResetDetail(Text(SpareResetTexts.outcomeBody(step, provider: account.providerName)))
+                ResetDetail(Text(cannotSignIn ? SpareResetTexts.zCodeOnHub : SpareResetTexts.outcomeBody(step, provider: account.providerName)))
             }
             if let retry = step.retryAfterEpochSeconds?.int64Value {
                 ResetDetail(Text("Try again after \(Formats.long(Date(epochSeconds: retry)))."))
@@ -198,7 +201,7 @@ private struct FinishedStep: View {
             HStack(spacing: 8) {
                 Spacer()
                 Button(succeeded ? "Done" : "Close", action: model.closeReset)
-                if step.outcome == "signInAgain" {
+                if step.outcome == "signInAgain", !cannotSignIn {
                     Button("Sign In Again…", action: onSignIn)
                 }
                 if step.outcome == "noCredit", account.resets?.canAskForMore == true {
@@ -208,7 +211,7 @@ private struct FinishedStep: View {
                     Button("Use Another…", action: model.headroom.resets.redeem.useAnother)
                 }
                 if step.canTryAgain {
-                    Button("Try Again", action: model.headroom.resets.redeem.tryAgain)
+                    Button(step.outcome == "changed" ? "Look Again…" : "Try Again", action: model.headroom.resets.redeem.tryAgain)
                 }
                 if step.canCheckAgain {
                     Button("Check Again", action: model.headroom.resets.redeem.checkAgain)
@@ -219,6 +222,9 @@ private struct FinishedStep: View {
     }
 
     private var succeeded: Bool { step.outcome == "success" }
+
+    /// Here it would save the sign-in on this Mac, where the account is not.
+    private var cannotSignIn: Bool { step.outcome == "signInAgain" && model.isHub && account.providerId == "zai" }
 
     private var isWarning: Bool { !["success", "nothingToReset"].contains(step.outcome) }
 

@@ -478,9 +478,10 @@ internal object UiMapping {
             availableNow = resets.availableNow,
             queued = resets.queued,
             pools = resets.pools.map { pool(provider, windows, it) },
-            canAskForMore = resets.canAskForMore,
+            // The hub cannot ask yet.
+            canAskForMore = resets.canAskForMore && !isHub,
             requiresSignIn = resets.requiresSignIn,
-            canRedeem = !isHub && provider.canRedeemResets(),
+            canRedeem = state.canUseResets && provider.canRedeemResets(),
             ineligibleReason = resets.ineligibleReason,
             showsSummary = resets.showsSummary,
             holdsNone = resets.holdsNone,

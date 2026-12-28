@@ -95,6 +95,8 @@ internal constructor(
         onResult: (AutoResetUi) -> Unit,
     ): List<String> =
         withContext(scope.coroutineContext.minusKey(Job)) {
+            // A hub does this for its accounts itself.
+            if (sources.isHub) return@withContext handled
             val done = handled.toMutableList()
             val said = mutableListOf<String>()
             suspend fun List<UnusedReset>.forEachDue(use: suspend (UnusedReset) -> AutoResetUi?) =

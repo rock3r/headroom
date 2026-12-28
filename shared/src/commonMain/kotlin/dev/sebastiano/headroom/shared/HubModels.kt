@@ -1,6 +1,8 @@
 package dev.sebastiano.headroom.shared
 
 import dev.sebastiano.headroom.hub.protocol.LiveAccount
+import dev.sebastiano.headroom.hub.protocol.LiveAttemptState
+import dev.sebastiano.headroom.hub.protocol.LiveCapability
 import dev.sebastiano.headroom.hub.protocol.LiveError
 import dev.sebastiano.headroom.hub.protocol.LiveQuota
 import dev.sebastiano.headroom.hub.protocol.LiveResetPool
@@ -32,14 +34,23 @@ internal fun LiveAccount.toState(): AccountState? {
     val provider = Provider.fromId(provider) ?: return null
     return AccountState(
         account = Account(id, provider, label, nickname),
-        snapshot = quota?.toSnapshot(provider, id),
+        snapshot = quota?.toSnapshot(provider, id, hasOpenAttempt),
         lastError = error?.toModel(),
         isRefreshing = isRefreshing,
         authReason = if (isKeyExpired) AuthFailureReason.KeyExpired else null,
+        canUseResets = LiveCapability.USE_RESET in can,
     )
 }
 
-private fun LiveQuota.toSnapshot(provider: Provider, accountId: String) =
+/** The user can still open the resets then, to settle it. */
+private val LiveAccount.hasOpenAttempt: Boolean
+    get() = attempts.any { it.state == LiveAttemptState.Unconfirmed }
+
+private fun LiveQuota.toSnapshot(
+    provider: Provider,
+    accountId: String,
+    hasOpenAttempt: Boolean,
+) =
     QuotaSnapshot(
         provider = provider,
         accountId = accountId,
@@ -47,7 +58,7 @@ private fun LiveQuota.toSnapshot(provider: Provider, accountId: String) =
         windows = windows.map { it.toModel() },
         fetchedAt = fetchedAt.toInstant(),
         balance = balance?.let { QuotaBalance(it.amount, it.unit) },
-        resets = resets?.toModel(),
+        resets = resets?.toModel(hasOpenAttempt),
         resetsReadFailed = resetsReadFailed,
         cursorLinked = cursorLinked,
         cursorReadFailed = cursorReadFailed,
@@ -73,15 +84,19 @@ private fun LiveWindow.toModel() =
         parts = parts.map { WindowPart(it.id, it.label, it.usedPercent, it.colorSlot) },
     )
 
-private fun LiveResets.toModel() =
+private fun LiveResets.toModel(hasOpenAttempt: Boolean) =
     ResetAvailability(
-        pools = pools.map { it.toModel() },
+        pools = pools.map { it.toModel(hasOpenAttempt) },
         requiresSignIn = requiresSignIn,
         canAskForMore = canAskForMore,
         ineligibleReason = ineligibleReason,
     )
 
-private fun LiveResetPool.toModel() =
+/**
+ * Without a ticket, the hub would use none of these resets now: it waits for the numbers from after
+ * the last one.
+ */
+private fun LiveResetPool.toModel(hasOpenAttempt: Boolean) =
     ResetPool(
         id = id,
         label = label,
@@ -89,7 +104,12 @@ private fun LiveResetPool.toModel() =
         scope = ResetScope(coversKinds?.mapTo(mutableSetOf()) { it.toModel() }, coversWindows),
         expiries = expiries.map { it.toInstant() },
         total = total,
-        status = status.toModel(),
+        status =
+            if (status == LiveResetStatus.Ready && anyTicket == null && !hasOpenAttempt) {
+                ResetPoolStatus.NotUsableYet
+            } else {
+                status.toModel()
+            },
         timing = timing?.toModel(),
     )
 
