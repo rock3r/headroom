@@ -136,7 +136,8 @@ internal class ZAiResets(
     override suspend fun askOnce(credentials: ProviderCredentials, key: String): AskAnswer =
         when (val found = askerOf(credentials)) {
             is Asker.Ready -> send(found.zCode, key)
-            is Asker.Missing -> AskAnswer(found.outcome)
+            // Nothing was sent, so an older request with this key can still be open.
+            is Asker.Missing -> AskAnswer(found.outcome, canSendAgain = true)
         }
 
     private suspend fun send(signIn: ZCodeSignIn.Ready, key: String): AskAnswer {

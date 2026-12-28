@@ -83,6 +83,46 @@ class HubAsksTest {
     }
 
     @Test
+    fun `a late repeat gets the answer that another device got`() = hub {
+        asker.answer = {
+            AskAnswer(AskOutcome.Failed(QuotaErrorKind.Network), canSendAgain = true)
+        }
+        ask("k1")
+        asker.answer = { AskAnswer(AskOutcome.Granted(null)) }
+        ask("k2")
+        restart()
+        assertEquals(answer(LiveAskAnswer.Granted), ask("k1"))
+        assertEquals(answer(LiveAskAnswer.Granted), ask("k2"))
+        assertEquals(listOf("k1", "k1"), asker.keys)
+    }
+
+    @Test
+    fun `an old request keeps its answer after a newer one`() = hub {
+        ask("k1")
+        asker.answer = { AskAnswer(AskOutcome.Failed(QuotaErrorKind.Parse)) }
+        ask("k2")
+        assertEquals(answer(LiveAskAnswer.Granted), ask("k1"))
+        assertEquals(listOf("k1", "k2"), asker.keys)
+    }
+
+    @Test
+    fun `an unclear request keeps its key when the provider does not look at it`() = hub {
+        asker.answer = {
+            AskAnswer(AskOutcome.Failed(QuotaErrorKind.Network), canSendAgain = true)
+        }
+        ask("k1")
+        asker.answer = { AskAnswer(AskOutcome.Failed(QuotaErrorKind.Auth)) }
+        assertEquals(answer(LiveAskAnswer.SignInAgain), ask("k2"))
+        val next = START + 10.minutes
+        asker.answer = { AskAnswer(AskOutcome.Throttled, nextAt = next) }
+        assertEquals(answer(LiveAskAnswer.Throttled, next), ask("k3"))
+        scope.advanceTimeBy(10.minutes)
+        asker.answer = { AskAnswer(AskOutcome.Granted(null)) }
+        ask("k4")
+        assertEquals(List(4) { "k1" }, asker.keys)
+    }
+
+    @Test
     fun `a hub that stopped before the answer sends the same key again`() = hub {
         asker.answer = { awaitCancellation() }
         scope.launch { ask("k1") }

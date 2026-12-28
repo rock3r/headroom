@@ -61,33 +61,41 @@ internal class HubAsks(
             if (asker == null || !found.canUseResets) {
                 return AskReply.Answer(LiveAsk(LiveAskAnswer.Unsupported))
             }
-            val last = dao.of(accountId)
-            last?.replyTo(key)?.let {
+            val asks = dao.of(accountId)
+            asks.replyTo(key)?.let {
                 return AskReply.Answer(it)
             }
-            val sentKey = last?.takeIf { it.isOpen }?.sentKey ?: key
-            run(ResetAskEntity(accountId, askKey = key, sentKey = sentKey), account, asker)
+            val open = asks.find { it.isOpen }
+            val ask = ResetAskEntity(accountId, askKey = key, sentKey = open?.sentKey ?: key)
+            run(ask, isRepeat = open != null, account, asker)
         }
         return AskReply.Answer(job.await())
     }
 
     /** What the hub can say without a new request to the provider. */
-    private fun ResetAskEntity.replyTo(key: String): LiveAsk? {
-        val said = answer
-        val next = nextAt?.takeIf { it > clock.now().toEpochMilliseconds() }
+    private fun List<ResetAskEntity>.replyTo(key: String): LiveAsk? {
+        val same = find { it.askKey == key && !it.isOpen }
+        val said = same?.answer
+        val latest = mapNotNull { it.nextAt }.maxOrNull()
+        val next = latest?.takeIf { it > clock.now().toEpochMilliseconds() }
         return when {
-            askKey == key && said != null && !canSendAgain -> LiveAsk(said, nextAt)
+            said != null -> LiveAsk(said, same.nextAt)
             next != null -> LiveAsk(LiveAskAnswer.NotYet, next)
             else -> null
         }
     }
 
     /** The caller may go away, and the request goes on. */
-    private fun run(ask: ResetAskEntity, account: Account, asker: ResetAsker): Deferred<LiveAsk> {
+    private fun run(
+        ask: ResetAskEntity,
+        isRepeat: Boolean,
+        account: Account,
+        asker: ResetAsker,
+    ): Deferred<LiveAsk> {
         val job =
             requests.async(start = CoroutineStart.LAZY) {
                 try {
-                    send(ask, account, asker)
+                    send(ask, isRepeat, account, asker)
                 } finally {
                     withContext(NonCancellable) {
                         gate.withLock { running.remove(ask.accountId) }
@@ -99,8 +107,10 @@ internal class HubAsks(
         return job
     }
 
+    /** @param isRepeat whether the provider may have this request already. */
     private suspend fun send(
         ask: ResetAskEntity,
+        isRepeat: Boolean,
         account: Account,
         asker: ResetAsker,
     ): LiveAsk {
@@ -111,16 +121,19 @@ internal class HubAsks(
             }
         dao.save(ask)
         val answer = asker.askOnce(credentials, ask.sentKey)
-        val done =
-            ask.copy(
-                answer = answer.outcome.liveAnswer,
-                canSendAgain = answer.canSendAgain,
-                nextAt = answer.nextAt?.toEpochMilliseconds(),
-            )
-        dao.save(done)
+        val said = answer.outcome.liveAnswer
+        val nextAt = answer.nextAt?.toEpochMilliseconds()
+        // An answer that is not about the request says nothing about what became of it before.
+        val isStillOpen = answer.canSendAgain || (isRepeat && said in NOT_ABOUT_THE_REQUEST)
+        dao.answer(ask.accountId, ask.sentKey, said, isStillOpen, nextAt)
         // The device can use the new reset only with the numbers that show it.
         if (answer.outcome is AskOutcome.Granted) accounts.refresh(account.id)
-        return LiveAsk(answer.outcome.liveAnswer, done.nextAt)
+        return LiveAsk(said, nextAt)
+    }
+
+    private companion object {
+        /** The provider refuses these before it looks at the request. */
+        val NOT_ABOUT_THE_REQUEST = setOf(LiveAskAnswer.SignInAgain, LiveAskAnswer.Throttled)
     }
 }
 

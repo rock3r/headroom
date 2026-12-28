@@ -513,6 +513,10 @@ class ZAiResetsTest {
             AskOutcome.Failed(QuotaErrorKind.Network),
             resets.ask(credentials(ZCodeSignIn.Unavailable)),
         )
+        // The key was not used, so it is still good for the next request.
+        listOf(ZCodeSignIn.Missing, ZCodeSignIn.Unavailable).forEach {
+            assertTrue(resets.askOnce(credentials(it), "key-1").canSendAgain)
+        }
         assertEquals(0, server.requestCount)
     }
 

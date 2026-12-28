@@ -92,7 +92,7 @@ public interface ResetAsker {
  * The answer to one request for another reset.
  *
  * @property canSendAgain whether the next request must have the same key, because this one failed
- *   in a way that may pass.
+ *   in a way that may pass, or was not sent.
  * @property nextAt the provider takes no other request before this time. Null when it can come now.
  */
 public data class AskAnswer(

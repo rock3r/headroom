@@ -346,7 +346,8 @@ The hub runs one scheduler. It looks once a minute, and at once after a change o
 The hub asks only when the user asks for it in an app. It never asks by itself.
 
 - The app sends a new random key for each decision of the user. The same key again gives the same answer, and Z.AI gets no second request.
-- The hub saves the key before the request goes out. When the answer is lost, or Z.AI has a failure that may pass, the next request has the same key for Z.AI.
+- The hub saves the key before the request goes out. When the answer is lost, or Z.AI has a failure that may pass, the next request has the same key for Z.AI. This stays so when the hub cannot send that request, or when Z.AI refuses it because of the sign-in or too many requests.
+- The hub keeps all keys and their answers. A late repeat from any device gets the saved answer.
 - The hub saves when the next request may go out. Before that time it answers "not yet" itself, for every device, also after a restart.
 - One account has one request at a time. Another device gets the answer that the hub is busy.
 - After Z.AI has given a reset, the hub syncs the account.
