@@ -17,13 +17,18 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -226,6 +231,22 @@ class HubSignInTest {
     }
 
     @Test
+    fun `a new sign-in waits until the port is free`() = runTest {
+        steps.timeToStop = 1.seconds
+        val signIn = signIn(browser, browser, browser, browser, browser, browser)
+        repeat(3) {
+            signIn.start(Provider.Codex, null)
+            runCurrent()
+        }
+        advanceTimeBy(1.minutes)
+        assertEquals("browser", signIn.step())
+        signIn.cancel()
+        signIn.start(Provider.Codex, null)
+        advanceTimeBy(1.minutes)
+        assertEquals("browser", signIn.step())
+    }
+
+    @Test
     fun `a sign-in that is over on the hub can start again`() = runTest {
         val signIn = signIn(browser)
         answers += listOf(HubAnswer.Ok(null), HubAnswer.Ok(null), HubAnswer.Ok(browser))
@@ -264,6 +285,10 @@ private const val ADDRESS = "http://localhost:54321/callback?code=c&state=state-
 private class FakeRemoteSteps : RemoteSignInSteps {
     var hasBrowser = true
     var isClosed = false
+    private var isPortTaken = false
+
+    /** The real server needs a moment to stop. */
+    var timeToStop = Duration.ZERO
     var timesInFront = 0
 
     /** What the browser shows in the end. */
@@ -276,6 +301,8 @@ private class FakeRemoteSteps : RemoteSignInSteps {
 
     override suspend fun receive(provider: Provider): BrowserReceiver? {
         if (!hasBrowser) return null
+        if (isPortTaken) throw AuthException.SignInFailed("The port is taken")
+        isPortTaken = true
         isClosed = false
         back = CompletableDeferred()
         return object : BrowserReceiver {
@@ -285,12 +312,17 @@ private class FakeRemoteSteps : RemoteSignInSteps {
 
             override suspend fun awaitReturn(state: String): BrowserReturn {
                 if (state != "state-1") throw AuthException.SignInFailed("Wrong state")
-                back.await()
+                try {
+                    back.await()
+                } finally {
+                    withContext(NonCancellable) { delay(timeToStop) }
+                }
                 return Return()
             }
 
             override fun close() {
                 isClosed = true
+                isPortTaken = false
             }
         }
     }

@@ -24,6 +24,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Signs in to a provider for the hub. The user signs in on this device, and the hub gets the result
@@ -41,6 +43,9 @@ internal class HubSignIn(
 
     private var attempt: Attempt? = null
 
+    /** Some providers have one fixed port, and a stopped sign-in needs a moment to free it. */
+    private val oneAtATime = Mutex()
+
     fun start(provider: Provider, accountId: String?) {
         stop()
         val new = Attempt(provider, accountId)
@@ -48,7 +53,7 @@ internal class HubSignIn(
         mutableState.value = SignInUi.Starting(provider.id, provider.displayName)
         new.job = scope.launch {
             try {
-                new.run()
+                oneAtATime.withLock { new.run() }
             } catch (stopped: Stopped) {
                 new.fail(stopped.error)
             } catch (_: AuthException) {
