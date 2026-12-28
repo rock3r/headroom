@@ -142,11 +142,15 @@ public sealed interface ServiceSignInUi {
     /** The sign-in page at [url] is open; [opened] grows each time the user asks for it again. */
     public data class Waiting(val url: String, val opened: Int) : ServiceSignInUi
 
+    /** The hub has the sign-in, and the app waits for the numbers that it brings. */
+    public data object Reading : ServiceSignInUi
+
     public data object Done : ServiceSignInUi
 
     /**
      * [error] is `denied`, `expired`, `network`, `differentAccount` or `unknown`. With a hub, it
-     * can also be `hub`, `hubNetwork`, `unsafePage` or `notSaved`, as in [SignInUi.Failed].
+     * can also be `hub`, `hubNetwork`, `unsafePage` or `notSaved`, as in [SignInUi.Failed], or
+     * `notRead`: the hub has the sign-in, but sent no new numbers. To start again only reads them.
      */
     public data class Failed(
         val error: String,

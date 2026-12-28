@@ -111,9 +111,12 @@ struct ResetFlowTests {
 
     @Test func theFlowOutlivesThePanelWhileTheUserSignsIn() {
         show(RedeemUiSignInRequired.shared)
-        model.zCodeStep = ServiceSignInUiStarting.shared
-        model.leaveReset()
-        #expect(model.resetAccountId == "codex")
+        let steps: [any ServiceSignInUi] = [ServiceSignInUiStarting.shared, ServiceSignInUiReading.shared]
+        for step in steps {
+            model.zCodeStep = step
+            model.leaveReset()
+            #expect(model.resetAccountId == "codex")
+        }
     }
 
     @Test func aResultThatArrivesTwiceStartsTheWaitOnce() {

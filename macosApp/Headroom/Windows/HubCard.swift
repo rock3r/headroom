@@ -218,7 +218,11 @@ enum HubTexts {
 
     /// Why a sign-in to ZCode or Cursor failed, when it is something that only a hub can say.
     static func signInError(_ id: String) -> LocalizedStringKey? {
-        ["hub", "hubNetwork", "unsafePage", "notSaved"].contains(id) ? Texts.signInError(id) : nil
+        switch id {
+        case "hub", "hubNetwork", "unsafePage", "notSaved": Texts.signInError(id)
+        case "notRead": "You are signed in, but your hub has not sent the new limits yet. Try again."
+        default: nil
+        }
     }
 
     static func checked(_ date: Date?, now: Date) -> String {

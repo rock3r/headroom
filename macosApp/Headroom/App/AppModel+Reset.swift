@@ -19,9 +19,9 @@ extension AppModel {
         redeemStep is RedeemUiResetting || redeemStep is RedeemUiChecking || redeemStep is RedeemUiAsking
     }
 
-    /// The user is in the browser, signing in to ZCode. The flow goes on when they are done.
+    /// The user is in the browser, signing in to ZCode, or the hub reads the limits after that. The flow goes on when they are done.
     private var isSigningInToZCode: Bool {
-        resetAccountId != nil && (zCodeStep is ServiceSignInUiStarting || zCodeStep is ServiceSignInUiWaiting)
+        resetAccountId != nil && (zCodeStep is ServiceSignInUiStarting || zCodeStep is ServiceSignInUiWaiting || zCodeStep is ServiceSignInUiReading)
     }
 
     /// A reset worked, and the numbers from after it are not in yet.

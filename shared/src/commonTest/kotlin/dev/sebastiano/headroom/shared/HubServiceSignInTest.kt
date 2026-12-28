@@ -24,7 +24,7 @@ class HubServiceSignInTest {
     private val reads = mutableListOf<String>()
 
     /** The hub reads the account's numbers with the new sign-in until this ends. */
-    private var reading = CompletableDeferred(Unit)
+    private var reading = CompletableDeferred(true)
     private var now: HubAnswer<SignInProgress?> = HubAnswer.Unreachable
 
     private val page = SignInProgress("s", SignInStage.Code, 600, url = PAGE)
@@ -46,14 +46,39 @@ class HubServiceSignInTest {
         now = HubAnswer.Ok(page.copy(stage = SignInStage.Done, url = null, accountId = "a"))
         advanceTimeBy(5.seconds)
         assertEquals(listOf("a"), reads)
-        assertIs<ServiceSignInUi.Waiting>(signIn.state.value)
-        reading.complete(Unit)
+        assertEquals(ServiceSignInUi.Reading, signIn.state.value)
+        signIn.start("a")
+        reading.complete(true)
         runCurrent()
         assertEquals(ServiceSignInUi.Done, signIn.state.value)
 
         signIn.cancel()
         runCurrent()
         assertEquals(0, requests.count { it is HubSignInRequest.End })
+        assertEquals(1, requests.count { it is HubSignInRequest.Start })
+    }
+
+    @Test
+    fun `without new numbers only the reading is tried again`() = runTest {
+        reading = CompletableDeferred(false)
+        val signIn = signIn(page.copy(stage = SignInStage.Done, url = null, accountId = "a"))
+        signIn.start("a")
+        runCurrent()
+        assertEquals(ServiceSignInUi.Failed("notRead"), signIn.state.value)
+
+        reading = CompletableDeferred()
+        signIn.start("a")
+        runCurrent()
+        assertEquals(ServiceSignInUi.Reading, signIn.state.value)
+        reading.complete(true)
+        runCurrent()
+        assertEquals(ServiceSignInUi.Done, signIn.state.value)
+        assertEquals(listOf("a", "a"), reads)
+        assertEquals(1, requests.size)
+
+        signIn.start("a")
+        runCurrent()
+        assertEquals(2, requests.size)
     }
 
     @Test

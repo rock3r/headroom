@@ -328,7 +328,7 @@ enum Fixtures {
             ]), configure: { $0.toggle($0.model.accounts[0].id) }),
             zCodeScene("hub-zcode", ServiceSignInUiIdle.shared),
             zCodeScene("hub-zcode-waiting", ServiceSignInUiWaiting(url: "https://example.com", opened: 1)),
-            zCodeScene("hub-zcode-failed", ServiceSignInUiFailed(error: "unsafePage")),
+            zCodeScene("hub-zcode-failed", ServiceSignInUiFailed(error: "notRead")),
             Scene(name: "cursor-included", model: model([grok(cursor: nil, sharesCursor: true)]), configure: { $0.toggle($0.model.accounts[0].id) }),
             Scene(name: "cursor-unread", model: model([grok(cursor: "readFailed")]), configure: { $0.toggle($0.model.accounts[0].id) }),
             Scene(name: "ahead", model: model(typical), configure: { $0.lookAhead(to: now.addingTimeInterval(95 * 3600)) }),

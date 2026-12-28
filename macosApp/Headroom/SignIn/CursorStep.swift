@@ -47,6 +47,8 @@ struct CursorStep: View {
                     CopyButton(title: "Copy Link", text: waiting.url)
                 }
             }
+        case is ServiceSignInUiReading:
+            WaitingStep(provider: .cursor, title: "Finishing sign-in", detail: String(localized: "Getting your Cursor limits…"))
         case is ServiceSignInUiDone:
             SuccessStep(detail: "Cursor is connected. Its limits show with the ones of \(grok).", onAnother: model.cancelCursor, onDone: onDone)
         case let failed as ServiceSignInUiFailed:

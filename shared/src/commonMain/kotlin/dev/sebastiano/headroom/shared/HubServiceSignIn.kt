@@ -21,13 +21,14 @@ import kotlinx.coroutines.launch
  * itself when the user is done there. This asks the hub how it goes.
  *
  * @param isPage whether an address is on the site of the [service].
- * @param read reads the account's numbers again, now that the hub has the sign-in.
+ * @param read reads the account's numbers again, now that the hub has the sign-in. False when no
+ *   new ones came.
  */
 internal class HubServiceSignIn(
     private val service: LinkedServiceOnHub,
     private val isPage: (String) -> Boolean,
     private val scope: CoroutineScope,
-    private val read: suspend (accountId: String) -> Unit,
+    private val read: suspend (accountId: String) -> Boolean,
     private val hub: suspend (HubSignInRequest) -> HubAnswer<SignInProgress?>,
 ) {
     private val mutableState = MutableStateFlow<ServiceSignInUi>(ServiceSignInUi.Idle)
@@ -39,22 +40,28 @@ internal class HubServiceSignIn(
     /** The sign-in on the hub, while it is not over. */
     private var openId: String? = null
 
+    /** The account whose sign-in the hub has, but whose new numbers did not come. */
+    private var unreadId: String? = null
+
     /** Starts the sign-in of an account, or opens its page again. */
     fun start(accountId: String) {
         val now = state.value
         val isSame = accountId == this.accountId
-        if (isSame && now is ServiceSignInUi.Starting) return
+        val isBusy = now is ServiceSignInUi.Starting || now is ServiceSignInUi.Reading
+        if (isSame && isBusy) return
         if (isSame && now is ServiceSignInUi.Waiting) {
             mutableState.value = now.copy(opened = now.opened + 1)
             return
         }
+        val isSignedIn = accountId == unreadId
         cancel()
         this.accountId = accountId
-        mutableState.value = ServiceSignInUi.Starting
+        mutableState.value = if (isSignedIn) ServiceSignInUi.Reading else ServiceSignInUi.Starting
         job = scope.launch {
             mutableState.value =
                 try {
-                    run(accountId)
+                    if (!isSignedIn) signIn(accountId)
+                    readNumbers(accountId)
                     ServiceSignInUi.Done
                 } catch (stopped: Stopped) {
                     endOnHub()
@@ -67,11 +74,12 @@ internal class HubServiceSignIn(
         job?.cancel()
         job = null
         accountId = null
+        unreadId = null
         endOnHub()
         mutableState.value = ServiceSignInUi.Idle
     }
 
-    private suspend fun run(accountId: String) {
+    private suspend fun signIn(accountId: String) {
         val request = SignInRequest(service.provider.id, accountId, link = service.link)
         var now = ask(HubSignInRequest.Start(request), tries = 1) ?: throw Stopped("unknown")
         openId = now.id
@@ -86,7 +94,13 @@ internal class HubServiceSignIn(
             now = ask(HubSignInRequest.Look(now.id), TRIES) ?: throw Stopped("expired")
         }
         openId = null
-        read(accountId)
+    }
+
+    private suspend fun readNumbers(accountId: String) {
+        mutableState.value = ServiceSignInUi.Reading
+        if (read(accountId)) return
+        unreadId = accountId
+        throw Stopped("notRead")
     }
 
     private fun show(url: String) {

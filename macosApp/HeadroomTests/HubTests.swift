@@ -70,7 +70,7 @@ struct HubTests {
     }
 
     @Test func onlyAHubsOwnSignInErrorsHaveItsWords() {
-        for error in ["hub", "hubNetwork", "unsafePage", "notSaved"] { #expect(HubTexts.signInError(error) != nil) }
+        for error in ["hub", "hubNetwork", "unsafePage", "notSaved", "notRead"] { #expect(HubTexts.signInError(error) != nil) }
         for error in ["network", "expired", "differentAccount", "unknown"] { #expect(HubTexts.signInError(error) == nil) }
     }
 

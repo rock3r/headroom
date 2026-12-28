@@ -281,7 +281,7 @@ private struct ZCodeStep: View {
         switch model.zCodeStep {
         case is ServiceSignInUiStarting:
             BusyStep(text: "Getting the sign-in ready…")
-        case is ServiceSignInUiDone:
+        case is ServiceSignInUiReading, is ServiceSignInUiDone:
             BusyStep(text: "Signed in. Getting your spare resets…")
         case is ServiceSignInUiWaiting:
             step(
