@@ -19,6 +19,8 @@ final class ForgetfulStore: NSObject, SecureValueStore, @unchecked Sendable {
 
     func read(key: String) -> String? { lock.withLock { values[key] } }
 
+    func isUnreadable(key _: String) -> Bool { false }
+
     func write(key: String, value: String) -> Bool {
         lock.withLock { values[key] = value }
         return true

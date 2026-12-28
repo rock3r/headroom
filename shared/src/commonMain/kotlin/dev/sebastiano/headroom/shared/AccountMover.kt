@@ -89,7 +89,11 @@ internal class AccountMover(
                 return@run
             }
             keeper.gate.waitUntilQuiet()
-            val problem = prepare(move, handled)
+            // A sign-in that was running has ended now. The user has not decided about its account.
+            val ids = parts.accounts.current().map { it.account.id }.toSet()
+            val problem =
+                if (ids == all.map { it.account.id }.toSet()) prepare(move, handled)
+                else MoveTrouble(HubMoveProblem.Changed)
             if (problem == null) commit(move) else giveBack(problem)
         }
     }

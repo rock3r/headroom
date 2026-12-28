@@ -133,6 +133,27 @@ class AccountMoveTest {
     }
 
     @Test
+    fun `a sign-in that ends after the user chose stops the move`() = runTest {
+        addAccounts()
+        val sync = CompletableDeferred<Unit>()
+        own.refreshGate = sync
+        val app = open()
+        app.refresh(null)
+        runCurrent()
+        connect(app)
+        hubSaysYes()
+        app.moves.start(setOf("mine"), emptyList())
+        settle()
+        own.add(Account("new", Provider.Grok, "me@example.com"))
+        sync.complete(Unit)
+        settle()
+        assertEquals(listOf("Abort"), hub.moveRequests.map { it.name })
+        assertEquals(HubMoveProblem.Changed, movesOf(app).problem)
+        assertEquals(listOf("mine", "other", "new"), movesOf(app).waiting.map { it.id })
+        assertNull(disk.saved)
+    }
+
+    @Test
     fun `the user can cancel before the hub is asked to take over`() = runTest {
         addAccounts()
         val app = connected()

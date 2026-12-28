@@ -15,6 +15,8 @@ import dev.sebastiano.headroom.hub.protocol.MoveState
 public enum class HubMoveProblem {
     /** This app could not save where the move is. */
     CouldNotSave,
+    /** An account came or went after the user chose. */
+    Changed,
     /** This app could not read all of an account, for example because the Keychain is locked. */
     CouldNotRead,
     /** The hub did not answer. */

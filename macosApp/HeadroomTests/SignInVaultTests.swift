@@ -84,6 +84,33 @@ struct SignInVaultTests {
         #expect(SignInVault(keychain).read(key: "credential.a") == "a")
     }
 
+    @Test func `a sign-in that the user does not allow is not a missing one`() {
+        keychain.items = ["credential.a": "a", "credential.b": "b"]
+        keychain.refused = ["credential.a"]
+
+        let vault = SignInVault(keychain)
+        #expect(vault.isUnreadable(key: "credential.a"))
+        #expect(!vault.isUnreadable(key: "credential.b"))
+        #expect(!vault.isUnreadable(key: "credential.never"))
+
+        // The user has changed their mind.
+        keychain.refused = []
+        #expect(!vault.isUnreadable(key: "credential.a"))
+        #expect(vault.read(key: "credential.a") == "a")
+
+        keychain.refused = [SignInVault.item]
+        #expect(SignInVault(keychain).isUnreadable(key: "credential.a"))
+    }
+
+    @Test func `an old sign-in that is removed does not come back`() {
+        keychain.items = ["credential.a": "a", "credential.b": "b"]
+        keychain.refused = ["credential.a"]
+
+        #expect(SignInVault(keychain).delete(key: "credential.a"))
+        keychain.refused = []
+        #expect(SignInVault(keychain).read(key: "credential.a") == nil)
+    }
+
     @Test func `an old sign-in never replaces a newer one`() {
         #expect(SignInVault(keychain).write(key: "credential.a", value: "new"))
         keychain.items["credential.a"] = "old"
