@@ -7,5 +7,6 @@ internal enum class HomeNotice(val key: String, val text: String) {
     AccountAdded("account-added", "The account was added."),
     SignedInAgain("signed-in", "The new sign-in was saved."),
     AccountRemoved("account-removed", "The account was removed, with its history and sign-in."),
+    SettingsSaved("settings-saved", "The settings were saved."),
     NewPassword("new-password", "The password was changed. All other browsers are signed out."),
 }

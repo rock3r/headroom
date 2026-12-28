@@ -45,6 +45,8 @@ internal fun HTML.dashboardPage(about: HubAbout, address: String, home: Home, no
         p("evidence") {
             +"Headroom Hub ${about.version} at $address. "
             a(href = Dashboard.ABOUT) { +"About this hub" }
+            +" "
+            a(href = DashboardSettings.PATH) { +"Settings" }
         }
         if (notice != null) {
             div("notice good") {
