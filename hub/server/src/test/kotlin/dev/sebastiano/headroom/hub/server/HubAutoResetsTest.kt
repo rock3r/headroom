@@ -189,6 +189,19 @@ class HubAutoResetsTest {
     }
 
     @Test
+    fun `a reset that the user has used in the last minutes is not lost`() = hub {
+        resets.answer = { RedeemOutcome.RateLimited(retryAfter = EXPIRY - 125.seconds) }
+        passUntil(EXPIRY - 3.minutes)
+        assertEquals(1, resets.sent.size)
+        resets.answer = { resets.use(it) }
+        val ticket = accounts.resets.all.first().single().resets.tickets.getValue(POOL)
+        accounts.resets.use(ACCOUNT, "k1", UseReset(POOL, ticket.id))
+        passUntil(EXPIRY + 1.hours)
+        assertEquals(listOf("soon", "soon"), resets.sent.map { it.second })
+        assertTrue(notices().isEmpty())
+    }
+
+    @Test
     fun `a slow account does not stop the others`() = hub {
         addAccount("second")
         var isFirst = true
@@ -257,6 +270,9 @@ class HubAutoResetsTest {
         accounts.resets.use(ACCOUNT, "k1", UseReset(POOL, ticket.id))
         passUntil(EXPIRY - 5.minutes)
         assertEquals(1, resets.sent.size)
+        assertEquals(LiveNoticeReason.Blocked, notices().single().reason)
+        // Nobody knows if it was used, so the hub does not say that it is lost.
+        passUntil(EXPIRY + 1.hours)
         assertEquals(LiveNoticeReason.Blocked, notices().single().reason)
     }
 

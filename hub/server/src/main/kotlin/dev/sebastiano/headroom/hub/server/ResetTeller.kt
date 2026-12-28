@@ -96,7 +96,11 @@ internal class ResetTeller(
         val own = failing.filter { it.reset.account.id == accountId }
         val lost = own.filter { it.reset.expiresAt <= now }
         failing.removeAll(lost)
-        lost.forEach { add(it.reset, LiveNoticeKind.ResetLost, reason = null) }
+        // The user may have used it by hand in its last minutes.
+        val used = dao.ofAccount(accountId).filter { it.state != LiveAttemptState.NotUsed }
+        lost
+            .filter { tries -> used.none { it.isFor(tries.reset) } }
+            .forEach { add(it.reset, LiveNoticeKind.ResetLost, reason = null) }
         // One that nobody tries any more is gone, by the user's own hand for example. In the last
         // minutes, the hub does not try any.
         failing.removeAll(
