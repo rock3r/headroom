@@ -7,6 +7,8 @@ struct ProviderPicker: View {
 
     let providers: [ProviderUi]
     let cursor: CursorOffer
+    /// The user's hub gets the account. It cannot connect Cursor yet.
+    let isHub: Bool
     let onPick: (ProviderUi) -> Void
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 4)
 
@@ -16,15 +18,17 @@ struct ProviderPicker: View {
                 Text("Choose a provider")
                     .font(.title2.bold())
                     .accessibilityAddTraits(.isHeader)
-                Text("Your sign-in stays on this Mac.")
+                Text(isHub ? "Your hub keeps the sign-in." : "Your sign-in stays on this Mac.")
                     .foregroundStyle(.quietInk)
             }
             LazyVGrid(columns: columns, spacing: 10) {
                 ForEach(providers) { provider in
                     ProviderTile(provider: provider, detail: method(provider)) { onPick(provider) }
                 }
-                ProviderTile(provider: .cursor, detail: cursor.detail) { onPick(.cursor) }
-                    .disabled(cursor != .open)
+                if !isHub {
+                    ProviderTile(provider: .cursor, detail: cursor.detail) { onPick(.cursor) }
+                        .disabled(cursor != .open)
+                }
             }
         }
         .padding(20)
@@ -32,7 +36,9 @@ struct ProviderPicker: View {
     }
 
     private func method(_ provider: ProviderUi) -> LocalizedStringKey {
-        switch provider.signIn {
+        // The hub asks xAI for a code, as a server does.
+        if isHub, provider.id == "grok" { return "With a code" }
+        return switch provider.signIn {
         case "apiKey": "With an API key"
         case "deviceCode": "With a code"
         default: "In your browser"

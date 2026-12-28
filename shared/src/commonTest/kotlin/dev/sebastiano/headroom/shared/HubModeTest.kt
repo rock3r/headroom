@@ -6,11 +6,13 @@ import dev.sebastiano.headroom.hub.client.HubConnection
 import dev.sebastiano.headroom.hub.client.HubConnector
 import dev.sebastiano.headroom.hub.client.HubController
 import dev.sebastiano.headroom.hub.client.HubRequest
+import dev.sebastiano.headroom.hub.client.HubSignInRequest
 import dev.sebastiano.headroom.hub.protocol.HubAddress
 import dev.sebastiano.headroom.hub.protocol.HubDevice
 import dev.sebastiano.headroom.hub.protocol.HubHello
 import dev.sebastiano.headroom.hub.protocol.HubProtocol
 import dev.sebastiano.headroom.hub.protocol.LiveAccount
+import dev.sebastiano.headroom.hub.protocol.LiveCapability
 import dev.sebastiano.headroom.hub.protocol.LiveError
 import dev.sebastiano.headroom.hub.protocol.LiveHistory
 import dev.sebastiano.headroom.hub.protocol.LivePoint
@@ -29,6 +31,7 @@ import dev.sebastiano.headroom.hub.protocol.PairAnswer
 import dev.sebastiano.headroom.hub.protocol.PairRequest
 import dev.sebastiano.headroom.hub.protocol.PairingLink
 import dev.sebastiano.headroom.hub.protocol.SettingsChange
+import dev.sebastiano.headroom.hub.protocol.SignInRequest
 import dev.sebastiano.headroom.model.Account
 import dev.sebastiano.headroom.model.AuthFailureReason
 import dev.sebastiano.headroom.model.InMemorySettingsRepository
@@ -49,6 +52,7 @@ import dev.sebastiano.headroom.model.WindowPart
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -216,6 +220,29 @@ class HubModeTest {
         )
         assertEquals("dark", latest<SettingsUi>(this) { app.settings.watch(it) }?.theme)
         assertEquals(SyncFrequency.Minutes15, ownSettings.settings.value.syncFrequency)
+    }
+
+    @Test
+    fun `a sign-in is on the hub while there is one`() = runTest {
+        val app = headroom(this)
+        app.signIn.start("zai", null)
+        assertIs<SignInUi.ApiKey>(latest<SignInUi>(this) { app.signIn.watch(it) })
+        assertEquals(emptyList(), hub.signIns)
+
+        app.connect(this)
+        assertEquals(false, latest(this) { app.hub.watchLive(it) }?.canSignIn)
+        send(state().copy(can = setOf(LiveCapability.ADD_ACCOUNT)))
+        assertEquals(true, latest(this) { app.hub.watchLive(it) }?.canSignIn)
+        app.signIn.start("zai", null)
+        settle()
+        assertEquals<List<HubSignInRequest>>(
+            listOf(HubSignInRequest.Start(SignInRequest("zai"))),
+            hub.signIns,
+        )
+        val failed = assertIs<SignInUi.Failed>(latest<SignInUi>(this) { app.signIn.watch(it) })
+        assertEquals("hub", failed.error)
+        app.signIn.cancel()
+        assertIs<SignInUi.Idle>(latest<SignInUi>(this) { app.signIn.watch(it) })
     }
 
     @Test
@@ -440,6 +467,7 @@ private val link =
 private class FakeHub : HubConnector {
     val states = MutableSharedFlow<HubAnswer<LiveState>>(replay = 1)
     val requests = mutableListOf<HubRequest>()
+    val signIns = mutableListOf<HubSignInRequest>()
     val histories = mutableListOf<String>()
     var history = LiveHistory(emptyList())
     var isAway = false
@@ -481,6 +509,9 @@ private class FakeHub : HubConnector {
                 requests += request
                 return HubAnswer.Ok(true)
             }
+
+            override suspend fun signIn(token: String, request: HubSignInRequest) =
+                HubAnswer.Unreachable.also { signIns += request }
 
             override suspend fun history(
                 token: String,

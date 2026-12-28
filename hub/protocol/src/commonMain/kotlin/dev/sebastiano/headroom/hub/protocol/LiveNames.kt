@@ -84,7 +84,7 @@ internal object LiveResetTimingSerializer :
     )
 
 /** Reads a name that a later version added as [other]. */
-private fun <T : Enum<T>> named(
+internal fun <T : Enum<T>> named(
     type: String,
     entries: List<T>,
     other: T,

@@ -22,7 +22,7 @@ struct AccountsSettings: View {
                         .foregroundStyle(.quietInk)
                 }
                 Spacer()
-                Button(model.isHub ? "Add in Dashboard…" : "Add Account…", action: onAdd)
+                Button(!model.signsInHere ? "Add in Dashboard…" : "Add Account…", action: onAdd)
             }
             .padding(14)
         }
@@ -53,7 +53,7 @@ struct AccountsSettings: View {
         ContentUnavailableView {
             Label("No accounts yet", systemImage: "person.crop.circle.badge.plus")
         } description: {
-            Text(model.isHub ? "Add your subscriptions in the hub's dashboard." : "Add your subscriptions to see your own limits.")
+            Text(!model.signsInHere ? "Add your subscriptions in the hub's dashboard." : "Add your subscriptions to see your own limits.")
         }
         .frame(maxHeight: .infinity)
     }

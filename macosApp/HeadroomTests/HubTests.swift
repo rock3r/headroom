@@ -58,6 +58,12 @@ struct HubTests {
         #expect(HubTrouble.health(.removed, hubVersion: "1.0.0", obstacle: nil, canUpdate: true)?.quiet == .forget)
     }
 
+    @Test @MainActor func onlyAHubThatRefusesSendsTheUserToItsDashboard() {
+        #expect(Fixtures.model([]).signsInHere)
+        #expect(Fixtures.onHub([]).signsInHere)
+        #expect(!Fixtures.onHub([], canSignIn: false).signsInHere)
+    }
+
     @Test func theNumberLooksAsInTheDashboard() {
         #expect(HubDigits.shown("742", count: 6) == "742")
         #expect(HubDigits.shown("7422", count: 6) == "742 2")

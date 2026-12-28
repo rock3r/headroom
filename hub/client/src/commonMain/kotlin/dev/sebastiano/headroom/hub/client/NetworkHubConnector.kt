@@ -9,6 +9,7 @@ import dev.sebastiano.headroom.hub.protocol.HubHello
 import dev.sebastiano.headroom.hub.protocol.HubJson
 import dev.sebastiano.headroom.hub.protocol.HubLivePaths
 import dev.sebastiano.headroom.hub.protocol.HubProtocol
+import dev.sebastiano.headroom.hub.protocol.HubSignInPaths
 import dev.sebastiano.headroom.hub.protocol.LiveHistory
 import dev.sebastiano.headroom.hub.protocol.LiveState
 import dev.sebastiano.headroom.hub.protocol.NumberAnswer
@@ -17,6 +18,8 @@ import dev.sebastiano.headroom.hub.protocol.PairAnswer
 import dev.sebastiano.headroom.hub.protocol.PairRefused
 import dev.sebastiano.headroom.hub.protocol.PairRequest
 import dev.sebastiano.headroom.hub.protocol.RefreshRequest
+import dev.sebastiano.headroom.hub.protocol.SignInProgress
+import dev.sebastiano.headroom.hub.protocol.SignInProof
 import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.plugins.HttpTimeout
@@ -152,6 +155,27 @@ internal class NetworkHubConnection(
         }
     }
 
+    override suspend fun signIn(
+        token: String,
+        request: HubSignInRequest,
+    ): HubAnswer<SignInProgress?> = guarded {
+        val response =
+            http.request("https://$address") {
+                bearerAuth(token)
+                contentType(ContentType.Application.Json)
+                // The hub asks the provider before it answers.
+                timeout { requestTimeoutMillis = providerTimeout.inWholeMilliseconds }
+                describe(request)
+            }
+        when (response.status) {
+            HttpStatusCode.NoContent,
+            HttpStatusCode.BadRequest,
+            HttpStatusCode.Forbidden,
+            HttpStatusCode.NotFound -> HubAnswer.Ok(null)
+            else -> answer(response) { HubJson.decodeFromString<SignInProgress>(it) }
+        }
+    }
+
     override suspend fun history(
         token: String,
         accountId: String,
@@ -218,6 +242,7 @@ internal class NetworkHubConnection(
 
     private companion object {
         val timeout = 10.seconds
+        val providerTimeout = 60.seconds
 
         /** Three signs of life did not come. */
         val longestSilence = (HubLivePaths.SECONDS_BETWEEN_SIGNS * 3).seconds
@@ -250,6 +275,32 @@ private fun HttpRequestBuilder.describe(request: HubRequest) {
             method = HttpMethod.Patch
             url.encodedPath = HubLivePaths.SETTINGS
             setBody(HubJson.encodeToString(request.change))
+        }
+    }
+}
+
+private fun HttpRequestBuilder.describe(request: HubSignInRequest) {
+    method = HttpMethod.Post
+    when (request) {
+        is HubSignInRequest.Start -> {
+            url.encodedPath = HubSignInPaths.SIGN_INS
+            setBody(HubJson.encodeToString(request.request))
+        }
+        is HubSignInRequest.Look -> {
+            method = HttpMethod.Get
+            url.encodedPath = HubSignInPaths.signIn(request.id)
+        }
+        is HubSignInRequest.Prove -> {
+            url.encodedPath = HubSignInPaths.proof(request.id)
+            setBody(HubJson.encodeToString(SignInProof(request.text)))
+        }
+        is HubSignInRequest.Choose -> {
+            url.encodedPath = HubSignInPaths.choice(request.id)
+            setBody(HubJson.encodeToString(request.choice))
+        }
+        is HubSignInRequest.End -> {
+            method = HttpMethod.Delete
+            url.encodedPath = HubSignInPaths.signIn(request.id)
         }
     }
 }

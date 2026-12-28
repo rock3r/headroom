@@ -315,7 +315,10 @@ public sealed interface SignInUi {
         val providerId: String,
         val providerName: String,
         val keyRejected: Boolean,
-        /** `malformed`, `unauthorized` or `expired` when [keyRejected] is true. */
+        /**
+         * `malformed`, `unauthorized` or `expired` when [keyRejected] is true. With a hub it can
+         * also be `noQuota`.
+         */
         val rejection: String? = if (keyRejected) "malformed" else null,
     ) : SignInUi {
         public constructor(
@@ -333,7 +336,21 @@ public sealed interface SignInUi {
         val accountLabel: String,
     ) : SignInUi
 
-    /** [error] is `denied`, `expired`, `network`, `differentAccount` or `unknown`. */
+    /** Only for a hub: the provider does not say if this is one of the hub's [accounts]. */
+    public data class SameAccount(
+        val providerId: String,
+        val providerName: String,
+        val accounts: List<KnownAccount>,
+    ) : SignInUi
+
+    /** An account that the hub has. */
+    public data class KnownAccount(val id: String, val name: String)
+
+    /**
+     * [error] is `denied`, `expired`, `network`, `differentAccount` or `unknown`. With a hub it can
+     * also be `hub` when the hub does not answer, `hubNetwork` when the hub cannot reach the
+     * provider, `unsafePage` when the hub sent a page that is not the provider's, or `notSaved`.
+     */
     public data class Failed(val providerId: String, val providerName: String, val error: String) :
         SignInUi
 }

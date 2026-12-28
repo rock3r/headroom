@@ -7,6 +7,7 @@ import dev.sebastiano.headroom.hub.client.HubMemory
 import dev.sebastiano.headroom.hub.client.HubState
 import dev.sebastiano.headroom.hub.client.HubStateKeeper
 import dev.sebastiano.headroom.hub.client.HubView
+import dev.sebastiano.headroom.hub.protocol.LiveCapability
 import dev.sebastiano.headroom.hub.protocol.PAIRING_DIGITS
 import dev.sebastiano.headroom.hub.protocol.PairingLink
 import kotlinx.coroutines.CoroutineScope
@@ -43,6 +44,7 @@ public class HeadroomHub internal constructor(link: HubLink, private val scope: 
         HubLiveUi(
             isLive = it.isLive,
             hasState = it.state != null,
+            canSignIn = LiveCapability.ADD_ACCOUNT in it.state?.can.orEmpty(),
             unknownAccounts =
                 it.state
                     ?.accounts
@@ -107,6 +109,8 @@ public data class HubLiveUi(
     val isLive: Boolean,
     /** The hub has sent its accounts at least once. */
     val hasState: Boolean,
+    /** This app may add accounts to the hub and sign in to them again. */
+    val canSignIn: Boolean,
     /** Accounts whose provider this app does not know. A newer app does. */
     val unknownAccounts: List<UnknownAccountUi>,
 )

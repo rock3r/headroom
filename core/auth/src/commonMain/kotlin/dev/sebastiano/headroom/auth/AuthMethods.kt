@@ -140,9 +140,30 @@ public class AuthMethods(
         if (provider == Provider.Grok) AuthMethod.DeviceCode(DeviceCodeFlow(grokDevice, clock))
         else forProvider(provider)
 
+    /**
+     * Whether [url] is on a site where users of [provider] type a device code. Another computer can
+     * say which page to open, so the app checks it.
+     */
+    public fun isCodePage(provider: Provider, url: String): Boolean {
+        val site = codeSites[provider] ?: return false
+        val page = WebUri.parseOrNull(url)
+        val host = page?.host?.lowercase() ?: return false
+        return page.scheme == "https" && (host == site || host.endsWith(".$site"))
+    }
+
     /** A [CredentialProvider] over [store] that refreshes with [refreshers]. */
     public fun credentialProvider(store: TokenStore): CredentialProvider =
         CredentialProvider(store, refreshers, clock)
 
     private fun browser(spec: BrowserOAuthSpec) = BrowserOAuthFlow(spec, ioDispatcher)
+
+    private companion object {
+        val codeSites =
+            mapOf(
+                Provider.Grok to "x.ai",
+                Provider.Copilot to "github.com",
+                Provider.Kimi to "kimi.com",
+                Provider.Muse to "auth.meta.com",
+            )
+    }
 }

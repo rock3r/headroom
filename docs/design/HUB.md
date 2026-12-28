@@ -97,7 +97,7 @@ All of these need a device token, except `POST /v1/pair`.
 | `POST …/attempts/{key}/check`, `/retry`, `/close` | Deal with an unconfirmed attempt |
 | `PUT /v1/accounts/{id}/resets/asks/{key}` | Ask Z.AI for another reset |
 | `PATCH /v1/settings` | Automatic resets, sync interval and history length. The state holds the current values |
-| `POST /v1/sign-ins`, then `/{id}/…` | Sign in to a provider |
+| `POST /v1/sign-ins`, then `/{id}`, `/{id}/proof` and `/{id}/choice` | Sign in to a provider: start, look or cancel, send the result, and say if it is the same account |
 | `PUT /v1/moves/{id}`, then `/commit`, `/abort` | Move accounts to the hub |
 
 ### Live state
@@ -349,7 +349,7 @@ Claude, Codex, Grok and JetBrains AI can send the browser to the user's own comp
 1. The app reserves the port that the provider needs, from its own built-in list.
 2. The app calls `POST /v1/sign-ins` with the provider and port. The hub checks the port against its own list.
 3. The hub makes the PKCE verifier and `state`, and returns the page to open and the `state`.
-4. The app checks the page before it opens it: HTTPS, a host on its built-in list for this provider, and the expected redirect address and `state`. Today the Mac app opens any address it gets.
+4. The app checks the page before it opens it: HTTPS, a host on its built-in list for this provider, and the expected redirect address and `state`.
 5. The app receives the code, and sends the code and `state` to the hub.
 6. The hub exchanges the code and saves the credential. The app then shows the result in the browser.
 
@@ -440,7 +440,7 @@ If the hub cannot be reached, the app leaves anyway, and tells the user to remov
 
 - `:shared` shows the hub's accounts in place of the app's own ones as long as the app is connected. The screens keep their types.
 - The hub also decides the time between two syncs. The setting on the Mac changes it for all devices.
-- "Add account" and "Sign in again" open the hub's dashboard. Sign-in from the app through the hub comes later in step 5.
+- "Add account" and "Sign in again" sign in to the provider on this Mac, and the hub gets the account. When the hub does not allow this, they open its dashboard. Cursor and ZCode sign-ins are not part of it yet.
 - An account whose provider this version of the app does not know has no row. The panel names the provider and asks for an update of the app.
 - Until step 6 the app shows the resets of the hub's accounts, but cannot use them.
 - The app keeps the last state on disk, without secrets. When the hub is unreachable, it shows these numbers with their age.

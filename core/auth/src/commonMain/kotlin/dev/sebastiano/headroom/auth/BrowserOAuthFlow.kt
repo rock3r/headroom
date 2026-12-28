@@ -87,6 +87,18 @@ internal constructor(
         return BrowserAuthorization(spec, pkce, spec.newState(random), port ?: ports.first)
     }
 
+    /**
+     * Listens here for a sign-in that another computer makes with [authorize].
+     *
+     * @throws AuthException.SignInFailed when no local port is free.
+     */
+    public suspend fun receive(returnUrl: String, bringAppToFront: () -> Unit): BrowserReceiver =
+        withContext(ioDispatcher) {
+            val server =
+                LoopbackServer.start(spec.loopback, expectedState = null, returnUrl, ioDispatcher)
+            LoopbackReceiver(spec, server, returnUrl, ioDispatcher, bringAppToFront)
+        }
+
     private companion object {
         val ANY_PORT = 0..0
         val UNPRIVILEGED_PORTS = 1024..65535

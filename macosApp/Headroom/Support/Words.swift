@@ -49,7 +49,8 @@ enum Words {
     static func headline(ofEmptyHub hub: HubLiveUi) -> Headline {
         guard hub.hasState else { return Headline(phrase: String(localized: "Waiting for your hub"), detail: " ") }
         return hub.unknownAccounts.isEmpty
-            ? Headline(phrase: String(localized: "No accounts on your hub"), detail: String(localized: "Add them in its dashboard."))
+            ? Headline(phrase: String(localized: "No accounts on your hub"),
+                       detail: hub.canSignIn ? String(localized: "Add the first one here.") : String(localized: "Add them in its dashboard."))
             : Headline(phrase: String(localized: "Headroom needs an update"), detail: String(localized: "It does not know the accounts on your hub."))
     }
 

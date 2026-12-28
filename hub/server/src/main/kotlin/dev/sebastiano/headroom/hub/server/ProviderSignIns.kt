@@ -5,6 +5,7 @@ import dev.sebastiano.headroom.auth.AuthMethod
 import dev.sebastiano.headroom.auth.BrowserAuthorization
 import dev.sebastiano.headroom.auth.DeviceCodeFlow
 import dev.sebastiano.headroom.auth.TokenSet
+import dev.sebastiano.headroom.hub.protocol.SignInProblem
 import dev.sebastiano.headroom.model.Provider
 import dev.sebastiano.headroom.model.QuotaErrorKind
 import dev.sebastiano.headroom.model.QuotaResult
@@ -66,8 +67,11 @@ internal sealed interface SignInStep {
 
     class Done(val accountId: String, val isNew: Boolean) : SignInStep
 
-    class Failed(val reason: String) : SignInStep
+    class Failed(val trouble: SignInTrouble) : SignInStep
 }
+
+/** @property otherAccount the name of the account that the user signed in to, if it is known. */
+internal class SignInTrouble(val problem: SignInProblem, val otherAccount: String? = null)
 
 /** One sign-in at a provider, from the choice of the provider to the saved account. */
 internal class ProviderSignIn(
@@ -107,23 +111,32 @@ internal class ProviderSignIns(
     private val work = CoroutineScope(context + SupervisorJob())
     private val open = ConcurrentHashMap<String, ProviderSignIn>()
 
-    /** @param accountId the account that needs a new sign-in, or null to add an account. */
-    suspend fun start(owner: SignInOwner, provider: Provider, accountId: String?) {
+    /**
+     * @param accountId the account that needs a new sign-in, or null to add an account.
+     * @param port where the owner listens for the browser. Null when the user copies the result.
+     * @throws AuthException.SignInFailed when the provider sends no browser to this [port].
+     */
+    suspend fun start(
+        owner: SignInOwner,
+        provider: Provider,
+        accountId: String?,
+        port: Int? = null,
+    ): ProviderSignIn {
+        val method = providers.methods.remote(provider)
+        val authorization = (method as? AuthMethod.Browser)?.flow?.authorize(port)
         open.values.filter { isOver(it) }.forEach { cancel(it.owner.key) }
         val end = clock.instant() + lifetime.toJavaDuration()
         val signIn = ProviderSignIn(provider, accountId, owner, end)
         open.put(owner.key, signIn)?.let(::end)
-        when (val method = providers.methods.remote(provider)) {
-            is AuthMethod.ApiKey -> signIn.step = SignInStep.EnterKey
-            is AuthMethod.Browser -> {
-                val authorization = method.flow.authorize()
-                signIn.authorization = authorization
-                val codePage = authorization.manualAuthorizeUrl
-                val url = codePage ?: authorization.authorizeUrl
-                signIn.step = SignInStep.BringBack(url, showsCode = codePage != null)
-            }
-            is AuthMethod.DeviceCode -> askForCode(signIn, method.flow)
+        if (authorization != null) {
+            signIn.authorization = authorization
+            val codePage = authorization.manualAuthorizeUrl.takeIf { port == null }
+            val url = codePage ?: authorization.authorizeUrl
+            signIn.step = SignInStep.BringBack(url, showsCode = codePage != null)
         }
+        if (method is AuthMethod.ApiKey) signIn.step = SignInStep.EnterKey
+        if (method is AuthMethod.DeviceCode) askForCode(signIn, method.flow)
+        return signIn
     }
 
     /** The sign-in of this owner, or null when there is none or it took too long. */
@@ -140,7 +153,7 @@ internal class ProviderSignIns(
      * Uses what the user brought back from the provider, or an API key. Returns what is wrong with
      * the text when the user can try again with another one.
      */
-    suspend fun submit(signIn: ProviderSignIn, text: String): String? =
+    suspend fun submit(signIn: ProviderSignIn, text: String): SignInTrouble? =
         inTurn(signIn) {
             val before = signIn.step
             if (before !is SignInStep.BringBack && before != SignInStep.EnterKey) return@inTurn null
@@ -150,9 +163,9 @@ internal class ProviderSignIns(
                 null
             } catch (problem: TryAgain) {
                 signIn.step = before
-                problem.text
+                SignInTrouble(problem.problem)
             } catch (error: AuthException) {
-                signIn.step = SignInStep.Failed(error.reason(signIn.provider.displayName))
+                signIn.step = failed(error.problem)
                 null
             }
         }
@@ -177,16 +190,15 @@ internal class ProviderSignIns(
         work.async { signIn.turn.withLock { action() } }.await()
 
     private suspend fun askForCode(signIn: ProviderSignIn, flow: DeviceCodeFlow) {
-        val name = signIn.provider.displayName
         val prompt =
             try {
                 flow.start()
             } catch (error: AuthException) {
-                signIn.step = SignInStep.Failed(error.reason(name))
+                signIn.step = failed(error.problem)
                 return
             }
         if (!prompt.browserUri.startsWith("https://")) {
-            signIn.step = SignInStep.Failed("$name sent an address that is not safe.")
+            signIn.step = failed(SignInProblem.UnsafePage)
             return
         }
         signIn.step = SignInStep.TypeCode(prompt.userCode, prompt.browserUri)
@@ -194,7 +206,7 @@ internal class ProviderSignIns(
             try {
                 finish(signIn, FoundTokens(flow.awaitTokens(prompt), null), answer = null)
             } catch (error: AuthException) {
-                signIn.step = SignInStep.Failed(error.reason(name))
+                signIn.step = failed(error.problem)
             }
         }
     }
@@ -205,9 +217,10 @@ internal class ProviderSignIns(
             if (authorization != null) FoundTokens(authorization.exchangePasted(text), null)
             else testKey(signIn.provider, text)
         } catch (error: AuthException.SignInFailed) {
-            throw TryAgain(if (authorization != null) WRONG_TEXT else "${error.message}.", error)
+            val isPage = authorization != null
+            throw TryAgain(if (isPage) SignInProblem.WrongText else SignInProblem.NotAKey, error)
         } catch (error: AuthException.Network) {
-            throw TryAgain(error.reason(signIn.provider.displayName), error)
+            throw TryAgain(SignInProblem.Network, error)
         }
     }
 
@@ -218,15 +231,13 @@ internal class ProviderSignIns(
         return when (val result = fetcher.fetch(ProviderCredentials(tokens.accessToken))) {
             is QuotaResult.Success -> FoundTokens(tokens, result.snapshot)
             is QuotaResult.Failure ->
-                throw when (result.kind) {
-                    QuotaErrorKind.Auth ->
-                        AuthException.SignInFailed("${provider.displayName} refused this key")
-                    QuotaErrorKind.Network -> AuthException.Network(result.message)
-                    else ->
-                        AuthException.SignInFailed(
-                            "${provider.displayName} did not give the quota for this key",
-                        )
-                }
+                throw TryAgain(
+                    when (result.kind) {
+                        QuotaErrorKind.Auth -> SignInProblem.KeyRefused
+                        QuotaErrorKind.Network -> SignInProblem.Network
+                        else -> SignInProblem.NoQuota
+                    },
+                )
         }
     }
 
@@ -237,7 +248,6 @@ internal class ProviderSignIns(
     ) {
         signIn.step = SignInStep.Working
         signIn.found = found
-        val name = signIn.provider.displayName
         signIn.step =
             try {
                 val saved =
@@ -247,19 +257,17 @@ internal class ProviderSignIns(
                 when (saved) {
                     is SavedSignIn.Done -> SignInStep.Done(saved.accountId, saved.isNew)
                     is SavedSignIn.Ask -> SignInStep.Compare(saved.accounts)
-                    is SavedSignIn.Another -> SignInStep.Failed(anotherText(name, saved.owner))
-                    SavedSignIn.Gone ->
-                        SignInStep.Failed("It took too long, or the account was removed.")
+                    is SavedSignIn.Another -> failed(SignInProblem.OtherAccount, saved.owner?.name)
+                    SavedSignIn.Gone -> failed(SignInProblem.Gone)
                 }
             } catch (_: IOException) {
-                SignInStep.Failed("The hub could not save it. Check the disk of its computer.")
+                failed(SignInProblem.NotSaved)
             }
         if (signIn.step !is SignInStep.Compare) signIn.found = null
     }
 
-    private fun anotherText(name: String, owner: KnownAccount?): String =
-        if (owner == null) "This is another $name account. Sign in to the right one."
-        else "This is the account ${owner.name}, which the hub has already."
+    private fun failed(problem: SignInProblem, otherAccount: String? = null) =
+        SignInStep.Failed(SignInTrouble(problem, otherAccount))
 
     private fun isOver(signIn: ProviderSignIn): Boolean = clock.instant() >= signIn.end
 
@@ -269,20 +277,19 @@ internal class ProviderSignIns(
         signIn.waiting?.cancel()
     }
 
-    private class TryAgain(val text: String, cause: Throwable) : Exception(cause)
+    private class TryAgain(val problem: SignInProblem, cause: Throwable? = null) : Exception(cause)
 
     companion object {
         val lifetime = 10.minutes
-        private const val WRONG_TEXT =
-            "This is not from the page that you opened here. Copy all of the text again."
     }
 }
 
 /** Never the provider's own words: they can have parts of a token. */
-private fun AuthException.reason(name: String): String =
-    when (this) {
-        is AuthException.Network -> "The hub cannot reach $name. Try again."
-        is AuthException.TimedOut -> "Nobody finished the sign-in at $name in time."
-        is AuthException.SignInFailed -> "$name did not allow the sign-in."
-        else -> "$name did not accept the sign-in. Start again."
-    }
+private val AuthException.problem: SignInProblem
+    get() =
+        when (this) {
+            is AuthException.Network -> SignInProblem.Network
+            is AuthException.TimedOut -> SignInProblem.TooLate
+            is AuthException.SignInFailed -> SignInProblem.Denied
+            else -> SignInProblem.Refused
+        }

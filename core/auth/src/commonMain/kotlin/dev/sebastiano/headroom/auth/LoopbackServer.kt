@@ -50,7 +50,7 @@ public class LoopbackServer
 private constructor(
     private val sockets: List<LoopbackListener>,
     private val config: LoopbackConfig,
-    private val expectedState: String,
+    private val expectedState: String?,
     private val returnUrl: String?,
     private val ioDispatcher: CoroutineDispatcher,
 ) : AutoCloseable {
@@ -62,19 +62,22 @@ private constructor(
     public fun redirectUri(host: String = "localhost"): String = "http://$host:$port${config.path}"
 
     /**
-     * Waits for the browser's callback. Returns only a callback with a code and the expected state.
+     * Waits for the browser's callback. Returns only a callback with a code and the [state].
      *
+     * @param state the one given at the start, or another one when that was not known yet.
      * @throws AuthException.SignInFailed when the callback carries an error, no code, or another
      *   state. The browser has already been answered.
      * @throws AuthException.TimedOut when nothing arrives within [LoopbackConfig.timeout]. The
      *   listener is closed.
      */
-    public suspend fun awaitCallback(): LoopbackCallback =
+    public suspend fun awaitCallback(
+        state: String = checkNotNull(expectedState) { "Nobody said which state is right" },
+    ): LoopbackCallback =
         withContext(ioDispatcher) {
             val outcome = CompletableDeferred<LoopbackCallback>()
             val reading = OpenConnections()
             val deadline = TimeSource.Monotonic.markNow() + config.timeout
-            val acceptor = launch { acceptUntil(deadline, outcome, reading) }
+            val acceptor = launch { acceptUntil(deadline, state, outcome, reading) }
             try {
                 outcome.await()
             } finally {
@@ -91,6 +94,7 @@ private constructor(
     /** Accepts connections and serves each one in its own coroutine, so none can block another. */
     private fun CoroutineScope.acceptUntil(
         deadline: TimeMark,
+        state: String,
         outcome: CompletableDeferred<LoopbackCallback>,
         reading: OpenConnections,
     ) {
@@ -111,13 +115,14 @@ private constructor(
                         return
                     } ?: continue
                 reading += client
-                launch { serve(client, reading, outcome) }
+                launch { serve(client, state, reading, outcome) }
             }
         }
     }
 
     private fun serve(
         client: LoopbackConnection,
+        state: String,
         reading: OpenConnections,
         outcome: CompletableDeferred<LoopbackCallback>,
     ) {
@@ -128,7 +133,7 @@ private constructor(
             return
         }
         try {
-            val callback = handle(client, request) ?: return
+            val callback = handle(client, request, state) ?: return
             if (!outcome.complete(callback)) {
                 callback.respond(CallbackPage.failure("Sign-in has already finished", returnUrl))
             }
@@ -153,7 +158,11 @@ private constructor(
         }
 
     /** Answers everything that is not a valid callback, and returns the valid one. */
-    private fun handle(client: LoopbackConnection, request: HttpRequestHead): LoopbackCallback? {
+    private fun handle(
+        client: LoopbackConnection,
+        request: HttpRequestHead,
+        state: String,
+    ): LoopbackCallback? {
         val corsOrigin = request.headers["origin"]?.takeIf { it in config.allowedOrigins }
         return when {
             request.path != config.path -> {
@@ -164,13 +173,14 @@ private constructor(
                 client.answer(NO_CONTENT, null, "", corsOrigin)
                 null
             }
-            else -> validate(client, request, corsOrigin)
+            else -> validate(client, request, state, corsOrigin)
         }
     }
 
     private fun validate(
         client: LoopbackConnection,
         request: HttpRequestHead,
+        state: String,
         corsOrigin: String?,
     ): LoopbackCallback {
         val params = request.query
@@ -180,7 +190,7 @@ private constructor(
             when {
                 !error.isNullOrBlank() -> FailureReason(ERROR_MESSAGE, "$ERROR_MESSAGE: $error")
                 code.isNullOrBlank() -> FailureReason(MISSING_CODE, MISSING_CODE)
-                params["state"] != expectedState -> FailureReason(BAD_STATE, BAD_STATE)
+                params["state"] != state -> FailureReason(BAD_STATE, BAD_STATE)
                 else -> null
             }
         if (failure != null) {
@@ -213,14 +223,15 @@ private constructor(
          * Binds a listener to `127.0.0.1` (and `::1` when [LoopbackConfig.bindIpv6] is set and
          * available) on the first free port of [LoopbackConfig.ports].
          *
-         * @param expectedState the OAuth `state` sent in the authorize URL.
+         * @param expectedState the OAuth `state` sent in the authorize URL. Null when it is not
+         *   known yet: [awaitCallback] then needs it.
          * @param returnUrl a custom scheme URL, such as `headroom://signed-in`, linked from the
          *   pages the listener shows.
          * @throws AuthException.SignInFailed when no port can be bound.
          */
         public fun start(
             config: LoopbackConfig,
-            expectedState: String,
+            expectedState: String?,
             returnUrl: String?,
             ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
         ): LoopbackServer {

@@ -272,7 +272,7 @@ private struct HubNotice: View {
                 .padding(.horizontal, PanelCard.margin)
                 .padding(.top, 10)
         } else if hub.hasState, model.accounts.isEmpty {
-            WideButton(title: "Open Dashboard", action: state.actions.addAccount)
+            WideButton(title: hub.canSignIn ? "Add an Account" : "Open Dashboard", action: state.actions.addAccount)
         }
     }
 }

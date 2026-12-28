@@ -23,6 +23,10 @@ enum Texts {
         case "expired": "The sign-in took too long and expired."
         case "network": "There was no connection. Check it and try again."
         case "differentAccount": "You signed in to a different account. Sign in as the same account to update this one."
+        case "hub": "Your hub did not answer. Check that it is running and try again."
+        case "hubNetwork": "Your hub could not reach the provider. Check the connection of your hub and try again."
+        case "unsafePage": "Your hub sent a page that does not belong to the provider. Headroom did not open it."
+        case "notSaved": "Your hub could not save the account. Check the disk of its computer."
         default: "Something went wrong. Try again."
         }
     }

@@ -78,12 +78,18 @@ internal class LiveFeed(
 
     companion object {
         val accountCapabilities: Set<String> =
-            setOf(LiveCapability.REFRESH, LiveCapability.RENAME, LiveCapability.REMOVE)
+            setOf(
+                LiveCapability.REFRESH,
+                LiveCapability.RENAME,
+                LiveCapability.REMOVE,
+                LiveCapability.SIGN_IN_AGAIN,
+            )
         val hubCapabilities: Set<String> =
             setOf(
                 LiveCapability.REFRESH,
                 LiveCapability.SORT_ACCOUNTS,
                 LiveCapability.CHANGE_SETTINGS,
+                LiveCapability.ADD_ACCOUNT,
             )
     }
 }

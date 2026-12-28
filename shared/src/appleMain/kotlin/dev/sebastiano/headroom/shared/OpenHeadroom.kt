@@ -59,6 +59,7 @@ private fun openHeadroom(
             repository = repository,
             tokenStore = tokenStore,
             signInSteps = AuthSignInSteps(authMethods),
+            remoteSignInSteps = AuthRemoteSignInSteps(authMethods),
             settings = storage.settings,
             alerts = storage.alertPreferences,
             resetEvents = storage.resetEvents(Clock.System::now),

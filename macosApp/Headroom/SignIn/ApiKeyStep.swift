@@ -5,6 +5,7 @@ import SwiftUI
 struct ApiKeyStep: View {
     let provider: ProviderUi?
     let step: SignInUiApiKey
+    let isHub: Bool
     let onSubmit: (String) -> Void
     @State private var key = ""
     @FocusState private var isFocused: Bool
@@ -29,7 +30,9 @@ struct ApiKeyStep: View {
                     Text(Texts.apiKeyRejection(providerId: step.providerId, providerName: step.providerName, rejection: step.rejection))
                         .foregroundStyle(.alarmInk)
                 } else {
-                    Text("Headroom keeps it in the Keychain on this Mac only.")
+                    Text(isHub
+                        ? "Your hub tests the key and keeps it encrypted. This Mac does not keep it."
+                        : "Headroom keeps it in the Keychain on this Mac only.")
                         .foregroundStyle(.quietInk)
                 }
             }

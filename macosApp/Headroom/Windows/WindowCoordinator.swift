@@ -98,9 +98,9 @@ final class WindowCoordinator: NSObject {
         return true
     }
 
-    /// The hub signs in to its accounts itself. False without a hub.
+    /// For a hub that does not let this Mac sign in. False when it does, or without a hub.
     private func openDashboard() -> Bool {
-        guard model.isHub else { return false }
+        guard !model.signsInHere else { return false }
         if let url = model.hubDashboard, surroundings.opensPages { NSWorkspace.shared.open(url) }
         return true
     }
@@ -128,7 +128,7 @@ final class WindowCoordinator: NSObject {
         let cursor = model.cursorStep
         defer { signIn?.wasInBrowser = step is SignInUiBrowser || step is SignInUiDeviceCode || cursor is ServiceSignInUiWaiting }
         guard let signIn, signIn.wasInBrowser else { return }
-        if step is SignInUiFinishing || step is SignInUiSuccess || step is SignInUiFailed
+        if step is SignInUiFinishing || step is SignInUiSuccess || step is SignInUiFailed || step is SignInUiSameAccount
             || cursor is ServiceSignInUiDone || cursor is ServiceSignInUiFailed { show(signIn.window) }
     }
 
@@ -184,7 +184,7 @@ struct SignInWindow {
 
     /// As tall as the providers need, with the same margin all around.
     static func height(of model: AppModel) -> Double {
-        let picker = ProviderPicker(providers: model.providers, cursor: model.cursorOffer) { _ in }
+        let picker = ProviderPicker(providers: model.providers, cursor: model.cursorOffer, isHub: model.isHub) { _ in }
         return max(NSHostingController(rootView: picker).sizeThatFits(in: CGSize(width: ProviderPicker.width, height: 2000)).height, minHeight)
     }
 

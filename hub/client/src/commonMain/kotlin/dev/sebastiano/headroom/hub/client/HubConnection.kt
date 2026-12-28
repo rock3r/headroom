@@ -9,6 +9,7 @@ import dev.sebastiano.headroom.hub.protocol.NumberAnswer
 import dev.sebastiano.headroom.hub.protocol.PairAnswer
 import dev.sebastiano.headroom.hub.protocol.PairRefusal
 import dev.sebastiano.headroom.hub.protocol.PairRequest
+import dev.sebastiano.headroom.hub.protocol.SignInProgress
 import kotlinx.coroutines.flow.Flow
 
 /** Opens connections that accept only the certificate with this SHA-256 fingerprint. */
@@ -39,6 +40,12 @@ public interface HubConnection : AutoCloseable {
 
     /** The answer is false when the hub did not do it, for example because it may not. */
     public suspend fun send(token: String, request: HubRequest): HubAnswer<Boolean>
+
+    /** The answer is null when the hub does not have the sign-in, or refuses to start it. */
+    public suspend fun signIn(
+        token: String,
+        request: HubSignInRequest,
+    ): HubAnswer<SignInProgress?>
 
     public suspend fun history(
         token: String,
