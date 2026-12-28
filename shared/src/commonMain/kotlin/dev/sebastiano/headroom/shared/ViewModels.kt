@@ -192,6 +192,10 @@ public data class AccountResetsUi(
     val notes: List<String>,
     /** The card has a footer: a note, or a button to use or ask for a reset. */
     val hasFooter: Boolean,
+    /**
+     * Nobody knows yet what the last attempt did. The user can open it, also when no reset is left.
+     */
+    val hasUnclearAttempt: Boolean,
 )
 
 public data class ResetPoolUi(
@@ -493,6 +497,7 @@ internal object UiMapping {
                     }
                 },
             hasFooter = resets.hasFooter,
+            hasUnclearAttempt = state.hasUnclearAttempt,
         )
     }
 

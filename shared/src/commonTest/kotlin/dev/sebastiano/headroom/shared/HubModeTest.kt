@@ -9,6 +9,7 @@ import dev.sebastiano.headroom.hub.client.HubResetRequest
 import dev.sebastiano.headroom.hub.client.HubSignInRequest
 import dev.sebastiano.headroom.hub.protocol.LiveAccount
 import dev.sebastiano.headroom.hub.protocol.LiveAttempt
+import dev.sebastiano.headroom.hub.protocol.LiveAttemptAction
 import dev.sebastiano.headroom.hub.protocol.LiveAttemptState
 import dev.sebastiano.headroom.hub.protocol.LiveCapability
 import dev.sebastiano.headroom.hub.protocol.LiveError
@@ -199,6 +200,29 @@ class HubModeTest {
         send(state(out.copy(can = setOf(LiveCapability.USE_RESET))).copy(number = 2))
         assertEquals(true, app.overview(this).accounts.single().resets?.canRedeem)
         assertEquals(1, app.notifications.resetOffers(emptyList()).post.size)
+    }
+
+    @Test
+    fun `an unclear attempt can be opened when no reset is left`() = runTest {
+        val app = headroom(this)
+        app.connect(this)
+        val unclear =
+            LiveAttempt("k", "gone", "Weekly reset", LiveAttemptState.Unconfirmed, at = 1_000)
+                .copy(can = setOf(LiveAttemptAction.CHECK))
+        val none = LiveResets(emptyList())
+        val out = account("theirs", 100.0, none).copy(can = canUseResets)
+        send(state(out.copy(attempts = listOf(unclear))))
+        val shown = app.overview(this).accounts.single().resets
+        assertEquals(true, shown?.hasUnclearAttempt)
+        assertEquals(listOf("Weekly reset" to 0), shown?.pools?.map { it.label to it.available })
+
+        app.resets.redeem.start("theirs", askForMore = false)
+        runCurrent()
+        val step = assertIs<RedeemUi.Finished>(latest(this) { app.resets.redeem.watch(it) })
+        assertTrue(step.canCheckAgain)
+
+        send(state(out).copy(number = 2))
+        assertEquals(false, app.overview(this).accounts.single().resets?.hasUnclearAttempt)
     }
 
     @Test

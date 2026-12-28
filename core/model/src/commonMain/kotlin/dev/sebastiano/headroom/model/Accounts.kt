@@ -28,6 +28,10 @@ public data class AccountState(
     val authReason: AuthFailureReason? = null,
     /** False when a hub has the account and does not let this app use its resets. */
     val canUseResets: Boolean = true,
+    /**
+     * The account is on a hub, which does not know yet what the last attempt to use a reset did.
+     */
+    val hasUnclearAttempt: Boolean = false,
 ) {
     /**
      * The weekly window if there is one, otherwise the longest window. The UI leads with it. Never

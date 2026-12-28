@@ -153,7 +153,7 @@ enum Fixtures {
         Limit(id: "session", label: "Session", kind: "session", used: used, resetsIn: hours)
     }
 
-    static func resets(_ count: Int32) -> AccountResetsUi {
+    static func resets(_ count: Int32, isUnclear: Bool = false) -> AccountResetsUi {
         let pool = ResetPoolUi(
             id: "codex", label: "Full reset", available: count, status: "available", scope: "codex",
             scopeWindows: ["Session", "Weekly"], soonestExpiryEpochSeconds: epoch(24 * 9, now: now), canUseNow: count > 0,
@@ -161,7 +161,8 @@ enum Fixtures {
             anyTime: true, scopeWindowIds: ["session", "weekly"], clearsWindowIds: ["session", "weekly"], isOffered: true
         )
         return AccountResetsUi(availableNow: count, queued: 0, pools: [pool], canAskForMore: false, requiresSignIn: false,
-                               canRedeem: true, ineligibleReason: nil, showsSummary: true, holdsNone: count == 0, notes: [], hasFooter: true)
+                               canRedeem: true, ineligibleReason: nil, showsSummary: true, holdsNone: count == 0, notes: [], hasFooter: count > 0,
+                               hasUnclearAttempt: isUnclear)
     }
 
     /// As Claude gave them out in December 2026: long names, and more than one in line.
@@ -181,7 +182,7 @@ enum Fixtures {
             pool("fable-6", "New model launch: one more Fable reset at 6 months' tenure", clears: "weekly_scoped_fable", in: 1800),
         ]
         return AccountResetsUi(availableNow: 1, queued: 3, pools: pools, canAskForMore: false, requiresSignIn: false, canRedeem: true,
-                               ineligibleReason: nil, showsSummary: true, holdsNone: false, notes: ["queued"], hasFooter: true)
+                               ineligibleReason: nil, showsSummary: true, holdsNone: false, notes: ["queued"], hasFooter: true, hasUnclearAttempt: false)
     }
 
     static func epoch(_ hours: Double, now: Date) -> KotlinLong {
@@ -311,6 +312,9 @@ enum Fixtures {
             }),
             Scene(name: "resets-long-names", model: model([
                 account("claude", title: "Claude", plan: "Max 20x", limits: [Limit(used: 34, resetsIn: 91, pace: 46), session(18)], resets: launchResets()),
+            ]), configure: { $0.toggle($0.model.accounts[0].id) }),
+            Scene(name: "resets-unclear", model: onHub([
+                account("codex", title: "ChatGPT Codex", plan: "Pro", limits: [Limit(used: 21, resetsIn: 118, pace: 33)], resets: resets(0, isUnclear: true)),
             ]), configure: { $0.toggle($0.model.accounts[0].id) }),
             Scene(name: "cursor-included", model: model([grok(cursor: nil, sharesCursor: true)]), configure: { $0.toggle($0.model.accounts[0].id) }),
             Scene(name: "cursor-unread", model: model([grok(cursor: "readFailed")]), configure: { $0.toggle($0.model.accounts[0].id) }),

@@ -450,7 +450,7 @@ If the hub cannot be reached, the app leaves anyway, and tells the user to remov
 - "Add account" and "Sign in again" sign in to the provider on this Mac, and the hub gets the account. When the hub does not allow this, they open its dashboard. Cursor and ZCode sign-ins are not part of it yet.
 - An account whose provider this version of the app does not know has no row. The panel names the provider and asks for an update of the app.
 - The app uses a reset of a hub's account through the hub, with the ticket that belongs to the numbers on the screen. When the resets have changed since, it shows the new ones and asks the user again.
-- When the hub gives no answer to such a request, the app sends the same request again. The hub knows the key, so this uses no second reset. An unclear attempt is on the hub, so every device shows it.
+- When the hub gives no answer to such a request, the app sends the same request again. The hub knows the key, so this uses no second reset. An unclear attempt is on the hub, so every device shows it. The user can check it also when no reset is left.
 - The app says what automatic use did, from the hub's notices. It starts with the first notice after pairing.
 - Asking Z.AI for another reset is not possible on a hub yet.
 - The app keeps the last state on disk, without secrets. When the hub is unreachable, it shows these numbers with their age.
