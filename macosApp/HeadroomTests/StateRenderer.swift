@@ -183,6 +183,7 @@ enum WindowScenes {
             ("update-ready", Fixtures.hub(.idle)), ("update-downloading", Fixtures.hub(.downloading)),
             ("update-restarting", Fixtures.hub(.restarting, health: .unreachable)),
             ("update-failed", Fixtures.hub(.failed, message: "Version 1.9.0 did not work here, so the hub still uses 1.8.0. The hub's log says more.")),
+            ("update-too-old-failed", Fixtures.hub(.failed, message: "The hub could not download the new version. Its disk is full.", health: .hubtooold)),
             ("update-too-old", Fixtures.hub(.idle, health: .hubtooold)),
         ]
         scenes += hub.map { name, state in

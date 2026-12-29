@@ -50,6 +50,9 @@ public class HubController(
     private var deviceName = ""
     private var check: Job? = null
 
+    /** Whether [check] changes something on the hub. */
+    private var mustFinish = false
+
     private val mutableState = MutableStateFlow(resting())
     public val state: StateFlow<HubState> = mutableState.asStateFlow()
 
@@ -113,7 +116,8 @@ public class HubController(
      */
     public fun check(quietly: Boolean = false) {
         val now = state.value as? HubState.Connected ?: return
-        if (now.isChecking || (quietly && check?.isActive == true)) return
+        val isAsking = check?.isActive == true
+        if (now.isChecking || (isAsking && (quietly || mustFinish))) return
         if (!quietly) mutableState.value = now.copy(isChecking = true)
         ask {
             val work = suspend { connector.checkOn(paired) }
@@ -121,9 +125,14 @@ public class HubController(
         }
     }
 
-    /** Shows what [work] finds out. It takes the place of a check, which could know less. */
-    internal fun ask(work: suspend () -> Checked) {
+    /**
+     * Shows what [work] finds out. It takes the place of a check, which could know less.
+     *
+     * @param mustFinish no check may stop it, because it changes something on the hub.
+     */
+    internal fun ask(mustFinish: Boolean = false, work: suspend () -> Checked) {
         check?.cancel()
+        this.mustFinish = mustFinish
         check = scope.launch { saw(work(), endsCheck = true) }
     }
 

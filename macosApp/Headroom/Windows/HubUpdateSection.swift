@@ -59,6 +59,8 @@ extension HubStateConnected {
 /// Offers a new version of the hub, and shows how its update goes.
 struct HubUpdateSection: View {
     let state: HubStateConnected
+    /// Off when another button on the page does the same.
+    var offersRetry = true
     let onUpdate: () -> Void
 
     var body: some View {
@@ -83,7 +85,7 @@ struct HubUpdateSection: View {
                     if let message { Text(verbatim: message).foregroundStyle(.quietInk).textSelection(.enabled) }
                 }
                 .fixedSize(horizontal: false, vertical: true)
-                if let version { row("Version \(version)", button: "Try Again") }
+                if offersRetry, let version { row("Version \(version)", button: "Try Again") }
             }
         }
     }

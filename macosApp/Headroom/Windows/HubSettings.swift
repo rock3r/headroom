@@ -370,6 +370,10 @@ private struct HubConnected: View {
                 HubMoveChoice(accounts: move.waiting) { isMoving = false }
             } else if let trouble, !state.isBusyUpdating {
                 HubCard(trouble: trouble, address: state.address, isBusy: state.isChecking, action: act)
+                // The card has the button to try again, but it cannot say why the last try failed.
+                if state.health == .hubtooold, case .failed = HubUpdateStage(state) {
+                    HubUpdateSection(state: state, offersRetry: false, onUpdate: hub.startUpdate)
+                }
             } else {
                 overview
             }

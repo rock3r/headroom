@@ -50,7 +50,7 @@ public class HubUpdating(
         if (before.state.isInProgress) return
         val begun = HubUpdate(HubUpdateState.Downloading, before.targetVersion)
         controller.saw(Checked(shown.health, shown.version, SeenUpdate(begun)))
-        controller.ask {
+        controller.ask(mustFinish = true) {
             val answer = connector.startUpdate(hub)
             val now = (answer as? HubAnswer.Ok)?.value
             when {

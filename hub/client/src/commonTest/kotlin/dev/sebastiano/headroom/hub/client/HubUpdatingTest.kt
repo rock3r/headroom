@@ -132,6 +132,23 @@ class HubUpdatingTest {
     }
 
     @Test
+    fun `a check does not stop an update that is about to start`() = runTest {
+        val (controller, updating) = connected()
+        updating.start()
+        controller.check()
+        controller.check(quietly = true)
+        pass(1)
+        assertEquals(1, hub.updatesStarted)
+        assertEquals(downloading, controller.shown.update)
+        assertFalse(controller.shown.isChecking)
+        // Later checks work again.
+        hub.update = ready
+        controller.check()
+        pass(1)
+        assertEquals(ready, controller.shown.update)
+    }
+
+    @Test
     fun `a second click starts nothing`() = runTest {
         val (controller, updating) = connected()
         look(controller)
