@@ -42,6 +42,8 @@ private constructor(
         val end = TimeSource.Monotonic.markNow() + limit
         while (true) {
             val left = -end.elapsedNow()
+            // The queue gives a waiting line even when no time is left.
+            if (!left.isPositive()) return false
             val line = lines.poll(left.inWholeMilliseconds, TimeUnit.MILLISECONDS)
             if (line == null || line == END) return false
             if (line.startsWith("$TESTED ")) {
