@@ -53,11 +53,17 @@ class HubDatabaseFormatTest {
                 val statements = FORMATS.resolve("$version.sql").readText().split(END)
                 statements.filter { it.isNotBlank() }.forEach { old.execSQL(it) }
                 old.execSQL("INSERT INTO hub_values (name, value) VALUES ('kept', 'yes')")
+                old.execSQL(
+                    "INSERT INTO devices (id, name, tokenHash, addedAt, seenAt, wrongNumbers) " +
+                        "VALUES ('mac', 'Studio', 'hash', 1, 2, 0)",
+                )
             }
 
             // Room compares the tables with the code when it opens them.
             val database = HubDatabase.open(folder)
             assertEquals("yes", database.hubDao().value("kept"), "version $version")
+            // A device from before version 2 may still make changes.
+            assertEquals(false, database.deviceDao().byId("mac")?.readOnly, "version $version")
             database.close()
         }
     }

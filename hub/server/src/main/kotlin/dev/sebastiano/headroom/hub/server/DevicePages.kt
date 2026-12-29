@@ -60,6 +60,7 @@ private fun FlowContent.device(device: DeviceEntity, age: Duration) {
             if (number != null) {
                 +"Waiting for its number"
             } else {
+                if (device.readOnly) +"Read-only. "
                 +"Last seen "
                 span {
                     attributes["data-seen"] = device.id
@@ -73,12 +74,18 @@ private fun FlowContent.device(device: DeviceEntity, age: Duration) {
             +"Continue"
         }
     } else {
-        a(href = "${DashboardDevices.REMOVE}?id=${device.id}", classes = "button quiet") {
-            +"Remove"
-            span("unseen") { +" ${device.name}" }
+        div("actions") {
+            action(DashboardDevices.ACCESS, "Access", device)
+            action(DashboardDevices.REMOVE, "Remove", device)
         }
     }
 }
+
+private fun FlowContent.action(path: String, text: String, device: DeviceEntity) =
+    a(href = "$path?id=${device.id}", classes = "button quiet") {
+        +text
+        span("unseen") { +" ${device.name}" }
+    }
 
 private fun FlowContent.addDeviceForm(text: String, look: String) =
     form(action = DashboardDevices.ADD, method = FormMethod.post) {
@@ -131,6 +138,7 @@ internal fun HTML.numberPage(device: DeviceEntity, number: String, left: Duratio
         h1 { +"Connect this device?" }
         // Not in the heading: a name can be long.
         p("name") { +device.name }
+        if (device.readOnly) p { +"It can see your limits, but it cannot change anything." }
         p("task") { +"To connect it, type this number into Headroom." }
         p("number") {
             // Read digit by digit, as the user types it.
@@ -228,15 +236,11 @@ internal fun FlowContent.watch(path: String, state: String, text: String) {
     noScript { p("hint") { a(href = "") { +"Load this page again to see what has changed" } } }
 }
 
-private fun minutesText(seconds: Long): String {
-    val minutes = (seconds + SECONDS - 1) / SECONDS
-    return if (minutes == 1L) "1 minute" else "$minutes minutes"
-}
-
 /** The script counts this down. */
 internal fun FlowContent.minutes(left: Duration) = span {
     attributes["data-left"] = left.inWholeSeconds.toString()
-    +minutesText(left.inWholeSeconds)
+    val minutes = (left.inWholeSeconds + SECONDS - 1) / SECONDS
+    +if (minutes == 1L) "1 minute" else "$minutes minutes"
 }
 
 /** The same bar as for a quota. The text beside it says the same. */

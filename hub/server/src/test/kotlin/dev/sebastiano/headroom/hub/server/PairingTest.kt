@@ -367,17 +367,30 @@ internal class Owner(val hub: Hub, val cookie: String) {
     fun state(path: String): String = get(path.replace("?", "/state?")).body()
 
     /** Pairs a device with the number from the dashboard. Returns its token. */
-    fun connect(): String {
-        val token = app.pair(newLink()).token
+    fun connect(readOnly: Boolean = false): String {
+        val token = app.pair(newLink(), readOnly = readOnly).token
         assertEquals(true, app.confirm(token, number())?.correct)
         return token
     }
+
+    /** The IDs of the paired devices, in the order of the dashboard. */
+    fun deviceIds(): List<String> =
+        Regex("""/remove-device\?id=([^"]+)""").findAll(get("/").body()).toList().map {
+            it.groupValues[1]
+        }
+
+    fun setReadOnly(id: String, readOnly: Boolean) =
+        post("/device-access", "id" to id, "read-only" to "$readOnly")
 }
 
 /** What Headroom sends. */
 internal class App(private val http: HubClient) {
-    fun pair(link: PairingLink, name: String = "Studio"): PairAnswer {
-        val answer = send(link, name)
+    fun pair(
+        link: PairingLink,
+        name: String = "Studio",
+        readOnly: Boolean = false,
+    ): PairAnswer {
+        val answer = send(link, name, readOnly)
         assertEquals(200, answer.statusCode())
         return HubJson.decodeFromString(answer.body())
     }
@@ -404,10 +417,10 @@ internal class App(private val http: HubClient) {
     fun leave(token: String): Int =
         http.delete(HubDevicePaths.DEVICE, "Authorization" to "Bearer $token").statusCode()
 
-    fun send(link: PairingLink, name: String) =
+    fun send(link: PairingLink, name: String, readOnly: Boolean = false) =
         http.postJson(
             HubDevicePaths.PAIR,
-            HubJson.encodeToString(PairRequest(link.code, name)),
+            HubJson.encodeToString(PairRequest(link.code, name, readOnly)),
         )
 }
 

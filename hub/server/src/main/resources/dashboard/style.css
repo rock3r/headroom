@@ -257,6 +257,9 @@ h3 { margin: 0; font-size: 1rem; line-height: 1.4; font-weight: 680; font-variat
   padding: 1rem 1.25rem; background: var(--container);
 }
 .devices li > div { flex: 1 1 8rem; min-width: 0; }
+/* On a narrow page this is a line of its own, and its text starts where the name does. */
+.devices li > .actions { flex: none; display: flex; margin-left: -.875rem; }
+.devices .actions .quiet:not(:last-child) { margin-right: 0; }
 .devices .hint { margin-top: .125rem; }
 .devices.after { margin-top: 1.75rem; }
 

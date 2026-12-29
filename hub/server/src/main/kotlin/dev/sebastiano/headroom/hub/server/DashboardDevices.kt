@@ -2,6 +2,7 @@ package dev.sebastiano.headroom.hub.server
 
 import dev.sebastiano.headroom.hub.protocol.HubAddress
 import dev.sebastiano.headroom.hub.protocol.PairingLink
+import io.ktor.http.Parameters
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
@@ -33,6 +34,13 @@ internal class DashboardDevices(
                     if (device == null) call.goTo() else call.page { removePage(device) }
                 }
             }
+            get(ACCESS) {
+                guard.signedIn(call) {
+                    val device = pairing.known.device(call.id())?.takeIf { it.number == null }
+                    if (device == null) call.goTo() else call.page { accessPage(device) }
+                }
+            }
+            post(ACCESS) { guard.signedInForm(call) { call.changeAccess(it) } }
             listOf("$ADD/cancel", REFUSE).forEach {
                 get(it) { guard.signedIn(call) { call.goTo() } }
             }
@@ -58,6 +66,14 @@ internal class DashboardDevices(
                 }
             }
         }
+    }
+
+    private suspend fun ApplicationCall.changeAccess(form: Parameters) {
+        val device = pairing.known.device(form["id"].orEmpty())
+        val readOnly = form[READ_ONLY]?.toBooleanStrictOrNull()
+        if (device == null || readOnly == null) return goTo()
+        pairing.setReadOnly(device.id, readOnly)
+        goTo("/?${(if (readOnly) HomeNotice.ReadOnly else HomeNotice.NotReadOnly).key}")
     }
 
     private suspend fun ApplicationCall.showInvitation() {
@@ -107,6 +123,8 @@ internal class DashboardDevices(
         const val REMOVE = "/remove-device"
         const val NUMBER = "/connect-device"
         const val REFUSE = "/refuse-device"
+        const val ACCESS = "/device-access"
+        const val READ_ONLY = "read-only"
         private const val MAX_ADDRESSES = 5
     }
 }
@@ -133,5 +151,5 @@ internal val DeviceEntity?.numberKey: String
  */
 internal fun List<DeviceEntity>.listKey(isWaiting: Boolean): String =
     joinToString(",", prefix = if (isWaiting) "waiting " else "devices ") {
-        it.id + if (it.number == null) "" else "?"
+        it.id + (if (it.number == null) "" else "?") + if (it.readOnly) "-" else ""
     }

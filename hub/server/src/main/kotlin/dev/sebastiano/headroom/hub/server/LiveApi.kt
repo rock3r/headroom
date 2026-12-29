@@ -124,7 +124,11 @@ internal class LiveApi(
     ) = pairedDevice(devices, capability, answer)
 }
 
-/** Runs [answer] when the caller is a paired device and may do this. */
+/**
+ * Runs [answer] when the caller is a paired device and may do this.
+ *
+ * @param capability null for what only reads. A read-only device can do nothing else.
+ */
 internal suspend fun ApplicationCall.pairedDevice(
     devices: KnownDevices,
     capability: String?,
@@ -135,7 +139,8 @@ internal suspend fun ApplicationCall.pairedDevice(
     when {
         device == null -> respond(HttpStatusCode.Unauthorized)
         device.number != null -> respond(HttpStatusCode.Forbidden)
-        capability != null && capability !in all -> respond(HttpStatusCode.Forbidden)
+        capability != null && (device.readOnly || capability !in all) ->
+            respond(HttpStatusCode.Forbidden)
         else -> answer(device)
     }
 }

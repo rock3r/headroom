@@ -27,7 +27,9 @@ internal class DeviceApi(private val pairing: Pairing) {
         with(route) {
             post(HubDevicePaths.PAIR) { call.pair() }
             get(HubDevicePaths.DEVICE) {
-                call.withDevice { call.json(HubDevice(it.name, paired = it.number == null)) }
+                call.withDevice {
+                    call.json(HubDevice(it.name, paired = it.number == null, it.readOnly))
+                }
             }
             post(HubDevicePaths.NUMBER) { call.confirm() }
             delete(HubDevicePaths.DEVICE) {

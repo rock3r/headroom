@@ -104,6 +104,7 @@ For Z.AI, first select **Sign in to ZCode** at the account, in the dashboard or 
 ## Keep it safe
 
 - **Do not forward port 8750 from your router.** The hub is for your own network.
+- **Make a small display read-only.** Select **Access** next to it in the dashboard. It then shows your limits, but it cannot use a reset or change anything. If you lose it, select **Remove**.
 - **Keep a copy of the key in another place, not with the backup of `data`.** Somebody who has both can read your sign-ins. Without the key, the sign-ins are lost, and you sign in to each account again.
 - **With a container, the key is on the same disk as the data.** The same is true for systemd without TPM2. A stolen disk therefore gives access to your accounts, unless the disk is encrypted.
 - To make a backup, stop the hub with `docker compose stop` and copy the `data` folder. Without a container, use `sudo systemctl stop headroom-hub` and copy `/var/lib/private/headroom-hub`.
