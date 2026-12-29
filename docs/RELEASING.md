@@ -226,7 +226,9 @@ After that, a hub that cannot be signed or does not start stops the whole releas
 
 ### Make the official keys
 
-Do this once, on your own computer. There are two keys:
+**These keys exist since 29 December 2026.** Do not do this again. The steps stay here as a record, and because replacing a release key uses some of them.
+
+There are two keys:
 
 | Key | What it signs | Where it is |
 |---|---|---|
