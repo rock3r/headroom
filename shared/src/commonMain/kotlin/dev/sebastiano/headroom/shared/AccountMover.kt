@@ -12,9 +12,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -54,12 +55,11 @@ internal class AccountMover(
     init {
         goOn()
         scope.launch {
-            live.view
-                .map { it?.isLive == true }
-                .distinctUntilChanged()
-                .collect { isLive ->
-                    if (isLive) findLost()
+            combine(live.view, keeper.current) { view, move ->
+                    if (view?.isLive == true) move?.lost.orEmpty() else emptyList()
                 }
+                .distinctUntilChanged()
+                .collectLatest(::findLost)
         }
     }
 
@@ -251,17 +251,19 @@ internal class AccountMover(
     }
 
     /** The hub of a lost move is back. Its answer settles who has the accounts. */
-    private suspend fun findLost() {
-        for (move in keeper.current.value?.lost.orEmpty()) {
-            val end = MoveCalls(live, move.hubId).abort(move.id)
-            if (end is MoveEnd.Committed || end == MoveEnd.Aborted) {
-                keeper.changeForSure { saved ->
-                    val lost = saved.lost - move
-                    saved.copy(lost = lost).takeIf {
-                        lost.isNotEmpty() || saved.phase != MovePhase.Over
-                    }
+    private suspend fun findLost(moves: List<LostMove>) {
+        val pauses = pauses()
+        // Another hub knows nothing about them.
+        val open = moves.filter { it.hubId == live.pairedHubId }.toMutableList()
+        while (open.isNotEmpty()) {
+            for (move in open.toList()) {
+                val end = MoveCalls(live, move.hubId).abort(move.id)
+                if (end is MoveEnd.Committed || end == MoveEnd.Aborted) {
+                    open -= move
+                    keeper.changeForSure { saved -> saved.without(move) }
                 }
             }
+            if (open.isNotEmpty()) delay(pauses.next())
         }
     }
 
@@ -272,4 +274,9 @@ internal class AccountMover(
         fun pauses(): Iterator<Duration> =
             generateSequence(5.seconds) { minOf(it * 2, 60.seconds) }.iterator()
     }
+}
+
+private fun SavedMove.without(move: LostMove): SavedMove? {
+    val left = lost - move
+    return copy(lost = left).takeIf { left.isNotEmpty() || phase != MovePhase.Over }
 }

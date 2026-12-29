@@ -412,7 +412,7 @@ class AccountMoveTest {
     fun `who does not wait for the hub loses the accounts of the move and no others`() = runTest {
         addAccounts()
         val app = connected()
-        hubSaysYes(commit = { HubAnswer.Unreachable })
+        hubSaysYes(commit = { HubAnswer.Unreachable }, abort = { HubAnswer.Unreachable })
         app.moves.start(setOf("mine"), emptyList())
         settle()
         assertTrue(movesOf(app).canGiveUp)
@@ -454,6 +454,24 @@ class AccountMoveTest {
         send()
         advanceTimeBy(2.minutes)
         assertNull(disk.saved)
+    }
+
+    @Test
+    fun `a lost move is asked about until the hub answers`() = runTest {
+        addAccounts()
+        val app = connected()
+        hubSaysYes(commit = { HubAnswer.Unreachable }, abort = { HubAnswer.Unreachable })
+        app.moves.start(setOf("mine"), emptyList())
+        settle()
+        // The connection stays, and still this one question gets no answer.
+        app.moves.giveUp()
+        settle()
+        assertEquals(listOf("Claude"), movesOf(app).lostProviders)
+
+        hubSaysYes()
+        advanceTimeBy(2.minutes)
+        assertNull(disk.saved)
+        assertEquals(emptyList(), movesOf(app).lostProviders)
     }
 
     @Test
