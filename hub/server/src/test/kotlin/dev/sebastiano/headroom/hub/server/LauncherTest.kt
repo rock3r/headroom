@@ -1,7 +1,10 @@
 package dev.sebastiano.headroom.hub.server
 
 import com.sun.net.httpserver.HttpServer
+import dev.sebastiano.headroom.hub.protocol.HubLivePaths
 import dev.sebastiano.headroom.hub.protocol.HubProtocol
+import dev.sebastiano.headroom.hub.protocol.LiveError
+import dev.sebastiano.headroom.hub.protocol.LiveState
 import java.net.InetSocketAddress
 import java.nio.file.Path
 import java.security.KeyPair
@@ -115,6 +118,49 @@ class LauncherTest {
         }
     }
 
+    @Test
+    fun `accounts and devices survive an update and a rollback`() {
+        lateinit var device: String
+        lateinit var before: LiveState
+        withHub(temp, providers = FakeProviders().access) { hub ->
+            val owner = Owner(hub, HubClient(hub.port).setUp(hub))
+            device = owner.connect()
+            owner.addKey(API_KEY)
+            before = owner.stream(device).next { it.accounts.singleOrNull()?.quota != null }
+        }
+        fun assertSameHub() {
+            val events =
+                Events(
+                    HubClient(port).lines(HubLivePaths.EVENTS, "Authorization" to "Bearer $device"),
+                )
+            HubClient(port)
+                .postJson(HubLivePaths.REFRESH, "{}", "Authorization" to "Bearer $device")
+            // The test lets no request out.
+            val account =
+                events.next { it.accounts.single().error == LiveError.Network }.accounts.single()
+            assertEquals(before.accounts.single().id, account.id)
+            assertEquals(before.accounts.single().quota, account.quota)
+        }
+        release(build = 1)
+        run { assertSameHub() }
+        release(build = 2)
+        assertContains(run { assertSameHub() }, "Version 1.2.0 is installed.")
+        release(build = 3, archive = brokenArchive())
+        val log = run { assertSameHub() }
+        assertContains(log, "Version 1.3.0 did not work. Version 1.2.0 starts again.")
+        assertFalse(API_KEY in log)
+
+        // An account without an error shows that the hub could still read the saved key.
+        withHub(temp, providers = FakeProviders().access) { hub ->
+            val owner = Owner(hub, HubClient(hub.port).signIn(PASSWORD).sessionCookie()!!)
+            val events = owner.stream(device)
+            assertEquals(LiveError.Network, events.next { true }.accounts.single().error)
+            HubClient(hub.port)
+                .postJson(HubLivePaths.REFRESH, "{}", "Authorization" to "Bearer $device")
+            events.next { it.accounts.single().error == null }
+        }
+    }
+
     private fun hello() = HubClient(port).get(HubProtocol.HELLO_PATH).body()
 
     /** Each start of the hub ends all sessions. */
@@ -191,6 +237,8 @@ class LauncherTest {
                         HubConfig.KEY_FILE to "key",
                         HubConfig.HOST to "127.0.0.1",
                         HubConfig.PORT to "$port",
+                        // Nothing listens there, so no test can reach a real provider.
+                        "JAVA_TOOL_OPTIONS" to "-Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=1",
                     )
             }
             .start()

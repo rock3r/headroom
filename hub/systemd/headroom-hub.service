@@ -1,0 +1,46 @@
+[Unit]
+Description=Headroom Hub
+Documentation=https://github.com/rock3r/headroom/blob/main/hub/README.md
+Wants=network-online.target
+After=network-online.target
+# A hub that cannot start needs a person.
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+# install.sh writes the path of Java here.
+ExecStart=@JAVA@ -Xmx64m -cp /opt/headroom-hub/lib/* dev.sebastiano.headroom.hub.launcher.MainKt /opt/headroom-hub
+Restart=always
+RestartSec=5
+# Java ends with this number when systemd stops it.
+SuccessExitStatus=143
+# Only the launcher gets the signal. It stops the server, which finishes its requests first.
+KillMode=mixed
+TimeoutStopSec=330
+
+DynamicUser=yes
+StateDirectory=headroom-hub
+StateDirectoryMode=0700
+LoadCredentialEncrypted=headroom-hub-key:/etc/headroom-hub/headroom-hub-key.cred
+EnvironmentFile=-/etc/headroom-hub/settings.env
+
+UMask=0077
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+PrivateDevices=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHome=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectProc=invisible
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+RestrictNamespaces=yes
+RestrictRealtime=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

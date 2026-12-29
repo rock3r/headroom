@@ -207,6 +207,7 @@ This covers everything that gives access: provider credentials with their extra 
 
 The last column follows from where the keys are stored. The epic promises protection for stolen disks, and that is true only with TPM2, with a key on another disk, or with disk encryption. The setup guide must say this.
 
+- The install script does not bind the key to the state of the firmware (no PCRs). Otherwise a firmware update could lock the hub out of its key.
 - `systemd-creds` exists since systemd 250. On an older system the install script stops, and offers no weaker way.
 - The hub does not need root to read the key. We tested `LoadCredentialEncrypted=` with systemd 257, with `User=` and with `DynamicUser=yes`. The service could read the key but not change it. With a wrong credential name, the service did not start. The test machine had no TPM2.
 - The key is one line of Base64 in a file. `openssl rand -base64 32` makes one.
@@ -504,7 +505,10 @@ The release workflow adds these to the GitHub release that already has the Andro
 
   In the folder that the server gives to the launcher, these files are `server.zip`, `release.txt`, `keys.txt`, and a signature with the ending `.sig` for each text file.
 - A container image with the launcher, a Java runtime and the same server.
-  [`hub/container`](../../hub/container/compose.yaml) has it. [`scripts/package-hub.sh`](../../scripts/package-hub.sh) puts the files together. Somebody who builds from source signs with own keys. [`hub/README.md`](../../hub/README.md) is the guide.
+  [`hub/container`](../../hub/container/compose.yaml) has it.
+- An archive for systemd with the same files, a service and an install script, in [`hub/systemd`](../../hub/systemd/install.sh). It uses the Java of the computer.
+
+  [`scripts/package-hub.sh`](../../scripts/package-hub.sh) puts the files together. Somebody who builds from source signs with own keys. [`hub/README.md`](../../hub/README.md) is the guide.
 
 The manifest and the key list are text files, so the launcher can read them without a library:
 

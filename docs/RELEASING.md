@@ -219,6 +219,7 @@ Debug builds use the debug key. Debug and release installs cannot update each ot
 
 The release workflow packages the hub, signs it and starts it once from its container image.
 It attaches the `headroom-hub-` files to the GitHub release. Hubs that already run find new versions there.
+`headroom-hub-linux.tar.gz` is for systemd: a person downloads it to set up a new hub.
 Then it publishes the image `ghcr.io/rock3r/headroom-hub` for x64 and arm64.
 
 **A release has no hub until `hub/release` has the official keys.** The other parts of the release still work.

@@ -58,6 +58,29 @@ docker save headroom-hub | ssh YOUR_SERVER docker load
 
 The log also has an address that starts with `172.`. It works only inside Docker.
 
+## Or run it without a container
+
+This needs Linux with systemd 250 and Java 21, or newer, for example Debian 13 or Ubuntu 24.04. Alpine Linux does not work.
+
+1. Copy `hub/build/headroom-hub-linux.tar.gz` to the computer that runs the hub. `scripts/package-hub.sh` makes it.
+2. Install the hub:
+
+   ```bash
+   tar -xzf headroom-hub-linux.tar.gz && sudo ./headroom-hub/install.sh
+   ```
+
+   The script makes the master key and encrypts it for this computer. It uses the security chip, TPM2, if there is one.
+3. Save the key in a password manager. The script shows the command that prints it.
+4. Open the link in the log, as in step 6 above:
+
+   ```bash
+   sudo journalctl -u headroom-hub
+   ```
+
+The hub runs as its own user without extra rights. Its data is in `/var/lib/headroom-hub`. If you open the hub with a name, put a line such as `HEADROOM_HUB_ADDRESSES=hub.local` in `/etc/headroom-hub/settings.env`. Then run `sudo systemctl restart headroom-hub`.
+
+To install a newer version, do steps 1 and 2 again with a package that has a higher build number. To choose a new password, use `sudo touch /var/lib/headroom-hub/reset-password`.
+
 ## Install a newer version
 
 Build the image again, with a higher build number than before:
@@ -82,8 +105,8 @@ For Z.AI, first select **Sign in to ZCode** at the account, in the dashboard or 
 
 - **Do not forward port 8750 from your router.** The hub is for your own network.
 - **Keep a copy of the key in another place, not with the backup of `data`.** Somebody who has both can read your sign-ins. Without the key, the sign-ins are lost, and you sign in to each account again.
-- **The key is on the same disk as the data.** A stolen disk therefore gives access to your accounts, unless the disk is encrypted.
-- To make a backup, stop the hub with `docker compose stop` and copy the `data` folder.
+- **With a container, the key is on the same disk as the data.** The same is true for systemd without TPM2. A stolen disk therefore gives access to your accounts, unless the disk is encrypted.
+- To make a backup, stop the hub with `docker compose stop` and copy the `data` folder. Without a container, use `sudo systemctl stop headroom-hub` and copy `/var/lib/private/headroom-hub`.
 
 ## If you forget the password
 

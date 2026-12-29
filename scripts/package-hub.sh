@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Puts the hub's launcher, server and signed release together, for the container image.
+# Puts the hub's launcher, server and signed release together, for the container image and systemd.
 #
 #   scripts/package-hub.sh [--build NUMBER]
 #
-# The result is in hub/build/package. Your own keys are in hub/own-keys. The script makes
+# The result is in hub/build/package, and for systemd in hub/build/headroom-hub-linux.tar.gz. Your own keys are in hub/own-keys. The script makes
 # them the first time. Keep them: a hub accepts new versions only with the keys that it knows.
 #
 # For an official release, HEADROOM_HUB_KEYS is a folder with root.txt, keys.txt and keys.txt.sig,
@@ -52,7 +52,7 @@ release="$package/release"
 rm -rf "$package"
 mkdir -p "$release"
 cp -R hub/launcher/build/install/launcher/lib "$package/lib"
-cp "$keys/root.txt" "$package/"
+cp "$keys/root.txt" hub/systemd/headroom-hub.service hub/systemd/install.sh "$package/"
 cp hub/server/build/hub/server.zip "$keys/keys.txt" "$keys/keys.txt.sig" "$release/"
 {
   echo "headroom-hub-release 1"
@@ -71,6 +71,14 @@ while read -r key; do
   if keys_tool check "$key" "$release/release.txt" 2> /dev/null; then trusted=1; fi
 done < <(sed -n 's/^key=//p' "$release/keys.txt")
 [ -n "$trusted" ] || fail "The release key is not in keys.txt."
+
+# The archive unpacks into a folder with its own name.
+linux=hub/build/linux
+rm -rf "$linux"
+mkdir -p "$linux"
+cp -R "$package" "$linux/headroom-hub"
+COPYFILE_DISABLE=1 tar -czf hub/build/headroom-hub-linux.tar.gz -C "$linux" headroom-hub
+rm -rf "$linux"
 
 echo "The package is in $package:"
 cat "$release/release.txt"
