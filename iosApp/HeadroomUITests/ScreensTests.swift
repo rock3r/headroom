@@ -253,11 +253,13 @@ final class ScreensTests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Accounts, display and updates"].exists)
         let historyToggle = app.switches.matching(NSPredicate(format: "label BEGINSWITH 'Keep long-term history'")).firstMatch
         XCTAssertTrue(scrollTo(historyToggle))
-        XCTAssertEqual("1", historyToggle.value as? String)
+        // The simulator keeps this setting. A try that ended in the middle leaves it off for the next.
+        let before = historyToggle.value as? String
+        XCTAssertTrue(["0", "1"].contains(before))
         historyToggle.switches.firstMatch.tap()
-        XCTAssertTrue(eventually { historyToggle.value as? String == "0" })
+        XCTAssertTrue(eventually { historyToggle.value as? String == (before == "1" ? "0" : "1") })
         historyToggle.switches.firstMatch.tap()
-        XCTAssertTrue(eventually { historyToggle.value as? String == "1" })
+        XCTAssertTrue(eventually { historyToggle.value as? String == before })
 
         let licences = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Open-source licences'")).firstMatch
         // Asking whether a row the list is still laying out is hittable fails the test.
