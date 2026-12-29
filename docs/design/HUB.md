@@ -33,7 +33,7 @@ Each later section must follow these rules. The [tests](#tests) check them.
 | `:hub:protocol` | Kotlin Multiplatform | Message types, version rules, pairing link format. No dependency on `:core` modules |
 | `:hub:client` | Kotlin Multiplatform | The app's side: pinned connection, live state, and hub versions of the app's controllers |
 | `:hub:server` | JVM | The server, dashboard, scheduler and database |
-| `:hub:launcher` | JVM, no dependencies | Checks, starts and rolls back versions of the server |
+| `:hub:launcher` | JVM, no libraries except Kotlin's own | Checks, starts and rolls back versions of the server |
 
 The messages are separate types, not the classes of `:core:model` or the database entities. Those can then change without breaking the protocol.
 
@@ -496,18 +496,38 @@ Java 21 can check Ed25519 signatures, so the launcher needs no library.
 
 The release workflow adds these to the GitHub release that already has the Android and Mac files:
 
-- The server as an archive.
+- The server as a ZIP archive.
 - A manifest with the version, the build number, the archive's SHA-256 and the oldest launcher that can run it, and the manifest's signature.
-- The signed key list.
+- The key list, and its signature.
 - A container image with the launcher, a Java runtime and the same server.
   Until then, [`hub/container`](../../hub/container/compose.yaml) has an image without the launcher, for a hub built from source. [`hub/README.md`](../../hub/README.md) is its guide.
+
+The manifest and the key list are text files, so the launcher can read them without a library:
+
+```text
+headroom-hub-release 1
+version=1.8.0
+build=10
+launcher=1
+size=73400320
+sha256=<64 hexadecimal digits>
+```
+
+```text
+headroom-hub-keys 1
+number=1
+key=<a public key, X.509 in Base64>
+```
+
+The first line says which kind of file it is, so a signature of one kind is never valid for the other. The launcher refuses a field that is missing, that is there twice, or that it does not know. Only `key` may be there more than once.
+Each signature is a file of 64 bytes, as `openssl pkeyutl -sign -rawin` writes it.
 
 The build number is the project's `versionCode`, which grows with each release. The hub compares build numbers, not version names.
 
 ### Installing an update
 
 1. The hub looks for a new manifest once a day, or after `POST /update`. A request cannot name a version or an address.
-2. The server downloads the files. The **launcher** checks the key list, signature, build number and SHA-256. It unpacks the archive into a new folder, and refuses paths and links that lead out of it.
+2. The server downloads the files. The **launcher** checks the key list, signature, build number and SHA-256. It unpacks the archive into a new folder, and refuses paths that lead out of it. It never creates links.
 3. The server refuses all new changes, waits for running provider calls and transactions to end, closes the database and stops. It does not wait for prepared moves. They stay in the database.
 4. The launcher copies the closed database, checks the copy, and makes sure that it is stored on the disk. Then it writes `backup ready` with the ID of this update to its journal. After that it writes `trial started` and starts the new version in **trial mode**.
 5. In trial mode the server upgrades the database, reads the secrets and starts all its parts. The gate to providers is closed, and the port for apps and the dashboard is not open. So nothing outside can rely on data that may be thrown away. The server tests its own API, and reports to the launcher with a random value that the launcher gave it.
