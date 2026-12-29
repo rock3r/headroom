@@ -144,6 +144,20 @@ class LauncherTest {
     }
 
     @Test
+    fun `a refused release still removes a key`() {
+        release("bundled", 10, "update")
+        val newKey = newKeys()
+        // The release has the old key's signature, but its list says that this key is gone.
+        release("offered", 11, keys = keyList(2, newKey))
+        launcher().run()
+        assertContains(history.last(), "No trusted key")
+        release("bundled", 12)
+        launcher().run()
+        assertContains(log.last(), "No trusted key")
+        assertEquals(listOf("10.zip"), archives())
+    }
+
+    @Test
     fun `a server that must finish ends by itself`() {
         release("bundled", 10, "wait")
         val releases = releases()

@@ -32,13 +32,11 @@ internal class Releases(
      */
     fun take(folder: Path, acceptedBuild: Int, failedBuild: Int? = null): Installed =
         try {
-            val offered = folder.readSigned("keys.txt")
-            val keys = savedKeys()?.let { trust.newerKeys(it, offered) } ?: offered
+            val keys = newestKeys(folder.readSigned("keys.txt"))
             val release = trust.check(folder.readSigned("release.txt"), keys, acceptedBuild)
             if (release.build == failedBuild) {
                 refuse("Version ${release.version} did not work before.")
             }
-            disk.write(keysFile, keys.signature + keys.content)
             keep(folder / "server.zip", release)
         } catch (error: IOException) {
             refuse("The files of the release cannot be read or copied.", error)
@@ -70,6 +68,17 @@ internal class Releases(
             refuse("The server's archive is not the one that was released.")
         }
         return Installed(release.version, release.build, release.size, release.sha256)
+    }
+
+    /**
+     * Saves a newer list before anything else is checked. It can remove a key, and that must hold
+     * also when this release is refused.
+     */
+    private fun newestKeys(offered: SignedFile): SignedFile {
+        val saved = savedKeys()
+        val newest = trust.newerKeys(saved ?: offered, offered)
+        if (newest !== saved) disk.write(keysFile, newest.signature + newest.content)
+        return newest
     }
 
     /** One file for the list and its signature, so they always belong together. */
