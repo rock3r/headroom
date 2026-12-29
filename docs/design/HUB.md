@@ -222,6 +222,7 @@ The log uses a list of fields that may be written, and leaves out all others. It
 
 The hub uses **one** SQLite database. It has the existing tables for accounts, snapshots, history and reset events, and the hub's own tables for devices, credentials, attempts, automatic use, moves, notices and settings.
 One transaction can then cover a used reset and its history event, or a whole move. The hub's tables are defined in `:hub:server`, so the apps' database does not get them.
+A change to a table of the apps also changes the hub's database. After the first release with a hub, each change needs a new version and a migration in both. `HubDatabaseFormatTest` fails when the hub's format changes without them.
 
 - SQLite runs with `synchronous=FULL`, so a saved attempt also survives a power failure. Room does this only without write-ahead logging, so the hub does not use that.
 - A lock file stops a second hub process from using the same folder.
@@ -610,6 +611,7 @@ The hub's tests run in `./gradlew check`, like all others. A fake provider count
 | Device removed during a sign-in or move | Nothing is saved for it |
 | Known test tokens | Not in the database file, logs or API answers |
 | Saved messages of every released version | New code reads all of them |
+| A database of every version | New code opens it and brings it to the current format |
 
 The certificate check also runs from the Mac app's real network code. CI runs the server's tests on Linux x64. On x64 and arm64 it starts the image, updates it with a newer image, and starts the older image again.
 
@@ -622,7 +624,7 @@ The certificate check also runs from the Mac app's real network code. CI runs th
 5. Provider sign-in through the hub, syncing and live state. Done.
 6. Resets and automatic use. **From here the owner can use the hub**, with a container built from source.
 7. Moving accounts from the Mac app. Done, but nobody has moved real accounts yet.
-8. Packages, signed updates and rollback.
+8. Packages, signed updates and rollback. Done, but the first release with a hub is still to come.
 
 Before step 7 there was no move. The owner could already use the hub in this way: the owner finishes or closes each open attempt on every Mac. The app shows when nothing is open. The owner then signs in to each account on the hub, and connects every Mac, so that the accounts there [wait](#accounts-that-wait). Only then does the owner turn on automatic use on the hub. A new sign-in does not make a second subscription, so a Mac that is not connected and still uses resets by itself would compete with the hub.
 Leaving the hub is part of step 4, because the owner needs it from the first day.
