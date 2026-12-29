@@ -2,7 +2,7 @@
 
 Headroom Hub is a server for your own network. It keeps the sign-ins, reads the quotas and uses spare resets, and your devices show the result. [docs/design/HUB.md](../docs/design/HUB.md) has the whole design.
 
-**There is no released hub yet.** You can build one from source and try it. It cannot update itself, and it cannot take over the accounts of an app. Only the Mac app can connect to it, and only a debug build has the Hub page. See [macosApp/README.md](../macosApp/README.md).
+**There is no released hub yet.** You can build one from source and try it. It cannot update itself. Only the Mac app can connect to it, and only a debug build has the Hub page. See [macosApp/README.md](../macosApp/README.md).
 
 ## Build the container image
 

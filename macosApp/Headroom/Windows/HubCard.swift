@@ -3,7 +3,7 @@ import SwiftUI
 
 /// What a button does about a hub that is in trouble.
 enum HubAction: Equatable {
-    case tryAgain, newLink, openDashboard, update, openLocalNetwork, leave, forget
+    case tryAgain, newLink, openDashboard, update, openLocalNetwork, leave, forget, giveUp, hubIsOff
 
     var title: LocalizedStringKey {
         switch self {
@@ -14,6 +14,8 @@ enum HubAction: Equatable {
         case .openLocalNetwork: "Open Local Network Settings"
         case .leave: "Leave Hub…"
         case .forget: "Forget This Hub"
+        case .giveUp: "Stop Waiting…"
+        case .hubIsOff: "The Hub Is Off for Good…"
         }
     }
 }

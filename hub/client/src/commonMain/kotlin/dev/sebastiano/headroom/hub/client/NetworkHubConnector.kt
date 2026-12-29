@@ -376,6 +376,10 @@ private fun HttpRequestBuilder.describe(request: HubRequest) {
             url.encodedPath = HubLivePaths.ORDER
             setBody(HubJson.encodeToString(AccountOrder(request.accountIds)))
         }
+        is HubRequest.ConfirmResets -> {
+            method = HttpMethod.Post
+            url.encodedPath = HubResetPaths.confirm(request.accountId)
+        }
         is HubRequest.Settings -> {
             method = HttpMethod.Patch
             url.encodedPath = HubLivePaths.SETTINGS

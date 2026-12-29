@@ -1,0 +1,71 @@
+import Foundation
+@testable import HeadroomApp
+import HeadroomKit
+import Testing
+
+@MainActor
+struct HubMoveTests {
+    @Test func theUserHearsWhichAccountsDoNotGo() {
+        #expect(HubMoveUi.left(Fixtures.waiting, moving: ["claude", "zai"]) == ["Work"])
+        #expect(HubMoveUi.left(Fixtures.waiting, moving: ["claude", "codex", "zai"]).isEmpty)
+    }
+
+    @Test func onlyAMoveThatIsStuckIsTrouble() {
+        #expect(HubTrouble.move(Fixtures.move()) == nil)
+        #expect(HubTrouble.move(Fixtures.move(.sending)) == nil)
+        #expect(HubTrouble.move(Fixtures.move(.asking)) == nil)
+        // The accounts are still here, so nothing is stuck.
+        #expect(HubTrouble.move(Fixtures.move(problem: .unreachable)) == nil)
+        #expect(HubTrouble.move(Fixtures.move(.asking, problem: .unreachable))?.quiet == .giveUp)
+        let removing = HubTrouble.move(Fixtures.move(.removing, problem: .couldnotremove))
+        #expect(removing?.main == .tryAgain)
+        #expect(removing?.quiet == nil)
+    }
+
+    @Test func thePanelShowsAMoveThatIsStuck() {
+        let model = Fixtures.model(Fixtures.typical())
+        #expect(model.hubTrouble == nil)
+        model.hubMove = Fixtures.move(.asking, problem: .losttrack)
+        #expect(model.hubTrouble != nil)
+    }
+
+    @Test func theUserCannotLeaveTheHubWhileNobodyKnowsWhoHasTheAccounts() {
+        for step in [HubMoveStep.sending, .asking] { #expect(Fixtures.move(step).isUnderway) }
+        for step in [HubMoveStep.none, .removing] { #expect(!Fixtures.move(step).isUnderway) }
+    }
+
+    @Test func resetsThatAnotherHubMayUseHaveNoButton() throws {
+        let account = try #require(Fixtures.typical().first { !Fixtures.model([$0]).resetButtons($0).isEmpty })
+        let model = Fixtures.model([account])
+        model.hubMove = Fixtures.move(lost: ["Somebody else"])
+        #expect(!model.resetButtons(account).isEmpty)
+        model.hubMove = Fixtures.move(lost: [account.providerName])
+        #expect(model.resetButtons(account).isEmpty)
+        // A hub that this Mac has now looks after its own resets.
+        let onHub = Fixtures.onHub([account])
+        onHub.hubMove = model.hubMove
+        #expect(!onHub.resetButtons(account).isEmpty)
+    }
+
+    @Test func aMoveTakesTheResetsAlongThatThisMacHasDealtWith() throws {
+        let defaults = try #require(UserDefaults(suiteName: "headroom-handled-\(UUID().uuidString)"))
+        let model = Fixtures.model([])
+        #expect(model.handledResets().isEmpty)
+        let keeper = ResetKeeper(model: model, defaults: defaults)
+        defaults.set(["a/pool/1"], forKey: "resets.handled")
+        #expect(model.handledResets() == ["a/pool/1"])
+        withExtendedLifetime(keeper) {}
+    }
+
+    @Test func theUserHearsThatTheListHasChanged() {
+        let reason = String(localized: HubMoveTexts.reason(.changed, account: nil))
+        #expect(reason.contains("have changed"))
+    }
+
+    @Test func onlySomeMovedAccountsNeedANote() {
+        #expect(HubMoveTexts.note(Fixtures.moved("a")) == nil)
+        for account in [Fixtures.moved("a", wasOnHub: true), Fixtures.moved("a", isUnsure: true), Fixtures.moved("a", keptLinks: ["cursor"])] {
+            #expect(HubMoveTexts.note(account) != nil)
+        }
+    }
+}

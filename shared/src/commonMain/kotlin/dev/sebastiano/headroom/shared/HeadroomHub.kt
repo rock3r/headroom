@@ -43,37 +43,14 @@ internal constructor(
      * no hub, until [Watch.cancel].
      */
     public fun watchLive(onChange: (HubLiveUi?) -> Unit): Watch =
-        scope.watch(live.view.map(::liveUi).distinctUntilChanged(), onChange)
+        scope.watch(
+            live.view.map { it?.toUi(live.hubId.orEmpty()) }.distinctUntilChanged(),
+            onChange,
+        )
 
     /** Connects again now, for example after the computer slept or changed its network. */
     public fun wake() {
         live.wake()
-    }
-
-    private fun liveUi(view: HubView?): HubLiveUi? = view?.let {
-        HubLiveUi(
-            isLive = it.isLive,
-            hasState = it.state != null,
-            canSignIn = LiveCapability.ADD_ACCOUNT in it.state?.can.orEmpty(),
-            canChangeSettings = LiveCapability.CHANGE_SETTINGS in it.state?.can.orEmpty(),
-            useResetsMinutes = it.state?.settings?.useResetsMinutes ?: 0,
-            hubId = live.hubId.orEmpty(),
-            lastNotice = it.state?.lastNotice ?: 0,
-            unknownAccounts =
-                it.state
-                    ?.accounts
-                    .orEmpty()
-                    .filter { account ->
-                        account.toState() == null
-                    }
-                    .map { account ->
-                        UnknownAccountUi(
-                            account.id,
-                            account.providerName,
-                            account.nickname ?: account.label,
-                        )
-                    },
-        )
     }
 
     /**
@@ -84,6 +61,11 @@ internal constructor(
         scope.launch {
             live.send(HubRequest.Settings(SettingsChange(useResetsMinutes = minutes)))
         }
+    }
+
+    /** The user has looked at the resets of this account: see [HubLiveUi.uncheckedAccounts]. */
+    public fun confirmResets(accountId: String) {
+        scope.launch { live.send(HubRequest.ConfirmResets(accountId)) }
     }
 
     /** What the hub said after the notice with the number [after], or null when it is away. */
@@ -153,7 +135,29 @@ public data class HubLiveUi(
     val lastNotice: Long,
     /** Accounts whose provider this app does not know. A newer app does. */
     val unknownAccounts: List<UnknownAccountUi>,
+    /** The IDs of the accounts that wait for [HeadroomHub.confirmResets]. */
+    val uncheckedAccounts: Set<String>,
 )
+
+private fun HubView.toUi(hubId: String): HubLiveUi {
+    val accounts = state?.accounts.orEmpty()
+    val can = state?.can.orEmpty()
+    return HubLiveUi(
+        isLive = isLive,
+        hasState = state != null,
+        canSignIn = LiveCapability.ADD_ACCOUNT in can,
+        canChangeSettings = LiveCapability.CHANGE_SETTINGS in can,
+        useResetsMinutes = state?.settings?.useResetsMinutes ?: 0,
+        hubId = hubId,
+        lastNotice = state?.lastNotice ?: 0,
+        unknownAccounts =
+            accounts
+                .filter { it.toState() == null }
+                .map { UnknownAccountUi(it.id, it.providerName, it.nickname ?: it.label) },
+        uncheckedAccounts =
+            accounts.filter { LiveCapability.CONFIRM_RESETS in it.can }.map { it.id }.toSet(),
+    )
+}
 
 public data class UnknownAccountUi(val id: String, val providerName: String, val name: String)
 

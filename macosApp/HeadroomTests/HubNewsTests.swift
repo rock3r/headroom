@@ -26,7 +26,7 @@ final class HubNewsTests {
     private func live(_ last: Int64, hub: String = "hub", isLive: Bool = true) -> HubLiveUi {
         let live = HubLiveUi(
             isLive: isLive, hasState: true, canSignIn: true, canChangeSettings: true, useResetsMinutes: 30,
-            hubId: hub, lastNotice: last, unknownAccounts: []
+            hubId: hub, lastNotice: last, unknownAccounts: [], uncheckedAccounts: []
         )
         model.hubLive = live
         return live
