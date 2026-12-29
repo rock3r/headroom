@@ -111,6 +111,16 @@ internal class OfferedFolder(launcherFolder: Path) {
 
     fun download(release: OfferedRelease, source: ReleaseSource) {
         clear()
+        try {
+            fill(release, source)
+            Files.move(unfinished, folder)
+        } finally {
+            // A part of an archive must not fill the disk. After the move it is not there.
+            unfinished.deleteRecursively()
+        }
+    }
+
+    private fun fill(release: OfferedRelease, source: ReleaseSource) {
         unfinished.createDirectories()
         // The archive, the launcher's copy of it, its unpacked files and a copy of the data.
         if (Files.getFileStore(unfinished).usableSpace / COPIES < release.size) {
@@ -123,7 +133,6 @@ internal class OfferedFolder(launcherFolder: Path) {
         source.open(ARCHIVE).use { input ->
             unfinished.resolve(ARCHIVE).outputStream().use { input.copyUpTo(release.size, it) }
         }
-        Files.move(unfinished, folder)
     }
 
     companion object {

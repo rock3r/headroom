@@ -95,7 +95,7 @@ class HubUpdatesTest {
                 updates.begin()
                 updates.await(HubUpdateState.Failed)
                 assertContains(updates.status.value.message!!, "could not download")
-                assertFalse(offered.exists())
+                assertEquals(emptyList(), temp.listDirectoryEntries(), "Nothing may stay")
             }
             assertEquals(0, told.get())
             releases.files["server.zip"] = archive
