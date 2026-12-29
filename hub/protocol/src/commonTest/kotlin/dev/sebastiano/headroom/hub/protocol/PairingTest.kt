@@ -8,7 +8,9 @@ class PairingTest {
     fun `messages of protocol 1 point 0`() {
         val request = """{"code":"$CODE","deviceName":"Studio"}"""
         assertEquals(PairRequest(CODE, "Studio"), HubJson.decodeFromString(request))
-        assertEquals(request, HubJson.encodeToString(PairRequest(CODE, "Studio")))
+        val readOnly = """{"code":"$CODE","deviceName":"Dial","readOnly":true}"""
+        assertEquals(PairRequest(CODE, "Dial", readOnly = true), HubJson.decodeFromString(readOnly))
+        assertEquals(readOnly, HubJson.encodeToString(PairRequest(CODE, "Dial", readOnly = true)))
 
         val answer = """{"token":"t","deviceName":"Studio 2","secondsToConfirm":600}"""
         assertEquals(PairAnswer("t", "Studio 2", 600), HubJson.decodeFromString(answer))
@@ -24,7 +26,9 @@ class PairingTest {
 
         val device = """{"name":"Studio","paired":false}"""
         assertEquals(HubDevice("Studio", false), HubJson.decodeFromString(device))
-        assertEquals(device, HubJson.encodeToString(HubDevice("Studio", false)))
+        val display = """{"name":"Dial","paired":true,"readOnly":true}"""
+        assertEquals(HubDevice("Dial", true, readOnly = true), HubJson.decodeFromString(display))
+        assertEquals(display, HubJson.encodeToString(HubDevice("Dial", true, readOnly = true)))
 
         mapOf(
                 "unknown" to PairRefusal.UnknownCode,

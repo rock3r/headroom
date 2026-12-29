@@ -15,8 +15,17 @@ public object HubDevicePaths {
     public const val NUMBER: String = "/v1/device/number"
 }
 
+/**
+ * @property readOnly whether this device only shows things. The hub then refuses all changes from
+ *   it, until the user allows them in the dashboard. A small display should ask for this, because
+ *   somebody who has it may be able to read its token.
+ */
 @Serializable
-public data class PairRequest(val code: String, val deviceName: String) {
+public data class PairRequest(
+    val code: String,
+    val deviceName: String,
+    val readOnly: Boolean = false,
+) {
     override fun toString(): String = "PairRequest(deviceName=$deviceName)"
 }
 
@@ -50,8 +59,14 @@ public data class NumberRequest(val number: String) {
  */
 @Serializable public data class NumberAnswer(val correct: Boolean, val triesLeft: Int)
 
-/** What the hub knows about the device that asks. */
-@Serializable public data class HubDevice(val name: String, val paired: Boolean)
+/**
+ * What the hub knows about the device that asks.
+ *
+ * @property readOnly whether the hub refuses all changes from it. The user can change this in the
+ *   dashboard at any time.
+ */
+@Serializable
+public data class HubDevice(val name: String, val paired: Boolean, val readOnly: Boolean = false)
 
 @Serializable public data class PairRefused(val reason: PairRefusal = PairRefusal.UnknownCode)
 

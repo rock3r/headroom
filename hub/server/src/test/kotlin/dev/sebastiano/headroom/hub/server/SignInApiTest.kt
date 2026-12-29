@@ -185,7 +185,18 @@ class SignInApiTest {
     }
 
     @Test
-    fun `nothing is saved for a device that is removed during the sign-in`() = withOwner { owner ->
+    fun `nothing is saved for a device that is removed during the sign-in`() =
+        nothingIsSavedAfter { owner, device ->
+            owner.app.leave(device.token)
+        }
+
+    @Test
+    fun `nothing is saved for a device that becomes read-only during the sign-in`() =
+        nothingIsSavedAfter { owner, _ ->
+            owner.setReadOnly(owner.deviceIds().single(), readOnly = true)
+        }
+
+    private fun nothingIsSavedAfter(change: (Owner, Device) -> Unit) = withOwner { owner ->
         val answer = CompletableDeferred<Unit>()
         val asked = CompletableDeferred<Unit>()
         providers.beforeAnswer = {
@@ -196,7 +207,7 @@ class SignInApiTest {
         val started = device.start(SignInRequest("claude"))
         val proof = CompletableFuture.supplyAsync { device.prove(started, "c#${started.state}") }
         waitUntil { asked.isCompleted }
-        owner.app.leave(device.token)
+        change(owner, device)
         answer.complete(Unit)
         assertEquals(SignInProblem.Gone, proof.get().progress().problem)
         assertFalse("claude-1@example.com" in owner.get("/").body())

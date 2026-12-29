@@ -10,7 +10,10 @@ import androidx.room3.Room
 import androidx.room3.RoomDatabase
 import androidx.room3.Transaction
 import androidx.room3.Upsert
+import androidx.room3.migration.Migration
+import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import androidx.sqlite.execSQL
 import dev.sebastiano.headroom.data.db.AccountEntity
 import dev.sebastiano.headroom.data.db.AccountOrderDao
 import dev.sebastiano.headroom.data.db.QuotaDao
@@ -88,9 +91,9 @@ internal interface HubDao {
             MovedEventEntity::class,
             UncheckedAccountEntity::class,
         ],
-    // Hubs keep their database when they update. After the first release with a hub, each change
-    // needs a new version and a migration. HubDatabaseFormatTest notices a change.
-    version = 1,
+    // Hubs keep their database when they update, so each change needs a new version and a
+    // migration. HubDatabaseFormatTest notices a change.
+    version = 2,
     exportSchema = false,
 )
 internal abstract class HubDatabase : RoomDatabase() {
@@ -117,6 +120,16 @@ internal abstract class HubDatabase : RoomDatabase() {
     companion object {
         const val NAME = "hub.db"
 
+        /** Version 2 adds devices that are read-only. All others may do what they could before. */
+        private val MIGRATION_1_2 =
+            object : Migration(1, 2) {
+                override suspend fun migrate(connection: SQLiteConnection) {
+                    connection.execSQL(
+                        "ALTER TABLE devices ADD COLUMN readOnly INTEGER NOT NULL DEFAULT 0",
+                    )
+                }
+            }
+
         fun open(folder: Path, io: CoroutineContext = Dispatchers.IO): HubDatabase =
             Room.databaseBuilder<HubDatabase>(name = folder.resolve(NAME).toString())
                 .setDriver(BundledSQLiteDriver())
@@ -124,6 +137,7 @@ internal abstract class HubDatabase : RoomDatabase() {
                 // What the hub saves must survive a power failure.
                 .setJournalMode(JournalMode.TRUNCATE)
                 .setQueryCoroutineContext(io)
+                .addMigrations(MIGRATION_1_2)
                 .build()
     }
 }

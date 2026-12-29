@@ -2,6 +2,7 @@ package dev.sebastiano.headroom.hub.server
 
 import dev.sebastiano.headroom.hub.protocol.HubJson
 import dev.sebastiano.headroom.hub.protocol.HubLivePaths
+import dev.sebastiano.headroom.hub.protocol.LiveAccount
 import dev.sebastiano.headroom.hub.protocol.LiveCapability
 import dev.sebastiano.headroom.hub.protocol.LiveSettings
 import dev.sebastiano.headroom.hub.protocol.LiveState
@@ -57,8 +58,8 @@ internal class LiveFeed(
     /** What the stream of this device sends. It ends when the hub forgets the device. */
     fun events(deviceId: String): Flow<String> {
         val states =
-            combine(moments.filterNotNull(), devices.isPaired(deviceId)) { moment, isPaired ->
-                    if (isPaired) moment.toState() else null
+            combine(moments.filterNotNull(), devices.isReadOnly(deviceId)) { moment, readOnly ->
+                    readOnly?.let { moment.toState(readOnly = it) }
                 }
                 .distinctUntilChanged()
                 .conflate()
@@ -70,14 +71,21 @@ internal class LiveFeed(
         work.cancel()
     }
 
-    private fun Moment.toState() =
+    private fun Moment.toState(readOnly: Boolean) =
         LiveState(
             number = number,
-            accounts = accounts.map { it.toMessage(it.capabilities) },
+            accounts =
+                accounts.map { account ->
+                    val message = account.toMessage(account.capabilities)
+                    if (readOnly) message.withoutActions() else message
+                },
             settings = settings,
-            can = hubCapabilities,
+            can = if (readOnly) emptySet() else hubCapabilities,
             lastNotice = lastNotice,
         )
+
+    private fun LiveAccount.withoutActions(): LiveAccount =
+        copy(can = emptySet(), attempts = attempts.map { it.copy(can = emptySet()) })
 
     companion object {
         private val HubAccount.capabilities: Set<String>

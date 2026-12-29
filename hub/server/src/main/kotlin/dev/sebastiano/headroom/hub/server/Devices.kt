@@ -1,5 +1,6 @@
 package dev.sebastiano.headroom.hub.server
 
+import androidx.room3.ColumnInfo
 import androidx.room3.Dao
 import androidx.room3.Entity
 import androidx.room3.Index
@@ -17,6 +18,7 @@ import kotlinx.coroutines.flow.Flow
  * @property wrongNumbers how many wrong ones the app has sent.
  * @property addedAt in milliseconds since 1970.
  * @property seenAt when the device last asked for something, in milliseconds since 1970.
+ * @property readOnly whether the hub refuses all changes from it.
  */
 @Entity(tableName = "devices", indices = [Index("tokenHash", unique = true)])
 internal class DeviceEntity(
@@ -27,6 +29,7 @@ internal class DeviceEntity(
     val addedAt: Long,
     val seenAt: Long,
     val wrongNumbers: Int = 0,
+    @ColumnInfo(defaultValue = "0") val readOnly: Boolean = false,
 )
 
 @Dao
@@ -40,9 +43,12 @@ internal interface DeviceDao {
     @Query("SELECT * FROM devices WHERE tokenHash = :hash")
     suspend fun byTokenHash(hash: String): DeviceEntity?
 
-    /** Null when there is no such device, or when it still waits for the user. */
-    @Query("SELECT id FROM devices WHERE id = :id AND number IS NULL")
-    fun observePaired(id: String): Flow<String?>
+    /**
+     * Whether the device is read-only. Null when there is no such device, or when it still waits
+     * for the user.
+     */
+    @Query("SELECT readOnly FROM devices WHERE id = :id AND number IS NULL")
+    fun observeReadOnly(id: String): Flow<Boolean?>
 
     @Insert suspend fun insert(device: DeviceEntity)
 
@@ -50,6 +56,9 @@ internal interface DeviceDao {
 
     @Query("UPDATE devices SET wrongNumbers = wrongNumbers + 1 WHERE id = :id")
     suspend fun countWrongNumber(id: String)
+
+    @Query("UPDATE devices SET readOnly = :readOnly WHERE id = :id")
+    suspend fun setReadOnly(id: String, readOnly: Boolean)
 
     @Query("UPDATE devices SET seenAt = :time WHERE id = :id")
     suspend fun markSeen(id: String, time: Long)

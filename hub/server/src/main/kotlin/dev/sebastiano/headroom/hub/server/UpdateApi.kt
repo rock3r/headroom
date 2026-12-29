@@ -17,9 +17,10 @@ internal class UpdateApi(private val devices: KnownDevices, private val updates:
                 }
             }
             post(HubProtocol.UPDATE_PATH) {
-                call.pairedDevice(devices, capability = null) {
+                call.pairedDevice(devices, capability = null) { device ->
                     when {
-                        !updates.canUpdate -> call.respond(HttpStatusCode.Forbidden)
+                        device.readOnly || !updates.canUpdate ->
+                            call.respond(HttpStatusCode.Forbidden)
                         updates.begin() ->
                             call.json(updates.status.value.forApps, HttpStatusCode.Accepted)
                         else -> call.json(updates.status.value.forApps, HttpStatusCode.Conflict)

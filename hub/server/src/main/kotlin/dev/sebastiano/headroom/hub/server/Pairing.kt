@@ -90,6 +90,7 @@ internal class Pairing(private val dao: DeviceDao, private val clock: InstantSou
                 number = randomDigits(PAIRING_DIGITS),
                 addedAt = clock.millis(),
                 seenAt = clock.millis(),
+                readOnly = request.readOnly,
             )
         // The code is used up also when the hub stops before it can answer.
         code.deviceId = device.id
@@ -119,6 +120,11 @@ internal class Pairing(private val dao: DeviceDao, private val clock: InstantSou
     private suspend fun devicesNow(): List<DeviceEntity> {
         dao.deleteWaitingSince((clock.instant() - time).toEpochMilli())
         return dao.all()
+    }
+
+    /** Only the user decides this. A device can ask for less when it pairs, and never for more. */
+    suspend fun setReadOnly(id: String, readOnly: Boolean) = turn.withLock {
+        dao.setReadOnly(id, readOnly)
     }
 
     suspend fun remove(id: String) = turn.withLock { dao.delete(id) }

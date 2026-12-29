@@ -107,6 +107,10 @@ class ResetApiTest {
                 409,
                 owner.send(token, "POST", HubResetPaths.retry(id, KEY)).statusCode(),
             )
+            owner.stream(owner.connect(readOnly = true)).use { display ->
+                val seen = display.next { it.accounts.single().attempts.isNotEmpty() }
+                assertEquals(emptySet(), seen.accounts.single().attempts.single().can)
+            }
             val closed = owner.send(token, "POST", HubResetPaths.close(id, KEY))
             assertEquals(
                 LiveAttemptState.Closed,

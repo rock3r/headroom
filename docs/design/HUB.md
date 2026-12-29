@@ -119,7 +119,16 @@ The hub sends a list of names for each account, and one for the hub itself.
 - **Account:** `refresh`, `useReset`, `askForReset`, `confirmResets`, `signInAgain`, `rename`, `remove`, `linkZCode`, `linkCursor`
 - **Hub:** `addAccount`, `sortAccounts`, `moveAccounts`, `changeSettings`, `updateHub`
 
-A name is in the list when the provider supports it **and** this device may do it. The dashboard sets what each device may do. The hub checks this again on every request.
+A name is in the list when the provider supports it **and** this device may do it. The hub checks this again on every request.
+
+A device can make all changes, or it is **read-only**. A read-only device sees the same state, history and notices, but all its lists are empty, also those of attempts. The hub refuses every change from it, including an update of the hub. It can still leave the hub.
+There are two ways to make a device read-only:
+
+- The device asks for it when it pairs, with `"readOnly": true` in `POST /v1/pair`. The page with the number then says so.
+- The user selects **Access** next to the device in the dashboard. This works at any time, and an open stream gets the new lists at once.
+
+Only the dashboard can take the limit away again. A device can never ask for more. `GET /v1/device` says whether the device is read-only. A hub without this feature ignores the wish, so a device that needs it must check that answer.
+This is for small displays: somebody who takes one may be able to read its token. With that token they can see the user's limits until the user removes the device, but they cannot use a reset or remove an account.
 
 The current reset screens check the pool, the sign-in and whether the account is busy. In hub mode they check the capability as well.
 If the app does not know an account's provider, it shows the account's name and asks the user to update Headroom. The current `Account` type cannot hold such an account, so the app keeps it in a separate list.
@@ -157,7 +166,7 @@ Any web page can open a `headroom://` link, and another app can register the sam
 1. The user selects **Add device** in the dashboard. The hub makes a random 128-bit code. It works once, for 10 minutes. The hub keeps it in memory only, so a restart ends it.
 2. The dashboard shows a link with the hub's ID, addresses, code and certificate fingerprint. It also shows the text to paste.
 3. The app shows the hub's address and asks for confirmation. It contacts nothing before that.
-4. The app sends the code and a device name. The hub creates a device that waits, and returns a device token of 256 random bits. If the name is taken, the hub adds a number, such as "Studio 2". A waiting device can only send a number, ask if it is paired, or leave. It cannot read anything. After 10 minutes the hub deletes it.
+4. The app sends the code and a device name, and says if it only wants to read. The hub creates a device that waits, and returns a device token of 256 random bits. If the name is taken, the hub adds a number, such as "Studio 2". A waiting device can only send a number, ask if it is paired, or leave. It cannot read anything. After 10 minutes the hub deletes it.
 5. The hub chooses six random digits. Only the dashboard shows them, next to the name of the device. The hub never sends them to the app.
 6. The user types the digits into the app, and the app sends them to the hub. The right number connects the device, and both screens say so. There is no second step. After the third wrong number the hub deletes the device, and the link cannot be used again.
 7. Only now can the device read the state and use its capabilities, and only now does the app offer to move accounts.
