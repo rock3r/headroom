@@ -13,9 +13,16 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicReference
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.TimeSource
 
 /** Grows when a server needs something new from the launcher. */
 public const val LAUNCHER_VERSION: Int = 1
+
+/** A server that has lost its launcher finishes its requests first, as after `finish`. */
+private val PATIENCE = 5.minutes
+private const val LOCK_PAUSE_MILLIS = 100L
 
 /**
  * Runs the hub until it ends or the host stops it.
@@ -34,6 +41,7 @@ public fun runHub(rootKey: String, bundled: Path, environment: Map<String, Strin
         // Released when this process ends.
         val lock = lock(folder.resolve("lock"))
         try {
+            awaitLastServer(data, PATIENCE)
             launcher(rootKey, bundled, data, folder, environment).run()
         } finally {
             lock.channel().close()
@@ -90,7 +98,30 @@ private fun privateFolder(folder: Path): Path {
     return Files.createDirectories(folder, PosixFilePermissions.asFileAttribute(ownerOnly))
 }
 
-private fun lock(file: Path): FileLock {
+/**
+ * When a launcher is killed, its server ends a little later, and can use the database until then.
+ * After this, no such server can begin to use it: with the lock, a server first checks that its own
+ * launcher is still there.
+ */
+internal fun awaitLastServer(data: Path, patience: Duration) {
+    val end = TimeSource.Monotonic.markNow() + patience
+    var isFirst = true
+    while (true) {
+        val lock = tryLock(data.resolve("hub.lock"))
+        if (lock != null) return lock.channel().close()
+        if (isFirst) log("Waiting for the last server to end.")
+        isFirst = false
+        if (end.hasPassedNow())
+            throw LauncherException("Another hub already uses this data folder.")
+        Thread.sleep(LOCK_PAUSE_MILLIS)
+    }
+}
+
+private fun lock(file: Path): FileLock =
+    tryLock(file) ?: throw LauncherException("Another hub already uses this data folder.")
+
+/** @return null when another process has the lock. */
+private fun tryLock(file: Path): FileLock? {
     val channel = FileChannel.open(file, CREATE, WRITE)
     val lock =
         try {
@@ -98,10 +129,7 @@ private fun lock(file: Path): FileLock {
         } catch (_: OverlappingFileLockException) {
             null
         }
-    if (lock == null) {
-        channel.close()
-        throw LauncherException("Another hub already uses this data folder.")
-    }
+    if (lock == null) channel.close()
     return lock
 }
 

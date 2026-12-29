@@ -19,6 +19,7 @@ import kotlin.io.path.writeBytes
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -158,6 +159,27 @@ class LauncherTest {
     }
 
     @Test
+    fun `an answer after the end of the trial is too late`() {
+        release("bundled", 10)
+        val releases = releases()
+        val server =
+            ServerProcess.start(
+                releases.unpack(releases.take(folder / "bundled", 0)),
+                environment(),
+                proof = "p".repeat(20),
+            )
+        try {
+            while (!(data / "hub.db").toFile().exists()) Thread.sleep(POLL)
+            // The answer comes just after the file. Then it waits for the launcher to read it.
+            Thread.sleep(ANSWER)
+            assertFalse(server.passesTrial(Duration.ZERO))
+            assertTrue(server.passesTrial(1.seconds))
+        } finally {
+            server.kill()
+        }
+    }
+
+    @Test
     fun `a server that must finish ends by itself`() {
         release("bundled", 10, "wait")
         val releases = releases()
@@ -250,5 +272,6 @@ class LauncherTest {
 
     private companion object {
         const val POLL = 20L
+        const val ANSWER = 500L
     }
 }

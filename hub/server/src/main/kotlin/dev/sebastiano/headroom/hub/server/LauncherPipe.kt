@@ -7,7 +7,20 @@ import java.io.PrintStream
  * Speaks with the program that has started the hub, when that is Headroom's launcher. The design,
  * in docs/design/HUB.md, lists all lines.
  */
-internal class LauncherPipe(private val input: BufferedReader, private val output: PrintStream) {
+internal class LauncherPipe(
+    private val launcher: String,
+    private val input: BufferedReader,
+    private val output: PrintStream,
+) {
+    /**
+     * Call this with the folder locked. A launcher that is gone may have a successor, which can
+     * have restored the database already.
+     */
+    fun checkPresent() {
+        val parent = ProcessHandle.current().parent().orElse(null)
+        if (parent?.pid()?.toString() != launcher) throw gone()
+    }
+
     /**
      * Waits for the first line.
      *
@@ -51,7 +64,7 @@ internal class LauncherPipe(private val input: BufferedReader, private val outpu
         private const val TRIAL = "trial "
         private const val REFUSED = "refused "
 
-        /** The launcher sets this for the server that it starts. */
+        /** The launcher sets this to its process number for the server that it starts. */
         private const val VARIABLE = "HEADROOM_HUB_LAUNCHER"
 
         /**
@@ -59,10 +72,10 @@ internal class LauncherPipe(private val input: BufferedReader, private val outpu
          * to the standard output. Everything else that a library prints goes to the log.
          */
         fun from(environment: Map<String, String>): LauncherPipe? {
-            if (environment[VARIABLE] != "1") return null
+            val launcher = environment[VARIABLE] ?: return null
             val output = PrintStream(System.out, true)
             System.setOut(System.err)
-            return LauncherPipe(System.`in`.bufferedReader(), output)
+            return LauncherPipe(launcher, System.`in`.bufferedReader(), output)
         }
     }
 }
