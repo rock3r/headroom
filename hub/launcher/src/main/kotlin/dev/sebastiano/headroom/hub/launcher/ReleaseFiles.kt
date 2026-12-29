@@ -1,8 +1,11 @@
 package dev.sebastiano.headroom.hub.launcher
 
 /** A release that must not be used. The message is for the log. */
-internal class ReleaseRefusedException(message: String, cause: Throwable? = null) :
+internal open class ReleaseRefusedException(message: String, cause: Throwable? = null) :
     Exception(message, cause)
+
+/** The hub already has this release or a newer one. */
+internal class NotNewerException(message: String) : ReleaseRefusedException(message)
 
 /**
  * The keys that may sign new releases. The root key signs this list.
@@ -89,7 +92,7 @@ private class Fields(private val all: List<Pair<String, String>>) {
 internal fun refuse(why: String, cause: Throwable? = null): Nothing =
     throw ReleaseRefusedException(why, cause)
 
-private const val MAX_FILE = 16 * 1024
+internal const val MAX_FILE = 16 * 1024
 private val VERSION = Regex("[0-9A-Za-z][0-9A-Za-z.-]{0,39}")
 private val SHA256 = Regex("[0-9a-f]{64}")
 private val NUMBER = Regex("[1-9][0-9]*")

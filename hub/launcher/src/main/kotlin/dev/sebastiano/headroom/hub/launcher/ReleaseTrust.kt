@@ -39,7 +39,9 @@ internal class ReleaseTrust(rootKey: String, private val launcher: Int) {
         }
         val release = manifest.content.toManifest()
         if (release.build <= acceptedBuild) {
-            refuse("Build ${release.build} is not newer than build $acceptedBuild.")
+            throw NotNewerException(
+                "Build ${release.build} is not newer than build $acceptedBuild.",
+            )
         }
         if (release.launcher > launcher) {
             refuse("Version ${release.version} needs a newer image or package of the hub.")
