@@ -100,18 +100,21 @@ private constructor(
             return hub
         }
 
+        /** @param onLocked runs before the hub looks at its data. It can throw to stop the hub. */
         suspend fun prepare(
             config: HubConfig,
             hubVersion: HubVersion = readHubVersion(),
             clock: InstantSource = InstantSource.system(),
             providers: ProviderAccess = ProviderAccess.real(),
             updater: Updater? = null,
+            onLocked: () -> Unit = {},
         ): Hub {
             // Before anything is written, so a hub without a key leaves no trace.
             val box = SecretBox(readMasterKey(config.keyFile))
             val opened = mutableListOf<AutoCloseable>()
             try {
                 opened += FolderLock.acquire(config.dataFolder)
+                onLocked()
                 if (config.keyFile.toRealPath().startsWith(config.dataFolder.toRealPath())) {
                     log.warn(
                         "The master key is in the hub's data folder. A backup of the folder then " +

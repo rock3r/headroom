@@ -10,7 +10,9 @@ public fun main() {
         try {
             val updater = launcher?.let { Updater(releases(), it::offerUpdate) }
             val config = HubConfig.from(System.getenv())
-            val hub = runBlocking { Hub.prepare(config, updater = updater) }
+            val hub = runBlocking {
+                Hub.prepare(config, updater = updater) { launcher?.checkPresent() }
+            }
             // Also after a failure below.
             Runtime.getRuntime().addShutdownHook(Thread(hub::close))
             launcher?.awaitStart()?.let { proof ->
