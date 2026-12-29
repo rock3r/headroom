@@ -75,7 +75,7 @@ private fun FlowContent.account(account: HubAccount, age: (Long) -> Duration) {
         div {
             p("hint") {
                 +"You were not sure if the hub had this account already. "
-                +"It will use no resets for it."
+                +"It will use no resets for it. If it is the same account, remove one of the two."
             }
             postButton(DashboardAccounts.SURE, "It is another account", "secondary", id)
         }
@@ -199,11 +199,12 @@ private fun howToSignIn(provider: Provider): String =
         Provider.Muse -> "Type a short code on a web page"
     }
 
-internal fun HTML.removeAccountPage(account: HubAccount) =
+internal fun HTML.removeAccountPage(account: HubAccount, others: List<HubAccount>) =
     page("Remove ${account.name}", signedIn = true, narrow = true) {
         val label = account.state.account.label
         h1 { +"Remove ${account.name}?" }
         if (label != account.name) p("name") { +label }
+        others.find { it.looksLike(account) }?.let { p { +whichOne(account, it) } }
         p("after") {
             +"The hub deletes its sign-in and its history. It cannot bring them back. "
             +"Your subscription does not change."
@@ -213,6 +214,20 @@ internal fun HTML.removeAccountPage(account: HubAccount) =
             a(href = "/", classes = "button secondary") { +"Cancel" }
         }
     }
+
+private fun HubAccount.looksLike(other: HubAccount): Boolean =
+    name == other.name && state.account.label == other.state.account.label
+
+/** Which of two accounts with the same name the user is about to remove. */
+private fun whichOne(account: HubAccount, twin: HubAccount): String {
+    val which =
+        when {
+            account.isUnsure == twin.isUnsure -> ""
+            account.isUnsure -> " This is the one that you were unsure about."
+            else -> " It is not the one that you were unsure about."
+        }
+    return "The hub has another account with this name.$which"
+}
 
 /** Below this, a bar is red. */
 private const val FEW_PERCENT = 10

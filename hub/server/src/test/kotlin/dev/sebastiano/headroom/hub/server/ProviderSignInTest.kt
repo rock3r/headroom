@@ -169,8 +169,17 @@ class ProviderSignInTest {
         assertEquals(2, owner.accountIds().size)
         val unsure = "You were not sure"
         assertContains(owner.get("/").body(), unsure)
+        // Both have the same name, so the page that removes one says which it is.
+        val (first, second) = owner.accountIds().map { owner.get("/remove-account?id=$it").body() }
+        assertContains(first, "It is not the one that you were unsure about")
+        assertContains(second, "This is the one that you were unsure about")
         owner.accountIds().forEach { owner.post("/account-is-sure", "id" to it) }
         assertFalse(unsure in owner.get("/").body())
+        val twin = owner.get("/remove-account?id=$id").body()
+        assertContains(twin, "another account with this name")
+        assertFalse("unsure" in twin)
+        owner.post("/remove-account", "id" to owner.accountIds().last())
+        assertFalse("another account" in owner.get("/remove-account?id=$id").body())
     }
 
     @Test
