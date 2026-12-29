@@ -5,6 +5,7 @@ import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import org.junit.jupiter.api.io.TempDir
 
 class DashboardSettingsTest {
@@ -16,6 +17,11 @@ class DashboardSettingsTest {
         val cookie = "Cookie" to browser.setUp(hub)
         assertContains(browser.get("/", cookie).body(), "href=\"/settings\"")
         val before = browser.get("/settings", cookie).body()
+        // Every page has the links, and says which one it is.
+        assertContains(before, "href=\"/about\"")
+        val current = Regex("""href="([^"]+)"[^>]*aria-current="page"""")
+        assertEquals("/settings", current.find(before)?.groupValues?.get(1))
+        assertNull(current.find(browser.get("/", cookie).body()))
         assertEquals(listOf("0", "15"), before.chosen())
         assertContains(before.withoutTags(), "Z.AI does not let the hub choose")
 

@@ -2,6 +2,7 @@ package dev.sebastiano.headroom.hub.server
 
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.Base64
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -225,10 +226,7 @@ class DashboardTest {
                 .findAll(browser.get("/").body() + style)
                 .map { match -> match.groupValues.drop(1).first { it.isNotEmpty() } }
                 .toSet()
-        assertEquals(
-            setOf("/style.css", "/dashboard.js", "/icon.svg", "/google_sans_flex.woff2"),
-            used,
-        )
+        assertEquals(setOf("/style.css", "/dashboard.js", "/icon.svg"), used)
         used.forEach { path ->
             val file = browser.get(path)
             assertEquals(200, file.statusCode(), path)
@@ -236,6 +234,20 @@ class DashboardTest {
             assertEquals(304, browser.get(path, "If-None-Match" to tag).statusCode(), path)
         }
     }
+
+    @Test
+    fun `the font comes with the styles so that no page shows another font first`() =
+        withHub { hub ->
+            val answer = HubClient(hub.port).get("/style.css")
+            val font =
+                assertNotNull(
+                    Regex("""url\("data:font/woff2;base64,([^"]+)"\)""").find(answer.body()),
+                )
+            val start = Base64.getDecoder().decode(font.groupValues[1]).decodeToString(0, 4)
+            assertEquals("wOF2", start)
+            val rules = answer.headers().firstValue("Content-Security-Policy").get()
+            assertContains(rules, "font-src data:;")
+        }
 
     @Test
     fun `an unknown page says so and the address of a form leads to the dashboard`() =
