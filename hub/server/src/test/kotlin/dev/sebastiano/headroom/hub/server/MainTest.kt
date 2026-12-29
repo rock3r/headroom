@@ -13,9 +13,11 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import org.junit.jupiter.api.Timeout
 import org.junit.jupiter.api.io.TempDir
 
 /** Runs the hub as a program of its own, as a host does. */
+@Timeout(value = 60, unit = TimeUnit.SECONDS)
 class MainTest {
     @TempDir lateinit var temp: Path
 
@@ -72,13 +74,30 @@ class MainTest {
         }
     }
 
-    private fun runForLauncher(port: Int): Process {
+    @Test
+    fun `leaves the data alone when its launcher is already gone`() {
+        // This process has started the hub, so the launcher with that number is not there.
+        val hub = runForLauncher(freePort(), launcher = Long.MAX_VALUE)
+        try {
+            hub.tell("trial 1234")
+            assertTrue(hub.waitFor(20, TimeUnit.SECONDS), "The hub did not end")
+            assertEquals(1, hub.exitValue())
+            assertFalse(Files.exists(temp.resolve("data/hub.db")))
+        } finally {
+            hub.destroyForcibly()
+        }
+    }
+
+    private fun runForLauncher(
+        port: Int,
+        launcher: Long = ProcessHandle.current().pid(),
+    ): Process {
         saveKey()
         val environment =
             mapOf(
                 HubConfig.KEY_FILE to "${temp.resolve("key")}",
                 HubConfig.PORT to "$port",
-                "HEADROOM_HUB_LAUNCHER" to "1",
+                "HEADROOM_HUB_LAUNCHER" to "$launcher",
             )
         return run(environment, oneOutput = false)
     }
