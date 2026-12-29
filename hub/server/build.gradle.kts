@@ -34,7 +34,13 @@ dependencies {
 val appBuildFile =
     providers.fileContents(rootProject.layout.projectDirectory.file("app/build.gradle.kts")).asText
 val hubVersion = appBuildFile.map { Regex("""versionName = "([^"]+)"""").find(it)!!.groupValues[1] }
-val hubBuild = appBuildFile.map { Regex("""versionCode = (\d+)""").find(it)!!.groupValues[1] }
+// A hub installs only a higher build, so somebody who builds from source can set one.
+val hubBuild =
+    providers
+        .gradleProperty("headroom.hub.build")
+        .orElse(
+            appBuildFile.map { Regex("""versionCode = (\d+)""").find(it)!!.groupValues[1] },
+        )
 
 tasks.processResources {
     val version = hubVersion
