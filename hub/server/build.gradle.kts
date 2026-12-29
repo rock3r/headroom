@@ -31,16 +31,19 @@ dependencies {
 }
 
 // The hub is released together with the apps, so it has the version of the Android app.
-val hubVersion =
-    providers
-        .fileContents(rootProject.layout.projectDirectory.file("app/build.gradle.kts"))
-        .asText
-        .map { Regex("""versionName = "([^"]+)"""").find(it)!!.groupValues[1] }
+val appBuildFile =
+    providers.fileContents(rootProject.layout.projectDirectory.file("app/build.gradle.kts")).asText
+val hubVersion = appBuildFile.map { Regex("""versionName = "([^"]+)"""").find(it)!!.groupValues[1] }
+val hubBuild = appBuildFile.map { Regex("""versionCode = (\d+)""").find(it)!!.groupValues[1] }
 
 tasks.processResources {
     val version = hubVersion
+    val build = hubBuild
     inputs.property("hubVersion", version)
-    filesMatching("hub.properties") { expand("hubVersion" to version.get()) }
+    inputs.property("hubBuild", build)
+    filesMatching("hub.properties") {
+        expand("hubVersion" to version.get(), "hubBuild" to build.get())
+    }
 }
 
 // What Java needs to run the server. The launcher starts it with this file.

@@ -1,7 +1,9 @@
 package dev.sebastiano.headroom.hub.server
 
+import com.sun.net.httpserver.HttpServer
 import dev.sebastiano.headroom.hub.launcher.runHub
 import dev.sebastiano.headroom.hub.protocol.HubProtocol
+import java.net.InetSocketAddress
 import java.nio.file.Path
 import java.security.KeyPair
 import java.security.KeyPairGenerator
@@ -9,11 +11,14 @@ import java.security.MessageDigest
 import java.security.Signature
 import java.util.Base64
 import java.util.concurrent.TimeUnit
+import java.util.zip.Deflater
 import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 import kotlin.io.path.createDirectories
 import kotlin.io.path.exists
 import kotlin.io.path.fileSize
+import kotlin.io.path.inputStream
 import kotlin.io.path.outputStream
 import kotlin.io.path.readBytes
 import kotlin.io.path.readText
@@ -36,6 +41,9 @@ class LauncherTest {
     private val root = newKeys()
     private val releaseKey = newKeys()
     private val port = freePort()
+
+    /** What the hub of [run] has written until now. */
+    private val log = StringBuffer()
 
     private val journal
         get() = temp.resolve("data/launcher/journal").readText()
@@ -75,6 +83,46 @@ class LauncherTest {
     }
 
     @Test
+    fun `downloads a new version when the owner wants it, and goes back from a broken one`() {
+        val web = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        web.createContext("/") { call ->
+            val file = temp.resolve("web").resolve(call.requestURI.path.removePrefix("/"))
+            call.sendResponseHeaders(200, file.fileSize())
+            call.responseBody.use { file.inputStream().use { input -> input.copyTo(it) } }
+        }
+        web.start()
+        try {
+            val address = "http://127.0.0.1:${web.address.port}/"
+            release(build = 1, archive = realArchive(1, address))
+            release(build = 2, archive = realArchive(2, address), place = "web")
+            run {
+                val browser = HubClient(port)
+                val code = Regex("/setup#(\\S+)").find(awaitLog("/setup#"))!!.groupValues[1]
+                browser.post("/setup", setupForm(code))
+                assertContains(hello(), "1.1.0")
+                browser.post("/version", emptyMap(), browser.session())
+                awaitLog("Version 1.2.0 is installed.")
+                awaitLog("Headroom Hub 1.2.0 is ready")
+                assertContains(hello(), "1.2.0")
+
+                release(build = 3, archive = brokenArchive(), place = "web")
+                browser.post("/version", emptyMap(), browser.session())
+                awaitLog("Version 1.3.0 did not work. Version 1.2.0 starts again.")
+                awaitLog("Headroom Hub 1.2.0 is ready", times = 2)
+                val page = browser.get("/version", *browser.session().toList().toTypedArray())
+                assertContains(page.body(), "Version 1.3.0 did not work here")
+            }
+        } finally {
+            web.stop(0)
+        }
+    }
+
+    private fun hello() = HubClient(port).get(HubProtocol.HELLO_PATH).body()
+
+    /** Each start of the hub ends all sessions. */
+    private fun HubClient.session() = mapOf("Cookie" to signIn(PASSWORD).sessionCookie()!!)
+
+    @Test
     fun `says why it cannot start`() {
         // There is no master key.
         release(build = 1)
@@ -89,18 +137,28 @@ class LauncherTest {
     private fun run(whileReady: () -> Unit): String {
         temp.resolve("key").writeText(Base64.getEncoder().encodeToString(ByteArray(32) { 1 }))
         val process = start()
-        val log = StringBuilder()
+        log.setLength(0)
+        val reader =
+            Thread.ofVirtual().start { process.errorReader().forEachLine { log.append("$it\n") } }
         try {
-            val reader = process.errorReader()
-            while ("ready on port" !in log) {
-                log.appendLine(reader.readLine() ?: error("The hub ended:\n$log"))
-            }
+            awaitLog("ready on port")
             whileReady()
         } finally {
             process.destroy()
         }
         assertTrue(process.waitFor(30, TimeUnit.SECONDS), "The hub did not stop")
         assertTrue(process.toHandle().descendants().toList().isEmpty())
+        reader.join()
+        return log.toString()
+    }
+
+    /** Waits for [text] in the log, and returns the log until now. */
+    private fun awaitLog(text: String, times: Int = 1): String {
+        val end = System.nanoTime() + TimeUnit.SECONDS.toNanos(60)
+        while (log.windowed(text.length).count { it == text } < times) {
+            check(System.nanoTime() < end) { "There is no $text in the log:\n$log" }
+            Thread.sleep(50)
+        }
         return log.toString()
     }
 
@@ -129,9 +187,10 @@ class LauncherTest {
 
     private fun release(
         build: Int,
-        archive: Path = Path.of(System.getProperty("headroom.hub.archive")),
+        archive: Path = releasedArchive,
+        place: String = "bundled",
     ) {
-        val folder = temp.resolve("bundled").createDirectories()
+        val folder = temp.resolve(place).createDirectories()
         val bytes = archive.readBytes()
         folder.resolve("server.zip").writeBytes(bytes)
         val key = Base64.getEncoder().encodeToString(releaseKey.public.encoded)
@@ -156,6 +215,34 @@ class LauncherTest {
             folder.resolve(name).writeBytes(text)
             folder.resolve("$name.sig").writeBytes(signer.sign(text))
         }
+    }
+
+    private val releasedArchive = Path.of(System.getProperty("headroom.hub.archive"))
+
+    /** The released archive, with another version and with the [releases] of this test. */
+    private fun realArchive(build: Int, releases: String): Path {
+        val file = temp.resolve("$build.zip")
+        ZipOutputStream(file.outputStream()).use { target ->
+            target.setLevel(Deflater.NO_COMPRESSION)
+            ZipFile(releasedArchive.toFile()).use { source ->
+                for (entry in source.entries()) {
+                    target.putNextEntry(ZipEntry(entry.name))
+                    val bytes = source.getInputStream(entry).readBytes()
+                    if (entry.name != "arguments") {
+                        target.write(bytes)
+                        continue
+                    }
+                    val arguments = bytes.decodeToString().replace("lib/*", "other:lib/*")
+                    assertContains(arguments, "other:")
+                    target.write(
+                        "-Dheadroom.hub.releases=$releases\n$arguments".encodeToByteArray(),
+                    )
+                }
+            }
+            target.putNextEntry(ZipEntry("other/hub.properties"))
+            target.write("version=1.$build.0\nbuild=$build\n".encodeToByteArray())
+        }
+        return file
     }
 
     /** Java starts, and then does not find the server. */

@@ -3,7 +3,11 @@ package dev.sebastiano.headroom.hub.server
 import dev.sebastiano.headroom.model.QuotaErrorKind
 
 /** What the hub's first page shows. */
-internal class Home(val accounts: List<HubAccount>, val devices: DeviceList) {
+internal class Home(
+    val accounts: List<HubAccount>,
+    val devices: DeviceList,
+    val update: UpdateStatus,
+) {
     /** Changes exactly when the page must change. */
     val key: String =
         accounts.joinToString(",", postfix = ";") {
@@ -13,7 +17,7 @@ internal class Home(val accounts: List<HubAccount>, val devices: DeviceList) {
             "${state.account.id} $name ${state.snapshot?.fetchedAt?.toEpochMilliseconds()} " +
                 "${state.lastError} ${it.isUnsure} ${it.needsCheck} ${it.wasInterrupted} " +
                 "${it.linkOffer?.service} ${state.cursorPrompt}"
-        } + devices.all.listKey(isWaiting = devices.open != null)
+        } + devices.all.listKey(isWaiting = devices.open != null) + "; ${update.key}"
 
     /** The [key], and then how many seconds ago the hub heard from each device and account. */
     val state: String

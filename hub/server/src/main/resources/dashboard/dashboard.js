@@ -210,7 +210,7 @@ if (watch) {
       }
       if (watch.textContent !== text) watch.textContent = text;
     } catch {
-      watch.textContent = "The hub does not answer. Trying again";
+      watch.textContent = watch.dataset.offline ?? "The hub does not answer. Trying again";
     }
     setTimeout(ask, pause);
   };

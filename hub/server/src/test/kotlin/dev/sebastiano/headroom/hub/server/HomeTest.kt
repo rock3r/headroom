@@ -1,5 +1,6 @@
 package dev.sebastiano.headroom.hub.server
 
+import dev.sebastiano.headroom.hub.protocol.HubUpdateState
 import dev.sebastiano.headroom.model.Provider
 import dev.sebastiano.headroom.model.QuotaErrorKind
 import dev.sebastiano.headroom.model.QuotaSnapshot
@@ -86,8 +87,24 @@ class HomeTest {
     private fun verdict(vararg accounts: HubAccount, devices: List<DeviceEntity> = listOf(mac)) =
         home(accounts.toList(), devices, age = 0).verdict
 
-    private fun home(accounts: List<HubAccount>, devices: List<DeviceEntity>, age: Int) =
-        Home(accounts, DeviceList(devices, open = null) { Duration.parse("${age}s") })
+    @Test
+    fun `the page changes with news about the hub's own version`() {
+        val keys =
+            listOf(
+                    UpdateStatus(),
+                    UpdateStatus(newer = HubVersion("1.8.0", 10)),
+                    UpdateStatus(HubUpdateState.Downloading, HubVersion("1.8.0", 10)),
+                )
+                .map { home(listOf(fine), listOf(mac), age = 0, it).key }
+        assertEquals(3, keys.toSet().size)
+    }
+
+    private fun home(
+        accounts: List<HubAccount>,
+        devices: List<DeviceEntity>,
+        age: Int,
+        update: UpdateStatus = UpdateStatus(),
+    ) = Home(accounts, DeviceList(devices, open = null) { Duration.parse("${age}s") }, update)
 
     private fun device(number: String?) = DeviceEntity("d", "Studio", "hash", number, 0, 0)
 }

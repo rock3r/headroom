@@ -54,6 +54,7 @@ internal fun HTML.dashboardPage(about: HubAbout, address: String, home: Home, no
                 +notice
             }
         }
+        updateNews(home.update)
         accountsSection(home.accounts, home.devices.age)
         devicesSection(home.devices, isNext = home.accounts.isNotEmpty())
         // Empty while the hub answers.
@@ -68,7 +69,13 @@ internal fun HTML.aboutPage(about: HubAbout, address: String) =
     page("About this hub", signedIn = true) {
         h1 { +"About this hub" }
         dl("rows") {
-            row("Version") { +about.version }
+            row("Version") {
+                +about.version
+                if (about.canUpdate) {
+                    +" "
+                    a(href = DashboardUpdate.PATH) { +"Updates" }
+                }
+            }
             row("Address", address) { +address }
             row("Certificate fingerprint", about.fingerprint) {
                 code("fingerprint") {

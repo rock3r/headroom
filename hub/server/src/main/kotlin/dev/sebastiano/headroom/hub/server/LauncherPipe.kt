@@ -29,11 +29,19 @@ internal class LauncherPipe(private val input: BufferedReader, private val outpu
         if (input.readLine() != "open") throw gone()
     }
 
-    /** Waits until the hub must end, because the launcher says so or is gone. */
-    fun awaitFinish() {
+    /** Says that a downloaded release is in the folder. */
+    fun offerUpdate() = output.println("update")
+
+    /**
+     * Waits until the hub must end, because the launcher says so or is gone.
+     *
+     * @param onRefused gets the reason when the launcher does not install a release.
+     */
+    fun awaitFinish(onRefused: (String) -> Unit) {
         while (true) {
             val line = input.readLine() ?: return
             if (line == "finish") return
+            if (line.startsWith(REFUSED)) onRefused(line.removePrefix(REFUSED))
         }
     }
 
@@ -41,6 +49,7 @@ internal class LauncherPipe(private val input: BufferedReader, private val outpu
 
     companion object {
         private const val TRIAL = "trial "
+        private const val REFUSED = "refused "
 
         /** The launcher sets this for the server that it starts. */
         private const val VARIABLE = "HEADROOM_HUB_LAUNCHER"
