@@ -554,6 +554,7 @@ When the server's input ends, the launcher is gone, and the server finishes too.
 6. The launcher writes `accepted` to disk, and makes sure that it is stored. Only then does it tell the server to open the port and the gate.
 
 If the trial fails or takes longer than two minutes, the launcher ends that process, waits until it is gone, restores the copy and starts the old version. If the launcher stops during a trial, the server stops too.
+A new launcher waits for that server before it touches any data: it waits until the lock file of the data folder is free. A server that gets the lock checks that its own launcher is still there, before it opens the database. So a server that starts late cannot use data that a new launcher has restored.
 After a power failure, the launcher reads its journal:
 
 | Last entry | What the launcher does |

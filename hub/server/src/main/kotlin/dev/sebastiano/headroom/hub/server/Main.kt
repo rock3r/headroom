@@ -7,7 +7,9 @@ import org.slf4j.LoggerFactory
 public fun main() {
     val launcher = LauncherPipe.from(System.getenv())
     try {
-        val hub = runBlocking { Hub.prepare(HubConfig.from(System.getenv())) }
+        val hub = runBlocking {
+            Hub.prepare(HubConfig.from(System.getenv())) { launcher?.checkPresent() }
+        }
         // Also after a failure below.
         Runtime.getRuntime().addShutdownHook(Thread(hub::close))
         launcher?.awaitStart()?.let { proof ->

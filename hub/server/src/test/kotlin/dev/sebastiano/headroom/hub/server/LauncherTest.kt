@@ -75,6 +75,19 @@ class LauncherTest {
     }
 
     @Test
+    fun `waits for the old server when the launcher was killed`() {
+        release(build = 1)
+        lateinit var before: String
+        run { before = HubClient(port).get(HubProtocol.HELLO_PATH).body() }
+        val killed = start()
+        val reader = killed.errorReader()
+        while ("ready on port" !in (reader.readLine() ?: error("The hub ended"))) continue
+        killed.destroyForcibly().waitFor()
+        val log = run { assertEquals(before, HubClient(port).get(HubProtocol.HELLO_PATH).body()) }
+        assertContains(log, "Waiting for the last server to end.")
+    }
+
+    @Test
     fun `says why it cannot start`() {
         // There is no master key.
         release(build = 1)
