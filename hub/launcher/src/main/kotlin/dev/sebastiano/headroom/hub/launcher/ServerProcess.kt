@@ -42,6 +42,8 @@ private constructor(
         val end = TimeSource.Monotonic.markNow() + limit
         while (true) {
             val left = -end.elapsedNow()
+            // The queue gives a waiting line even when no time is left.
+            if (!left.isPositive()) return false
             val line = lines.poll(left.inWholeMilliseconds, TimeUnit.MILLISECONDS)
             if (line == null || line == END) return false
             if (line.startsWith("$TESTED ")) {
@@ -91,7 +93,9 @@ private constructor(
         const val REFUSED = "refused"
         const val FINISH = "finish"
 
-        /** Says to the server that a launcher reads its output. */
+        /**
+         * Has the launcher's process number. The server sees with it whether its launcher is gone.
+         */
         const val VARIABLE = "HEADROOM_HUB_LAUNCHER"
 
         /** Not a line that a server can send. */
@@ -113,7 +117,7 @@ private constructor(
                 ProcessBuilder(java, "@arguments")
                     .directory(folder.toFile())
                     .redirectError(ProcessBuilder.Redirect.INHERIT)
-            builder.environment() += environment + (VARIABLE to "1")
+            builder.environment() += environment + (VARIABLE to "${ProcessHandle.current().pid()}")
             val process =
                 try {
                     builder.start()
