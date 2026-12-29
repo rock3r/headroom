@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Starts a hub from an image, and then from a newer image with the same data.
+# Starts a hub from an image, and then from a newer image with the same data, if there is one.
 #
-#   scripts/hub-image-test.sh OLD_IMAGE NEW_IMAGE
+#   scripts/hub-image-test.sh OLD_IMAGE [NEW_IMAGE]
 #
 # It uses the settings of hub/container/compose.yaml that limit what the hub may do.
 set -euo pipefail
 
 old="$1"
-new="$2"
+new="${2:-}"
 name=headroom-hub-test
 port=18750
 folder="$(mktemp -d)"
@@ -58,6 +58,10 @@ start "$old"
 before="$(hello)" || fail "The hub does not answer."
 echo "The hub answers: $before"
 stop
+if [ -z "$new" ]; then
+  echo "The image starts and stops cleanly."
+  exit
+fi
 
 start "$new"
 docker logs "$name" 2>&1 | grep -q "is installed" || fail "The newer server was not installed."

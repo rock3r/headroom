@@ -42,11 +42,12 @@ docker save headroom-hub | ssh YOUR_SERVER docker load
 4. Make a file with the name `.env`:
 
    ```text
+   HUB_IMAGE=headroom-hub
    HUB_ADDRESS=192.168.1.20
    HUB_USER=1000:1000
    ```
 
-   `HUB_ADDRESS` is the address of this computer in your network. The hub answers only there. `HUB_USER` is your own user and group. `id -u` and `id -g` show them. If you also open the hub with a name, add it, for example `HUB_NAMES=hub.local`.
+   `HUB_IMAGE` is the image that you built. `HUB_ADDRESS` is the address of this computer in your network. The hub answers only there. `HUB_USER` is your own user and group. `id -u` and `id -g` show them. If you also open the hub with a name, add it, for example `HUB_NAMES=hub.local`.
 5. Start the hub and read its log:
 
    ```bash
