@@ -1,23 +1,38 @@
 package dev.sebastiano.headroom.hub.server
 
+import io.ktor.server.application.Application
 import java.io.IOException
 import java.time.InstantSource
 import java.util.Properties
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import org.slf4j.LoggerFactory
 
 private val log = LoggerFactory.getLogger("dev.sebastiano.headroom.hub")
 
-/** A running hub. */
+/**
+ * A hub with its data open. It is closed to everybody else until [open]: it has no port, and it
+ * calls no provider.
+ */
 internal class Hub
 private constructor(
     val identity: HubIdentity,
-    val port: Int,
+    private val version: String,
+    private val config: HubConfig,
     private val access: DashboardAccess,
-    private val parts: List<AutoCloseable>,
+    private val accounts: HubAccounts,
+    private val links: LinkLog,
+    private val reset: PasswordReset,
+    private val module: Application.() -> Unit,
+    private val parts: MutableList<AutoCloseable>,
 ) : AutoCloseable {
+    val port: Int
+        get() = links.port
+
     /** The code for the first setup, or null when that is done. */
     val setupCode: String?
         get() = access.setupCode?.text
@@ -26,13 +41,64 @@ private constructor(
     val resetCode: String?
         get() = access.resetCode?.text
 
+    /**
+     * Proves that this version can use its data and answer. The hub stays closed.
+     *
+     * @throws HubStartException if it cannot.
+     */
+    suspend fun test() {
+        withTimeoutOrNull(TEST_LIMIT) { accounts.all.first() }
+            ?: throw HubStartException("The hub cannot read its accounts.")
+        testAnswers(identity, module)
+    }
+
+    /** Opens the port, and starts to sync the accounts. */
+    fun open() {
+        val server = hubServer(identity, config.host, config.port, module)
+        parts += AutoCloseable { server.stop() }
+        try {
+            server.start(wait = false)
+        } catch (error: IOException) {
+            throw HubStartException(
+                "The hub cannot listen on ${config.host}, port ${config.port}. " +
+                    "Another program may use the port.",
+                error,
+            )
+        }
+        links.port = runBlocking { server.engine.resolvedConnectors().first().port }
+        log.info("Headroom Hub $version is ready on port $port.")
+        log.info("SHA-256 fingerprint of its certificate: ${identity.fingerprint}")
+        access.setupCode?.let { links.write(LogLink.Setup, it) }
+        reset.look()
+        accounts.start()
+    }
+
     /** Stops the server first and lets go of the folder last. */
     override fun close() {
         parts.asReversed().forEach { it.close() }
     }
 
     companion object {
+        private val TEST_LIMIT = 30.seconds
+
+        /** A hub that is open at once. */
         suspend fun start(
+            config: HubConfig,
+            hubVersion: String = readHubVersion(),
+            clock: InstantSource = InstantSource.system(),
+            providers: ProviderAccess = ProviderAccess.real(),
+        ): Hub {
+            val hub = prepare(config, hubVersion, clock, providers)
+            try {
+                hub.open()
+            } catch (@Suppress("TooGenericExceptionCaught") error: Throwable) {
+                hub.close()
+                throw error
+            }
+            return hub
+        }
+
+        suspend fun prepare(
             config: HubConfig,
             hubVersion: String = readHubVersion(),
             clock: InstantSource = InstantSource.system(),
@@ -85,39 +151,26 @@ private constructor(
                         reset::install,
                     )
                 val dashboard = Dashboard(about, access, guard, accounts, devices, parts)
-                val server =
-                    hubServer(identity, config.host, config.port) {
-                        hubModule(
-                            about,
-                            dashboard,
-                            listOf(
-                                DeviceApi(pairing)::install,
-                                live::install,
-                                ResetApi(pairing.known, accounts)::install,
-                                MoveApi(pairing.known, accounts.moves)::install,
-                                SignInApi(pairing.known, accounts, signIns)::install,
-                            ),
-                        )
-                    }
-                opened += AutoCloseable { server.stop() }
-                opened += feed
-                try {
-                    server.start(wait = false)
-                } catch (error: IOException) {
-                    throw HubStartException(
-                        "The hub cannot listen on ${config.host}, port ${config.port}. " +
-                            "Another program may use the port.",
-                        error,
+                val apis =
+                    listOf(
+                        DeviceApi(pairing)::install,
+                        live::install,
+                        ResetApi(pairing.known, accounts)::install,
+                        MoveApi(pairing.known, accounts.moves)::install,
+                        SignInApi(pairing.known, accounts, signIns)::install,
                     )
-                }
-                val port = server.engine.resolvedConnectors().first().port
-                log.info("Headroom Hub $hubVersion is ready on port $port.")
-                log.info("SHA-256 fingerprint of its certificate: ${identity.fingerprint}")
-                links.port = port
-                access.setupCode?.let { links.write(LogLink.Setup, it) }
-                reset.look()
-                accounts.start()
-                return Hub(identity, port, access, opened)
+                opened += feed
+                return Hub(
+                    identity,
+                    hubVersion,
+                    config,
+                    access,
+                    accounts,
+                    links,
+                    reset,
+                    { hubModule(about, dashboard, apis) },
+                    opened,
+                )
             } catch (@Suppress("TooGenericExceptionCaught") error: Throwable) {
                 // Whatever went wrong, the folder must be free for the next start.
                 opened.asReversed().forEach { it.close() }

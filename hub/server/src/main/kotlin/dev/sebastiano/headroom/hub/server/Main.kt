@@ -5,14 +5,26 @@ import kotlinx.coroutines.runBlocking
 import org.slf4j.LoggerFactory
 
 public fun main() {
-    val hub =
-        try {
-            runBlocking { Hub.start(HubConfig.from(System.getenv())) }
-        } catch (error: HubStartException) {
-            LoggerFactory.getLogger("dev.sebastiano.headroom.hub").error(error.message)
-            exitProcess(1)
+    val launcher = LauncherPipe.from(System.getenv())
+    try {
+        val hub = runBlocking { Hub.prepare(HubConfig.from(System.getenv())) }
+        // Also after a failure below.
+        Runtime.getRuntime().addShutdownHook(Thread(hub::close))
+        launcher?.awaitStart()?.let { proof ->
+            runBlocking { hub.test() }
+            launcher.tested(proof)
+            launcher.awaitOpen()
         }
-    Runtime.getRuntime().addShutdownHook(Thread(hub::close))
-    // The server's own threads do not keep the program alive.
-    Thread.currentThread().join()
+        hub.open()
+    } catch (error: HubStartException) {
+        LoggerFactory.getLogger("dev.sebastiano.headroom.hub").error(error.message)
+        exitProcess(1)
+    }
+    if (launcher == null) {
+        // The server's own threads do not keep the program alive.
+        Thread.currentThread().join()
+    } else {
+        launcher.awaitFinish()
+        exitProcess(0)
+    }
 }
