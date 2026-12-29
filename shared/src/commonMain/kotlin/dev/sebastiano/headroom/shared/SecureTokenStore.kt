@@ -15,6 +15,12 @@ import kotlinx.io.IOException
 public interface SecureValueStore {
     public fun read(key: String): String?
 
+    /**
+     * Whether there is a value that [read] cannot give, for example because the user or the system
+     * refused it. The user is waiting for the answer, so this may ask them again.
+     */
+    public fun isUnreadable(key: String): Boolean
+
     /** @return false when the value could not be stored. */
     public fun write(key: String, value: String): Boolean
 
@@ -32,6 +38,21 @@ public class SecureTokenStore(private val values: SecureValueStore) : TokenStore
 
     override suspend fun load(accountId: String): StoredCredential? = mutex.withLock {
         read(accountId)
+    }
+
+    /**
+     * As [load], for an account that is about to be given away.
+     *
+     * @throws IOException when there is a credential, and it cannot be read.
+     */
+    internal suspend fun loadForSure(accountId: String): StoredCredential? = mutex.withLock {
+        val key = credentialKey(accountId)
+        val isRefused = values.isUnreadable(key)
+        read(accountId).also {
+            if (isRefused || it == null && values.read(key) != null) {
+                throw IOException("Could not read the sign-in from the keychain")
+            }
+        }
     }
 
     override suspend fun save(

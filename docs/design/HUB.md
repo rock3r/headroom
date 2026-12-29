@@ -422,7 +422,9 @@ sequenceDiagram
 - **Before "commit pending"** the app never sent a commit. The user can cancel, also when the hub cannot be reached. The app first saves that this move ID is finished and can never be committed. Then it opens the gate.
 - **After "commit pending"** a timeout proves nothing. The app opens the gate only if the hub says `aborted`.
 - If the hub is lost after "commit pending", nobody can know who owns the sign-ins. The app offers to wait, or to delete them and sign in again. It never uses the old ones.
-- After such a new sign-in the hub may still be running and using resets for the same subscription. So the app remembers the accounts of that move, and uses no resets for them until the hub answers, or the user confirms that the hub is switched off for good.
+- After such a new sign-in the hub may still be running and using resets for the same subscription. So the app remembers the providers of that move, and uses none of their resets until the hub answers, or the user confirms that the hub is switched off for good. It cannot tell the accounts of one provider apart after a new sign-in.
+- If the app stops before "commit pending", the move is cancelled at the next start. If it stops later, it asks the hub again.
+- If the app cannot read its own record of a move, it keeps the gate closed, because the accounts may be the hub's.
 - The hub deletes a prepared move after 24 hours, with its sign-ins. A later commit gets `aborted`.
 - The app saves "cleanup pending" together with "hub", and removes it only when all old sign-ins and accounts are gone. It tries again at each start. This mark also stays when the user leaves the hub, and the gate stays closed until then.
 
@@ -570,7 +572,7 @@ The certificate check also runs from the Mac app's real network code. CI runs th
 4. Pairing, leaving, `:hub:client`, and the Hub page in the Mac app. Done.
 5. Provider sign-in through the hub, syncing and live state. Done.
 6. Resets and automatic use. **From here the owner can use the hub**, with a container built from source.
-7. Moving accounts. The hub's side is done. Next are the shared code of the apps, and then the screens of the Mac app.
+7. Moving accounts. The hub's side and the shared code of the apps are done. Next are the screens of the Mac app.
 8. Packages, signed updates and rollback.
 
 After step 6 there is no move yet. The owner finishes or closes each open attempt on every Mac. The app shows when nothing is open. The owner then signs in to each account on the hub, and connects every Mac, so that the accounts there [wait](#before-the-move-exists). Only then does the owner turn on automatic use on the hub. A new sign-in does not make a second subscription, so a Mac that is not connected and still uses resets by itself would compete with the hub.

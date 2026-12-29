@@ -1,5 +1,6 @@
 plugins {
     alias(libs.plugins.headroom.kmp.library)
+    alias(libs.plugins.kotlin.serialization)
     // Collects the licence of every library HeadroomKit is built with, for the iOS app's licences
     // screen: `exportLibraryDefinitions` writes them to build/generated/aboutLibraries.
     alias(libs.plugins.aboutlibraries)

@@ -8,6 +8,7 @@ import dev.sebastiano.headroom.hub.protocol.HubDevicePaths
 import dev.sebastiano.headroom.hub.protocol.HubHello
 import dev.sebastiano.headroom.hub.protocol.HubJson
 import dev.sebastiano.headroom.hub.protocol.HubLivePaths
+import dev.sebastiano.headroom.hub.protocol.HubMovePaths
 import dev.sebastiano.headroom.hub.protocol.HubNoticePaths
 import dev.sebastiano.headroom.hub.protocol.HubProtocol
 import dev.sebastiano.headroom.hub.protocol.HubResetPaths
@@ -15,6 +16,7 @@ import dev.sebastiano.headroom.hub.protocol.HubSignInPaths
 import dev.sebastiano.headroom.hub.protocol.LiveHistory
 import dev.sebastiano.headroom.hub.protocol.LiveNotices
 import dev.sebastiano.headroom.hub.protocol.LiveState
+import dev.sebastiano.headroom.hub.protocol.MoveRefusal
 import dev.sebastiano.headroom.hub.protocol.NumberAnswer
 import dev.sebastiano.headroom.hub.protocol.NumberRequest
 import dev.sebastiano.headroom.hub.protocol.PairAnswer
@@ -49,11 +51,14 @@ import io.ktor.utils.io.readLine
 import kotlin.concurrent.Volatile
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.withContext
 import kotlinx.io.IOException
 import kotlinx.serialization.SerializationException
 
@@ -68,6 +73,7 @@ public class NetworkHubConnector : HubConnector {
 /** @param open makes the client. It calls its first argument for a wrong certificate. */
 internal class NetworkHubConnection(
     override val address: HubAddress,
+    private val compute: CoroutineDispatcher = Dispatchers.Default,
     open: (onOtherCertificate: () -> Unit, configure: HttpClientConfig<*>.() -> Unit) -> HttpClient,
 ) : HubConnection {
     @Volatile private var sawOtherCertificate = false
@@ -212,6 +218,33 @@ internal class NetworkHubConnection(
         }
     }
 
+    override suspend fun move(
+        token: String,
+        request: HubMoveRequest,
+    ): HubAnswer<HubMoveAnswer> = guarded {
+        // A year of history is much to write, and this can be the thread of the screen.
+        val content =
+            (request as? HubMoveRequest.Prepare)?.let {
+                withContext(compute) { HubJson.encodeToString(it.content) }
+            }
+        val response =
+            http.request("https://$address") {
+                bearerAuth(token)
+                // The history of a year is long, and the hub writes it all at once.
+                timeout { requestTimeoutMillis = moveTimeout.inWholeMilliseconds }
+                describe(request, content)
+            }
+        when (response.status) {
+            HttpStatusCode.Conflict -> {
+                val refusal = HubJson.decodeFromString<MoveRefusal>(response.bodyAsText())
+                HubAnswer.Ok(HubMoveAnswer.Refused(refusal))
+            }
+            HttpStatusCode.NotFound -> HubAnswer.Ok(HubMoveAnswer.NotThere)
+            HttpStatusCode.Forbidden -> HubAnswer.NotAHub
+            else -> answer(response) { HubMoveAnswer.Is(HubJson.decodeFromString(it)) }
+        }
+    }
+
     override suspend fun notices(token: String, after: Long): HubAnswer<LiveNotices> =
         call(
             HttpMethod.Get,
@@ -273,27 +306,51 @@ internal class NetworkHubConnection(
         }
     }
 
-    private suspend fun <T> answer(response: HttpResponse, read: (String) -> T): HubAnswer<T> {
-        val text = response.bodyAsText()
-        return when (response.status) {
-            HttpStatusCode.OK,
-            HttpStatusCode.NoContent -> HubAnswer.Ok(read(text))
-            HttpStatusCode.Unauthorized -> HubAnswer.UnknownDevice
-            HttpStatusCode.Forbidden ->
-                HubAnswer.CodeRefused(HubJson.decodeFromString<PairRefused>(text).reason)
-            else -> HubAnswer.NotAHub
-        }
-    }
-
     private val noAnswer: HubAnswer<Nothing>
         get() = if (sawOtherCertificate) HubAnswer.OtherCertificate else HubAnswer.Unreachable
 
     private companion object {
         val timeout = 10.seconds
         val providerTimeout = 60.seconds
+        val moveTimeout = 120.seconds
 
         /** Three signs of life did not come. */
         val longestSilence = (HubLivePaths.SECONDS_BETWEEN_SIGNS * 3).seconds
+    }
+}
+
+private suspend fun <T> answer(response: HttpResponse, read: (String) -> T): HubAnswer<T> {
+    val text = response.bodyAsText()
+    return when (response.status) {
+        HttpStatusCode.OK,
+        HttpStatusCode.NoContent -> HubAnswer.Ok(read(text))
+        HttpStatusCode.Unauthorized -> HubAnswer.UnknownDevice
+        HttpStatusCode.Forbidden ->
+            HubAnswer.CodeRefused(HubJson.decodeFromString<PairRefused>(text).reason)
+        else -> HubAnswer.NotAHub
+    }
+}
+
+private fun HttpRequestBuilder.describe(request: HubMoveRequest, content: String?) {
+    when (request) {
+        is HubMoveRequest.Prepare -> {
+            method = HttpMethod.Put
+            url.encodedPath = HubMovePaths.move(request.id)
+            contentType(ContentType.Application.Json)
+            setBody(content.orEmpty())
+        }
+        is HubMoveRequest.Look -> {
+            method = HttpMethod.Get
+            url.encodedPath = HubMovePaths.move(request.id)
+        }
+        is HubMoveRequest.Commit -> {
+            method = HttpMethod.Post
+            url.encodedPath = HubMovePaths.commit(request.id)
+        }
+        is HubMoveRequest.Abort -> {
+            method = HttpMethod.Post
+            url.encodedPath = HubMovePaths.abort(request.id)
+        }
     }
 }
 

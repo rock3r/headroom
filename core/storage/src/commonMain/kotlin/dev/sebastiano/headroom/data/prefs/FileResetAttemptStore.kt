@@ -23,6 +23,13 @@ public class FileResetAttemptStore(
             emptyList()
         }
 
+    /** @throws IOException when [load] would leave out what it cannot read. */
+    public fun checkReadable() {
+        if (!fileSystem.exists(path)) return
+        val text = fileSystem.read(path) { readUtf8() }
+        if (!ResetAttemptsCodec.canDecode(text)) throw IOException("$path is damaged")
+    }
+
     override fun save(attempts: List<ResetAttempt>): Boolean =
         try {
             path.parent?.let(fileSystem::createDirectories)

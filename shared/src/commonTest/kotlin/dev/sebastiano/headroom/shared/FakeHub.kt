@@ -3,6 +3,8 @@ package dev.sebastiano.headroom.shared
 import dev.sebastiano.headroom.hub.client.HubAnswer
 import dev.sebastiano.headroom.hub.client.HubConnection
 import dev.sebastiano.headroom.hub.client.HubConnector
+import dev.sebastiano.headroom.hub.client.HubMoveAnswer
+import dev.sebastiano.headroom.hub.client.HubMoveRequest
 import dev.sebastiano.headroom.hub.client.HubRequest
 import dev.sebastiano.headroom.hub.client.HubResetAnswer
 import dev.sebastiano.headroom.hub.client.HubResetRequest
@@ -40,6 +42,10 @@ internal class FakeHub : HubConnector {
 
     /** What the hub does with a request about a reset. */
     var onReset: suspend (HubResetRequest) -> HubAnswer<HubResetAnswer> = { HubAnswer.Unreachable }
+    val moveRequests = mutableListOf<HubMoveRequest>()
+
+    /** What the hub does with a step of a move. */
+    var onMove: suspend (HubMoveRequest) -> HubAnswer<HubMoveAnswer> = { HubAnswer.Unreachable }
     var notices = LiveNotices(emptyList())
     val noticesAfter = mutableListOf<Long>()
     var history = LiveHistory(emptyList())
@@ -92,6 +98,14 @@ internal class FakeHub : HubConnector {
             ): HubAnswer<HubResetAnswer> {
                 resetRequests += request
                 return onReset(request)
+            }
+
+            override suspend fun move(
+                token: String,
+                request: HubMoveRequest,
+            ): HubAnswer<HubMoveAnswer> {
+                moveRequests += request
+                return onMove(request)
             }
 
             override suspend fun notices(token: String, after: Long): HubAnswer<LiveNotices> {

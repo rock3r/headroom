@@ -34,6 +34,8 @@ final class SignInVault: NSObject, SecureValueStore, @unchecked Sendable {
     /// Held while macOS asks, so that everything else waits for the same answer.
     private let lock = NSLock()
     private var contents = Contents.unread
+    /// The old items that Headroom may not read.
+    private var refused: Set<String> = []
 
     init(_ keychain: any KeychainItems = LoginKeychain()) {
         self.keychain = keychain
@@ -48,12 +50,29 @@ final class SignInVault: NSObject, SecureValueStore, @unchecked Sendable {
         }
     }
 
+    /// The user is waiting for the answer, so it is worth asking again after a no.
+    func isUnreadable(key: String) -> Bool {
+        lock.withLock {
+            if case let .known(values) = contents, values[key] != nil || !refused.contains(key) { return false }
+            contents = load()
+            guard case let .known(values) = contents else { return true }
+            return values[key] == nil && refused.contains(key)
+        }
+    }
+
     func write(key: String, value: String) -> Bool {
         change { $0[key] = value }
     }
 
     func delete(key: String) -> Bool {
-        change { $0[key] = nil }
+        guard change({ $0[key] = nil }) else { return false }
+        // Otherwise the old item would come back at the next start.
+        return lock.withLock {
+            guard refused.contains(key) else { return true }
+            guard keychain.delete(key: key) else { return false }
+            refused.remove(key)
+            return true
+        }
     }
 
     private func change(_ edit: (inout [String: String]) -> Void) -> Bool {
@@ -86,13 +105,17 @@ final class SignInVault: NSObject, SecureValueStore, @unchecked Sendable {
     /// Early builds kept each sign-in in an item of its own. Those move here, and one that cannot be
     /// read stays for the next time.
     private func withOldItems(_ values: [String: String]) -> [String: String] {
+        refused = []
         let keys = keychain.keys().filter { $0 != Self.item }
         guard !keys.isEmpty else { return values }
         var all = values
         var moved: [String] = []
         for key in keys {
             if all[key] == nil {
-                guard case let .value(value) = keychain.answer(for: key) else { continue }
+                guard case let .value(value) = keychain.answer(for: key) else {
+                    refused.insert(key)
+                    continue
+                }
                 all[key] = value
             }
             moved.append(key)

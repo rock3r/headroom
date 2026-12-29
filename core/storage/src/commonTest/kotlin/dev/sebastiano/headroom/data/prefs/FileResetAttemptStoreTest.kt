@@ -9,11 +9,13 @@ import dev.sebastiano.headroom.model.ResetTarget
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 import okio.FileSystem
+import okio.IOException
 
 class FileResetAttemptStoreTest {
     private val folder = TestDirectory()
@@ -77,5 +79,17 @@ class FileResetAttemptStoreTest {
         FileSystem.SYSTEM.write(notAFolder) { writeUtf8("") }
 
         assertFalse(FileResetAttemptStore(notAFolder / "attempts.json").save(emptyList()))
+    }
+
+    @Test
+    fun `whoever needs all attempts hears that some cannot be read`() {
+        val file = folder.path / "attempts.json"
+        val store = FileResetAttemptStore(file)
+        store.checkReadable()
+        store.save(listOf(ResetAttempt("a", "pool", "key", at, target = null)))
+        store.checkReadable()
+
+        FileSystem.SYSTEM.write(file) { writeUtf8("not json") }
+        assertFailsWith<IOException> { store.checkReadable() }
     }
 }

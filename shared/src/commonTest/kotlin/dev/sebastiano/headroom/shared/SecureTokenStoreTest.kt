@@ -63,7 +63,12 @@ internal class MemorySecureValueStore : SecureValueStore {
     val entries = mutableMapOf<String, String>()
     var refuseWrites = false
 
-    override fun read(key: String): String? = entries[key]
+    /** The keys that the user does not allow. */
+    val refused = mutableSetOf<String>()
+
+    override fun read(key: String): String? = entries[key].takeIf { key !in refused }
+
+    override fun isUnreadable(key: String): Boolean = key in entries && key in refused
 
     override fun write(key: String, value: String): Boolean {
         if (refuseWrites) return false

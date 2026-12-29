@@ -740,6 +740,7 @@ internal class MemoryAccountsRepository : AccountsRepository {
     /** What storage holds when [accounts] has not published it yet, as Room does at first. */
     var stored: List<AccountState>? = null
     var readGate: CompletableDeferred<Unit>? = null
+    var refreshGate: CompletableDeferred<Unit>? = null
 
     override suspend fun current(): List<AccountState> {
         readGate?.await()
@@ -776,6 +777,7 @@ internal class MemoryAccountsRepository : AccountsRepository {
 
     override suspend fun refresh(accountId: String?) {
         refreshes += accountId
+        refreshGate?.await()
     }
 
     /** How many times a history flow was collected. */

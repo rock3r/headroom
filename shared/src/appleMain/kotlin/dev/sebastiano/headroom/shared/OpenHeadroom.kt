@@ -54,6 +54,8 @@ private fun openHeadroom(
         storage.accounts(fetcher::fetch, Clock.System::now, scope) {
             storage.settings.settings.first().historyRetention
         }
+    val attemptStore = FileResetAttemptStore(directory.toPath() / "reset-attempts.json")
+    val attempts = ResetAttempts(store = attemptStore)
     val parts =
         HeadroomParts(
             repository = repository,
@@ -68,15 +70,13 @@ private fun openHeadroom(
                     accounts = { repository.current() },
                     fetcher = fetcher,
                     clients = clients,
-                    attempts =
-                        ResetAttempts(
-                            store =
-                                FileResetAttemptStore(directory.toPath() / "reset-attempts.json"),
-                        ),
+                    attempts = attempts,
                 ),
             quotaFetchers = fetchers,
             startZCode = { AuthSignInSteps(authMethods).startZCode() },
             startCursor = { AuthSignInSteps(authMethods).startCursor() },
+            records = StoredRecords(tokenStore, storage, attemptStore, attempts),
+            moveStore = FileMoveStore(directory.toPath() / "move.json"),
             openHub = {
                 HubLink(
                     NetworkHubConnector(),

@@ -34,6 +34,7 @@ internal class Sources(
     private val zone: () -> TimeZone,
     private val settings: SettingsRepository = InMemorySettingsRepository(),
     private val hub: HubAccounts? = null,
+    val moves: MoveKeeper = MoveKeeper(),
 ) {
     private val demo = FakeQuotaRepository(clock)
 
@@ -50,7 +51,12 @@ internal class Sources(
         (hub?.isOnFlow ?: flowOf(false)).flatMapLatest { isHub ->
             if (hub != null && isHub) hub.accounts.map { Shown(it, Origin.Hub) }
             else
-                combine(own.loadedAccounts(), demo.accounts) { ownAccounts, demoAccounts ->
+                combine(
+                    own.loadedAccounts(),
+                    demo.accounts,
+                    moves.current,
+                ) { allAccounts, demoAccounts, move ->
+                    val ownAccounts = allAccounts.without(move?.removing.orEmpty())
                     if (ownAccounts.isEmpty()) Shown(demoAccounts, Origin.Demo)
                     else Shown(ownAccounts, Origin.Own)
                 }
