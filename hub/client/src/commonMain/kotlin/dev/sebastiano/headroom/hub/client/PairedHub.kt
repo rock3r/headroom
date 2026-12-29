@@ -1,6 +1,7 @@
 package dev.sebastiano.headroom.hub.client
 
 import dev.sebastiano.headroom.hub.protocol.HubAddress
+import dev.sebastiano.headroom.hub.protocol.HubUpdate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -39,7 +40,15 @@ internal class PairedHub(private val memory: HubMemory) {
 }
 
 /** How a hub was when the app looked. @property version null when the app did not learn it. */
-internal class Checked(val health: HubHealth, val version: String? = null)
+internal class Checked(
+    val health: HubHealth,
+    val version: String? = null,
+    val update: SeenUpdate? = null,
+    val notice: HubNotice? = null,
+)
+
+/** What the hub said about its update. @property update null when it cannot update itself. */
+internal class SeenUpdate(val update: HubUpdate?)
 
 /** Asks the hub if all is well. */
 internal suspend fun HubConnector.checkOn(paired: PairedHub): Checked {
@@ -47,11 +56,28 @@ internal suspend fun HubConnector.checkOn(paired: PairedHub): Checked {
     val found =
         when (val found = find(hub.addresses, hub.fingerprint, hub.hubId)) {
             is Found.Hub -> found
-            is Found.Nothing -> return Checked(found.reason.toHealth(), found.version)
+            is Found.Nothing -> return checked(found, hub)
         }
-    val answer = found.connection.use { it.device(hub.token) }
-    if (answer is HubAnswer.Ok) paired.reached(found.connection.address, found.version)
-    return Checked(answer.toHealth())
+    return found.connection.use { connection ->
+        val answer = connection.device(hub.token)
+        if (answer !is HubAnswer.Ok) return Checked(answer.toHealth())
+        paired.reached(connection.address, found.version)
+        Checked(HubHealth.Fine, update = connection.seenUpdate(hub.token, found.canUpdate))
+    }
+}
+
+/** An old hub gets the token too, but only to say how its update is. */
+private suspend fun HubConnector.checked(found: Found.Nothing, hub: SavedHub): Checked {
+    val old = found.old ?: return Checked(found.reason.toHealth())
+    val update =
+        connect(old.address, hub.fingerprint).use { it.seenUpdate(hub.token, old.canUpdate) }
+    return Checked(found.reason.toHealth(), old.version, update)
+}
+
+private suspend fun HubConnection.seenUpdate(token: String, canUpdate: Boolean): SeenUpdate? {
+    if (!canUpdate) return SeenUpdate(null)
+    val answer = update(token, start = false)
+    return (answer as? HubAnswer.Ok)?.let { SeenUpdate(it.value) }
 }
 
 /** For the answers to a request with the device token. */

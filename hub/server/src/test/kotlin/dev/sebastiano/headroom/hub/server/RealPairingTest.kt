@@ -8,13 +8,16 @@ import dev.sebastiano.headroom.hub.client.HubMemory
 import dev.sebastiano.headroom.hub.client.HubRequest
 import dev.sebastiano.headroom.hub.client.HubState
 import dev.sebastiano.headroom.hub.client.HubStateKeeper
+import dev.sebastiano.headroom.hub.client.HubUpdating
 import dev.sebastiano.headroom.hub.client.NetworkHubConnector
+import dev.sebastiano.headroom.hub.protocol.HubUpdateState
 import dev.sebastiano.headroom.hub.protocol.LiveError
 import dev.sebastiano.headroom.hub.protocol.LiveState
 import dev.sebastiano.headroom.hub.protocol.SettingsChange
 import dev.sebastiano.headroom.model.QuotaErrorKind
 import java.nio.file.Path
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -105,6 +108,37 @@ class RealPairingTest {
             }
         }
     }
+
+    @Test
+    fun `an app starts an update of the hub and hears that it failed`() =
+        withHub(temp, updater = Updater(FakeReleases()) {}) { hub ->
+            val owner = Owner(hub, HubClient(hub.port).setUp(hub))
+            runBlocking {
+                hub.updates.look()
+                val work = Job()
+                val scope = CoroutineScope(coroutineContext + work)
+                val app = HubController(NetworkHubConnector(), TextMemory(), scope)
+                val updating = HubUpdating(NetworkHubConnector(), app, scope)
+                suspend fun await(state: HubUpdateState) =
+                    withTimeout(20.seconds) {
+                        app.state.first { (it as? HubState.Connected)?.update?.state == state }
+                    }
+                        as HubState.Connected
+                app.open(owner.newLink().text)
+                app.confirm("Studio")
+                app.awaitState<HubState.EnterNumber>()
+                app.enter(owner.number())
+                assertEquals("1.8.0", await(HubUpdateState.Idle).update?.targetVersion)
+
+                updating.start()
+                await(HubUpdateState.Waiting)
+                hub.updates.refused("Not this one.")
+                val failed = await(HubUpdateState.Failed)
+                assertContains(failed.update?.message.orEmpty(), "Not this one.")
+                assertNull(failed.notice)
+                work.cancel()
+            }
+        }
 
     private suspend fun HubLive.next(fits: (LiveState) -> Boolean): LiveState =
         withTimeout(20.seconds) {

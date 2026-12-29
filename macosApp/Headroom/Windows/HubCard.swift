@@ -3,7 +3,7 @@ import SwiftUI
 
 /// What a button does about a hub that is in trouble.
 enum HubAction: Equatable {
-    case tryAgain, newLink, openDashboard, update, openLocalNetwork, leave, forget, giveUp, hubIsOff
+    case tryAgain, newLink, openDashboard, update, updateHub, openLocalNetwork, leave, forget, giveUp, hubIsOff
 
     var title: LocalizedStringKey {
         switch self {
@@ -11,6 +11,7 @@ enum HubAction: Equatable {
         case .newLink: "Use a New Link"
         case .openDashboard: "Open Dashboard"
         case .update: "Check for Updates…"
+        case .updateHub: "Update Hub"
         case .openLocalNetwork: "Open Local Network Settings"
         case .leave: "Leave Hub…"
         case .forget: "Forget This Hub"
@@ -78,11 +79,11 @@ struct HubTrouble {
     }
 
     /// What is wrong with the hub that this Mac is connected to, or nil.
-    static func health(_ health: HubHealth, hubVersion: String, obstacle: HubObstacle?, canUpdate: Bool) -> HubTrouble? {
+    static func health(_ health: HubHealth, hubVersion: String, obstacle: HubObstacle?, canUpdate: Bool, newVersion: String? = nil) -> HubTrouble? {
         switch health {
         case .othercertificate: otherCertificate("It shows another certificate than before.", quiet: .leave)
         case .otherhub: otherHub("This is not the hub that you connected to.", quiet: .leave)
-        case .hubtooold: hubTooOld(hubVersion, quiet: .leave)
+        case .hubtooold: hubTooOld(hubVersion, newVersion: newVersion, quiet: .leave)
         case .apptooold: appTooOld(canUpdate: canUpdate, quiet: .leave)
         case .removed:
             HubTrouble(tone: .neutral, symbol: "minus.circle", title: "This Mac was removed from the hub",
@@ -107,8 +108,13 @@ struct HubTrouble {
                    main: .newLink, quiet: quiet)
     }
 
-    private static func hubTooOld(_ version: String?, quiet: HubAction) -> HubTrouble {
-        HubTrouble(tone: .caution, title: "Your hub is too old",
+    private static func hubTooOld(_ version: String?, newVersion: String? = nil, quiet: HubAction) -> HubTrouble {
+        if let version, let newVersion {
+            return HubTrouble(tone: .caution, title: "Your hub is too old",
+                              detail: "It has version \(version), and this Headroom needs a newer one. Version \(newVersion) is ready. The hub does not answer for about a minute while it updates.",
+                              main: .updateHub, quiet: quiet)
+        }
+        return HubTrouble(tone: .caution, title: "Your hub is too old",
                    detail: version.map { "It has version \($0), and this Headroom needs a newer one. Update the hub, then try again." }
                        ?? "This Headroom needs a newer hub. Update the hub, then try again.",
                    main: .tryAgain, quiet: quiet)

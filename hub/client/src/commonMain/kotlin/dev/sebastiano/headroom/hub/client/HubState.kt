@@ -1,5 +1,7 @@
 package dev.sebastiano.headroom.hub.client
 
+import dev.sebastiano.headroom.hub.protocol.HubUpdate
+
 /** Where this app stands with a hub. */
 public sealed interface HubState {
     /**
@@ -46,6 +48,9 @@ public sealed interface HubState {
      * The hub has accepted this app. That does not mean that it answers now: see [health].
      *
      * @property checkedAt when [health] was true, in seconds since 1970, or null.
+     * @property update how far the hub is with updating itself, as the app heard it last. Idle with
+     *   a target version means that the version is ready. Null when the hub cannot update itself,
+     *   or when it has not said yet.
      */
     public data class Connected(
         val address: String,
@@ -54,6 +59,7 @@ public sealed interface HubState {
         val checkedAt: Long? = null,
         val isChecking: Boolean = false,
         val notice: HubNotice? = null,
+        val update: HubUpdate? = null,
     ) : HubState
 
     public data object Leaving : HubState
@@ -81,6 +87,9 @@ public enum class HubNotice {
 
     /** The device's safe storage did not let go of the hub. */
     CouldNotForget,
+
+    /** The user wanted to update the hub, but the hub did not say that it began. */
+    UpdateDidNotBegin,
 }
 
 /** Why a pairing ended. */

@@ -2,6 +2,8 @@ package dev.sebastiano.headroom.hub.client
 
 import dev.sebastiano.headroom.hub.protocol.HubAddress
 import dev.sebastiano.headroom.hub.protocol.HubJson
+import dev.sebastiano.headroom.hub.protocol.HubUpdate
+import dev.sebastiano.headroom.hub.protocol.HubUpdateState
 import dev.sebastiano.headroom.hub.protocol.LiveAsk
 import dev.sebastiano.headroom.hub.protocol.LiveAskAnswer
 import dev.sebastiano.headroom.hub.protocol.LiveAttempt
@@ -153,6 +155,35 @@ class NetworkHubConnectionTest {
         val answer = connection.use { it.notices("token", after = 7) }
         assertEquals("/v1/notices?after=7", asked)
         assertEquals(HubAnswer.Ok(LiveNotices(emptyList(), isIncomplete = true)), answer)
+    }
+
+    @Test
+    fun `looking at an update and starting one use the same address`() = runTest {
+        val seen = mutableListOf<String>()
+        val update = HubUpdate(HubUpdateState.Downloading, "1.9.0")
+        val connection = connection { request ->
+            seen += "${request.method.value} ${request.url.encodedPath}"
+            val status =
+                if (request.method == HttpMethod.Post) HttpStatusCode.Accepted
+                else HttpStatusCode.OK
+            respond(HubJson.encodeToString(update), status)
+        }
+        connection.use {
+            assertEquals(HubAnswer.Ok(update), it.update("token", start = false))
+            assertEquals(HubAnswer.Ok(update), it.update("token", start = true))
+        }
+        assertEquals(listOf("GET /update", "POST /update"), seen)
+    }
+
+    @Test
+    fun `a hub says when an update runs already or cannot run`() = runTest {
+        val update = HubUpdate(HubUpdateState.Waiting, "1.9.0")
+        val running = connection {
+            respond(HubJson.encodeToString(update), HttpStatusCode.Conflict)
+        }
+        assertEquals(HubAnswer.Ok(update), running.use { it.update("token", start = true) })
+        val unable = connection { respond("", HttpStatusCode.Forbidden) }
+        assertEquals(HubAnswer.Ok(null), unable.use { it.update("token", start = true) })
     }
 
     private fun connection(

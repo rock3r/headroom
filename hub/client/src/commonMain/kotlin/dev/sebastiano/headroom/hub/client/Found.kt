@@ -11,11 +11,18 @@ import kotlinx.coroutines.launch
 
 internal sealed interface Found {
     /** The caller closes the [connection]. */
-    class Hub(val connection: HubConnection, val version: String) : Found
+    class Hub(
+        val connection: HubConnection,
+        val version: String,
+        val canUpdate: Boolean,
+    ) : Found
 
-    /** @property version of a hub that is too old, or null. */
-    class Nothing(val reason: HubFailure, val version: String? = null) : Found
+    /** @property old the right hub, when it is too old for this app. */
+    class Nothing(val reason: HubFailure, val old: OldHub? = null) : Found
 }
+
+/** It has only the parts that never change, and one of them updates it. */
+internal class OldHub(val address: HubAddress, val version: String, val canUpdate: Boolean)
 
 /**
  * Asks all addresses of a hub at the same time, and returns the first one where the right hub
@@ -29,7 +36,7 @@ internal suspend fun HubConnector.find(
     val connections = addresses.map { connect(it, fingerprint) }
     val failures = arrayOfNulls<HubFailure>(connections.size)
     var right: Found.Hub? = null
-    var oldVersion: String? = null
+    var old: OldHub? = null
     try {
         channelFlow {
             connections.forEachIndexed { index, connection ->
@@ -40,10 +47,12 @@ internal suspend fun HubConnector.find(
                 val failure = failureOf(answer, hubId)
                 failures[index] = failure
                 if (failure == HubFailure.HubTooOld && answer is HubAnswer.Ok) {
-                    oldVersion = answer.value.hubVersion
+                    val hello = answer.value
+                    old = OldHub(connections[index].address, hello.hubVersion, hello.canUpdate)
                 }
                 if (failure == null && answer is HubAnswer.Ok) {
-                    right = Found.Hub(connections[index], answer.value.hubVersion)
+                    right =
+                        with(answer.value) { Found.Hub(connections[index], hubVersion, canUpdate) }
                 }
             }
             .firstOrNull { right != null }
@@ -53,7 +62,7 @@ internal suspend fun HubConnector.find(
     // Something else can answer at one of the addresses. That says more than silence does.
     val known = failures.filterNotNull().filter { it != HubFailure.Unreachable }
     val reason = known.firstOrNull() ?: HubFailure.Unreachable
-    return right ?: Found.Nothing(reason, oldVersion.takeIf { reason == HubFailure.HubTooOld })
+    return right ?: Found.Nothing(reason, old.takeIf { reason == HubFailure.HubTooOld })
 }
 
 private fun failureOf(answer: HubAnswer<HubHello>, hubId: String): HubFailure? =

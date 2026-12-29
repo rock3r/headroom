@@ -129,8 +129,14 @@ final class AppModel {
     /// Why the hub sends nothing, or nil when it does.
     var hubTrouble: HubTrouble? {
         if let trouble = hubMove.flatMap(HubTrouble.move) { return trouble }
-        guard isHub, let state = hubState as? HubStateConnected else { return nil }
+        guard isHub, let state = hubState as? HubStateConnected, !state.isBusyUpdating else { return nil }
         return .health(state.health, hubVersion: state.version, obstacle: nil, canUpdate: false)
+    }
+
+    /// A newer version of the hub that the user can install from here.
+    var newHubVersion: String? {
+        guard isHub, let state = hubState as? HubStateConnected, case let .ready(version) = HubUpdateStage(state) else { return nil }
+        return version
     }
 
     /// A hub that nobody can ask may still use this account's resets, so Headroom does not.

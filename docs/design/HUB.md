@@ -627,7 +627,7 @@ The design review of December 2026 had three more ideas that need later steps:
 
 - **The hub's state in the Mac's panel.** Done with step 5. The panel shows the accounts of the hub, and says when the hub does not answer.
 - **One link that sets up a new hub and connects the Mac.** This waits for step 8. A user first meets a new hub when there are packages to install.
-- **A notice about a new version of the hub.** The dashboard has it. The Mac app gets it later in step 8.
+- **A notice about a new version of the hub.** The dashboard and the Mac app have it. The Mac app asks the hub every six hours. It shows the notice in the panel and on the Hub page of Settings, and can start the update there. While an update runs, a hub that does not answer is no trouble for the first 10 minutes.
 
 Nobody else gets the hub before step 8 is done, because an early hub cannot update itself. It says so with `canUpdate: false`. Only a hub that the launcher runs can update itself.
 

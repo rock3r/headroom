@@ -16,13 +16,13 @@ struct HubSettings: View {
         }
         .formStyle(.grouped)
         .fixedSize(horizontal: false, vertical: true)
-        .onAppear { hub.checkQuietly() }
+        .onAppear { hub.check(quietly: true) }
         // The user may come back from the dashboard, or from turning the hub on.
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in hub.checkQuietly() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in hub.check(quietly: true) }
         // The hub can go away, or somebody can remove this Mac, while the user looks at this page.
         .task {
             while (try? await Task.sleep(for: .seconds(15))) != nil {
-                if isOnScreen { hub.checkQuietly() }
+                if isOnScreen { hub.check(quietly: true) }
             }
         }
         .background(WindowReader(window: $window))
@@ -368,7 +368,7 @@ private struct HubConnected: View {
                 HubStart(hub: hub) { takesLink = false }
             } else if isMoving, let move = model.hubMove, move.canStart {
                 HubMoveChoice(accounts: move.waiting) { isMoving = false }
-            } else if let trouble {
+            } else if let trouble, !state.isBusyUpdating {
                 HubCard(trouble: trouble, address: state.address, isBusy: state.isChecking, action: act)
             } else {
                 overview
@@ -391,6 +391,9 @@ private struct HubConnected: View {
         if state.notice == .alreadyconnected {
             warning("This Mac has a hub already. Leave it before you use another link.")
         }
+        if state.notice == .updatedidnotbegin {
+            warning("The hub did not say that it began the update. Try again.")
+        }
         if state.notice == .couldnotforget {
             warning("Headroom could not remove the hub from the Keychain. Unlock your Keychain and leave again.")
         }
@@ -399,7 +402,8 @@ private struct HubConnected: View {
     private var waiting: [WaitingAccountUi] { model.hubMove?.waiting ?? [] }
 
     private var trouble: HubTrouble? {
-        .health(state.health, hubVersion: state.version, obstacle: obstacle, canUpdate: updates != nil)
+        .health(state.health, hubVersion: state.version, obstacle: obstacle, canUpdate: updates != nil,
+                newVersion: HubUpdateStage(state).offered)
     }
 
     private func warning(_ text: LocalizedStringKey) -> some View {
@@ -408,14 +412,20 @@ private struct HubConnected: View {
             .fixedSize(horizontal: false, vertical: true)
     }
 
+    private var status: LocalizedStringKey {
+        if state.isBusyUpdating { return "Updating" }
+        return state.health == .fine ? "Connected" : "Asking the hub"
+    }
+
     private func act(_ action: HubAction) {
         switch action {
-        case .tryAgain: hub.check()
+        case .tryAgain: hub.check(quietly: false)
         case .newLink: takesLink = true
         case .leave: asksToLeave = true
         // The hub has forgotten this Mac already, so there is nothing to lose.
         case .forget: hub.leave()
         case .update: updates?.check()
+        case .updateHub: hub.startUpdate()
         default: break
         }
     }
@@ -424,7 +434,7 @@ private struct HubConnected: View {
     private var overview: some View {
         Section {
             LabeledContent {
-                Button(action: hub.check) {
+                Button { hub.check(quietly: false) } label: {
                     ZStack {
                         Image(systemName: "arrow.clockwise").opacity(state.isChecking ? 0 : 1)
                         if state.isChecking { ProgressView().controlSize(.small) }
@@ -439,7 +449,7 @@ private struct HubConnected: View {
             } label: {
                 Label {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(state.health == .fine ? "Connected" : "Asking the hub")
+                        Text(status)
                         TimelineView(.periodic(from: .now, by: 15)) { context in
                             Text(HubTexts.checked(state.checkedAt.map { Date(epochSeconds: $0.int64Value) }, now: max(context.date, .now)))
                                 .font(.callout)
@@ -460,6 +470,7 @@ private struct HubConnected: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
+        HubUpdateSection(state: state, onUpdate: hub.startUpdate)
         if let move = model.hubMove, !move.waiting.isEmpty {
             HubWaitingAccounts(move: move) { isMoving = true }
         }

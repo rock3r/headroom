@@ -7,6 +7,7 @@ import dev.sebastiano.headroom.hub.client.HubMemory
 import dev.sebastiano.headroom.hub.client.HubRequest
 import dev.sebastiano.headroom.hub.client.HubState
 import dev.sebastiano.headroom.hub.client.HubStateKeeper
+import dev.sebastiano.headroom.hub.client.HubUpdating
 import dev.sebastiano.headroom.hub.client.HubView
 import dev.sebastiano.headroom.hub.protocol.LiveCapability
 import dev.sebastiano.headroom.hub.protocol.PAIRING_DIGITS
@@ -31,6 +32,7 @@ internal constructor(
 ) {
     private val controller = link.controller
     private val live = link.live
+    private val updating = link.updating
 
     /** How long the number from the dashboard is. */
     public val numberDigits: Int = PAIRING_DIGITS
@@ -100,14 +102,17 @@ internal constructor(
         controller.cancel()
     }
 
-    /** Asks the hub if all is well. */
-    public fun check() {
-        controller.check()
+    /** Asks the hub if all is well. When it does so [quietly], it shows only what has changed. */
+    public fun check(quietly: Boolean) {
+        controller.check(quietly)
     }
 
-    /** Asks too, but shows only when something has changed. */
-    public fun checkQuietly() {
-        controller.check(quietly = true)
+    /**
+     * Starts an update of the hub to its newest version. [HubState.Connected.update] says how far
+     * it is.
+     */
+    public fun startUpdate() {
+        updating.start()
     }
 
     /** It does nothing while accounts are on their way to the hub: see [HeadroomMoves]. */
@@ -162,7 +167,11 @@ private fun HubView.toUi(hubId: String): HubLiveUi {
 public data class UnknownAccountUi(val id: String, val providerName: String, val name: String)
 
 /** The connection to a hub, and what comes through it. */
-internal class HubLink(val controller: HubController, val live: HubLive)
+internal class HubLink(
+    val controller: HubController,
+    val live: HubLive,
+    val updating: HubUpdating,
+)
 
 internal fun HubLink(
     connector: HubConnector,
@@ -171,7 +180,11 @@ internal fun HubLink(
     scope: CoroutineScope,
 ): HubLink {
     val controller = HubController(connector, memory, scope)
-    return HubLink(controller, HubLive(connector, controller, keeper, scope))
+    return HubLink(
+        controller,
+        HubLive(connector, controller, keeper, scope),
+        HubUpdating(connector, controller, scope),
+    )
 }
 
 /** Keeps the connection with the sign-ins, because it has a token too. */

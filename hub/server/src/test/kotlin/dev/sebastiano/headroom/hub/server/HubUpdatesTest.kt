@@ -270,7 +270,7 @@ class HubUpdatesTest {
 }
 
 /** The files of one release, without real keys. */
-private class FakeReleases : ReleaseSource {
+internal class FakeReleases : ReleaseSource {
     val files = mutableMapOf<String, String>()
     val opened = mutableListOf<String>()
     @Volatile var gate = CountDownLatch(0)

@@ -4,6 +4,8 @@ import dev.sebastiano.headroom.hub.protocol.HubAddress
 import dev.sebastiano.headroom.hub.protocol.HubDevice
 import dev.sebastiano.headroom.hub.protocol.HubHello
 import dev.sebastiano.headroom.hub.protocol.HubProtocol
+import dev.sebastiano.headroom.hub.protocol.HubUpdate
+import dev.sebastiano.headroom.hub.protocol.HubUpdateState
 import dev.sebastiano.headroom.hub.protocol.LiveHistory
 import dev.sebastiano.headroom.hub.protocol.LiveNotices
 import dev.sebastiano.headroom.hub.protocol.LivePoint
@@ -82,6 +84,8 @@ internal class FakeHub : HubConnector {
     /** It hears the app, but the app does not hear it. */
     var losesAnswers = false
     var leftWith: String? = null
+    var update = HubUpdate(HubUpdateState.Idle)
+    var updatesStarted = 0
 
     /** What the open streams get. */
     val states = MutableSharedFlow<HubAnswer<LiveState>>(replay = 1)
@@ -190,6 +194,17 @@ internal class FakeHub : HubConnector {
             call("history")
             assertEquals(TOKEN, token)
             return HubAnswer.Ok(LiveHistory(listOf(LivePoint(NOW, 10.0))))
+        }
+
+        override suspend fun update(token: String, start: Boolean): HubAnswer<HubUpdate?> {
+            call("update")
+            assertEquals(TOKEN, token)
+            if (isAway) return HubAnswer.Unreachable
+            if (start) {
+                updatesStarted++
+                update = HubUpdate(HubUpdateState.Downloading, update.targetVersion)
+            }
+            return HubAnswer.Ok(update)
         }
 
         override fun close() {

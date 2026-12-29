@@ -119,7 +119,7 @@ struct HubTests {
         #expect(Fixtures.onHub(Fixtures.typical()).hubDashboard?.absoluteString == "https://192.168.1.20:8750/")
         let model = Fixtures.model(Fixtures.typical())
         #expect(model.hubDashboard == nil)
-        model.hubState = HubStateConnected(address: "192.168.1.20:8750", version: "1.8.0", health: .fine, checkedAt: nil, isChecking: false, notice: nil)
+        model.hubState = HubStateConnected(address: "192.168.1.20:8750", version: "1.8.0", health: .fine, checkedAt: nil, isChecking: false, notice: nil, update: nil)
         #expect(!model.isHub)
         #expect(model.hubDashboard == nil)
     }
