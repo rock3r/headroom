@@ -499,6 +499,8 @@ The release workflow adds these to the GitHub release that already has the Andro
 - The server as a ZIP archive.
 - A manifest with the version, the build number, the archive's SHA-256 and the oldest launcher that can run it, and the manifest's signature.
 - The key list, and its signature.
+
+  In the folder that the server gives to the launcher, these files are `server.zip`, `release.txt`, `keys.txt`, and a signature with the ending `.sig` for each text file.
 - A container image with the launcher, a Java runtime and the same server.
   Until then, [`hub/container`](../../hub/container/compose.yaml) has an image without the launcher, for a hub built from source. [`hub/README.md`](../../hub/README.md) is its guide.
 
@@ -524,12 +526,30 @@ Each signature is a file of 64 bytes, as `openssl pkeyutl -sign -rawin` writes i
 
 The build number is the project's `versionCode`, which grows with each release. The hub compares build numbers, not version names.
 
+The archive has a file `arguments` with the arguments for Java. A new version can change them without a new launcher.
+
+### Between the launcher and the server
+
+The server is its own process. The launcher writes lines to the server's standard input and reads lines from its standard output. The log goes to the standard error. No other process can read or write these lines, and there is no file or port to protect.
+
+| Line | From | Meaning |
+|---|---|---|
+| `start` | Launcher, first line | Start as usual |
+| `trial <random value>` | Launcher, first line | Start in trial mode |
+| `tested <random value>` | Server | The trial was successful. Another value ends the trial |
+| `open` | Launcher | The version is accepted. Open the port and the gate |
+| `update` | Server | A downloaded release is in the folder |
+| `refused <reason>` | Launcher | The release is not installed. The server continues |
+| `finish` | Launcher | Refuse new changes, finish the running ones, close the database and end |
+
+When the server's input ends, the launcher is gone, and the server finishes too. If the server needs more than five minutes to finish, the launcher ends it. SQLite's own files then show that the database was not closed. In that case the update does not begin, and the old version starts again.
+
 ### Installing an update
 
 1. The hub looks for a new manifest once a day, or after `POST /update`. A request cannot name a version or an address.
 2. The server downloads the files. The **launcher** checks the key list, signature, build number and SHA-256. It unpacks the archive into a new folder, and refuses paths that lead out of it. It never creates links.
 3. The server refuses all new changes, waits for running provider calls and transactions to end, closes the database and stops. It does not wait for prepared moves. They stay in the database.
-4. The launcher copies the closed database, checks the copy, and makes sure that it is stored on the disk. Then it writes `backup ready` with the ID of this update to its journal. After that it writes `trial started` and starts the new version in **trial mode**.
+4. The launcher copies the closed database, checks the copy, and makes sure that it is stored on the disk. Then it writes `backup ready` with the ID of this update and the copy's SHA-256 to its journal. After that it writes `trial started` and starts the new version in **trial mode**.
 5. In trial mode the server upgrades the database, reads the secrets and starts all its parts. The gate to providers is closed, and the port for apps and the dashboard is not open. So nothing outside can rely on data that may be thrown away. The server tests its own API, and reports to the launcher with a random value that the launcher gave it.
 6. The launcher writes `accepted` to disk, and makes sure that it is stored. Only then does it tell the server to open the port and the gate.
 
@@ -540,7 +560,7 @@ After a power failure, the launcher reads its journal:
 |---|---|
 | None, or before `backup ready` | Starts the old version with the current database, which has not changed |
 | `backup ready` or `trial started` | Restores the copy of **this** update, and starts the old version |
-| `rolled back` | Starts the old version with the current database. Never restores again |
+| `rolled back` | Starts the old version with the current database. Never restores again. It does not try the failed version of an image or package again |
 | `accepted` | Starts the new version. Never restores |
 
 To restore, the launcher first deletes the `-wal`, `-shm` and `-journal` files of the trial, because SQLite could apply them to the old data. It then writes the copy to a new file and renames it. A failure in between only makes it start again.
