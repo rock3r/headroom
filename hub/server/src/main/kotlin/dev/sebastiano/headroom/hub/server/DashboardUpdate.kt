@@ -35,7 +35,7 @@ internal class DashboardUpdate(
                     call.page { updatePage(updates.current, status, age) }
                 }
             }
-            get(STATE) { guard.signedIn(call) { call.state(updates.status.value.key) } }
+            get(STATE) { guard.signedIn(call) { call.state(updates.status.value.pageKey) } }
             post(PATH) {
                 guard.signedInForm(call) {
                     updates.begin()
@@ -58,9 +58,13 @@ internal class DashboardUpdate(
     }
 }
 
-/** Changes exactly when a page that shows the status must change. */
+/** Changes exactly when the news on the first page must change. */
 internal val UpdateStatus.key: String
     get() = "$step ${newer?.build} ${message?.encodeToByteArray()?.toHexString()} $couldNotLook"
+
+/** The page of the update also says when the hub last looked. */
+private val UpdateStatus.pageKey: String
+    get() = "$key $lookedAt"
 
 /** What the first page says about the hub's own version. Null when there is no news. */
 internal val UpdateStatus.news: String?
@@ -103,7 +107,7 @@ private fun HTML.updatePage(current: HubVersion, status: UpdateStatus, age: Stri
         p("offline") {
             role = "status"
             attributes["data-watch"] = DashboardUpdate.STATE
-            attributes["data-state"] = status.key
+            attributes["data-state"] = status.pageKey
             // An update always comes to a moment without an answer.
             if (status.step.isInProgress) {
                 attributes["data-offline"] = "The hub restarts. This page comes back by itself."

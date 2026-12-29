@@ -226,6 +226,19 @@ class HubUpdatesTest {
         }
 
     @Test
+    fun `an open page notices each look, also without a newer release`() =
+        withOwner(updater) { owner ->
+            releases.release("1.7.0", build = 9)
+            val states = mutableListOf(owner.get("/version/state").body())
+            repeat(2) {
+                runBlocking { owner.hub.updates.look() }
+                states += owner.get("/version/state").body()
+                assertContains(owner.get("/version").body(), "data-state=\"${states.last()}\"")
+            }
+            assertEquals(3, states.distinct().size, "$states")
+        }
+
+    @Test
     fun `nobody without a session can use the page`() =
         withOwner(updater) { owner ->
             val stranger = HubClient(owner.hub.port)
