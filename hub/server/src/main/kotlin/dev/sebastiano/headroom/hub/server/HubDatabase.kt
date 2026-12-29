@@ -88,8 +88,8 @@ internal interface HubDao {
             MovedEventEntity::class,
             UncheckedAccountEntity::class,
         ],
-    // No released hub has this database yet, so it can still change without a migration. After the
-    // first release, each change needs a new version and a migration.
+    // Hubs keep their database when they update. After the first release with a hub, each change
+    // needs a new version and a migration. HubDatabaseFormatTest notices a change.
     version = 1,
     exportSchema = false,
 )
