@@ -72,10 +72,7 @@ internal class SignInApi(
             isWrongLink -> respond(HttpStatusCode.BadRequest)
             else ->
                 try {
-                    val owner =
-                        SignInOwner(device.ownerKey) {
-                            devices.device(device.id)?.let { it.number == null } == true
-                        }
+                    val owner = SignInOwner(device.ownerKey) { devices.mayMakeChanges(device.id) }
                     val signIn =
                         if (service != null && account != null)
                             signIns.startLink(owner, service, account.state.account.id)

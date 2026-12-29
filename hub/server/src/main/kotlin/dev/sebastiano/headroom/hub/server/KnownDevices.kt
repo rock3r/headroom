@@ -17,6 +17,10 @@ internal class KnownDevices(private val dao: DeviceDao, private val clock: Insta
     /** The device with this ID, waiting or paired. */
     suspend fun device(id: String): DeviceEntity? = dao.byId(id)?.takeUnless(::isTooLate)
 
+    /** Ask this again when work for a device ends later than its request. */
+    suspend fun mayMakeChanges(id: String): Boolean =
+        device(id)?.let { it.number == null && !it.readOnly } == true
+
     /** If this device is read-only, now and after each change. Null when it is not paired. */
     fun isReadOnly(id: String): Flow<Boolean?> = dao.observeReadOnly(id).distinctUntilChanged()
 
