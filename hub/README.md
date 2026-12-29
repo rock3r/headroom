@@ -2,19 +2,21 @@
 
 Headroom Hub is a server for your own network. It keeps the sign-ins, reads the quotas and uses spare resets, and your devices show the result. [docs/design/HUB.md](../docs/design/HUB.md) has the whole design.
 
-**There is no released hub yet.** You can build one from source and try it. It cannot update itself. Only the Mac app can connect to it, and only a debug build has the Hub page. See [macosApp/README.md](../macosApp/README.md).
+**There is no released hub yet.** You can build one from source and try it. It cannot download updates yet. Only the Mac app can connect to it, and only a debug build has the Hub page. See [macosApp/README.md](../macosApp/README.md).
 
 ## Build the container image
 
 You need Docker, JDK 21 and the Android SDK, as for the apps. The computer that builds the image can be another one than the computer that runs it.
 
 ```bash
-./gradlew :hub:server:installDist
+scripts/package-hub.sh
 ```
 
 ```bash
-docker build -t headroom-hub -f hub/container/Dockerfile hub/server/build/install
+docker build -t headroom-hub -f hub/container/Dockerfile hub/build/package
 ```
+
+The first command makes your own signing keys in `hub/own-keys`, and signs the hub with them. **Keep this folder.** Your hub accepts new versions only with these keys. Nobody else needs them.
 
 If the other computer has another kind of processor, add `--platform linux/amd64` or `--platform linux/arm64`. This copies the image to it:
 
@@ -54,6 +56,20 @@ docker save headroom-hub | ssh YOUR_SERVER docker load
 6. Open the link in the log that has your address. The browser warns about the certificate, because the hub made it itself. Compare its SHA-256 fingerprint with the one in the log. Then choose a password.
 
 The log also has an address that starts with `172.`. It works only inside Docker.
+
+## Install a newer version
+
+Build the image again, with a higher build number than before:
+
+```bash
+scripts/package-hub.sh --build 1001
+```
+
+Then run the `docker build` command again, and `docker compose up -d` where the hub runs. The hub first copies its database and tries the new version. If that does not work, it goes back to the old version. The log says what it did.
+
+Without `--build`, the hub has the build number of the Android app. The hub ignores an image whose number is not higher than its own.
+
+The page **Version** of the dashboard looks for the official releases. Your hub refuses them, because other keys sign them.
 
 ## Turn on automatic use
 

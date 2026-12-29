@@ -19,6 +19,7 @@ captures/
 *.jks
 *.keystore
 .env
+hub/own-keys/
 *.hprof
 
 # Agent tooling, plans and worktrees (local only)

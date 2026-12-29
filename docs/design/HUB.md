@@ -486,7 +486,7 @@ Hub releases have their own Ed25519 keys, separate from the Mac app's Sparkle ke
 | Release key | The manifest of each hub release | GitHub Actions secret, with a copy in 1Password, like the Sparkle key today |
 | Root key | Only the list of release keys that hubs may trust | 1Password only, never on GitHub |
 
-The launcher contains the root key's public half and the first list. A new list has a higher number, and comes with a release. The launcher saves it and never goes back to an older one.
+The image or package contains the root key's public half and the first list. A new list has a higher number, and comes with a release. The launcher saves it and never goes back to an older one.
 The list decides only about **new** releases. The launcher also saves the SHA-256 of each version that it has accepted, so it can go back to the version before a failed trial, even when that version's key has been removed.
 So if the release key leaks, a new list removes it, and no hub needs a new package. A hub that has not received the new list still trusts the old key. An attacker would also need to change the files on GitHub to use this.
 
@@ -504,7 +504,7 @@ The release workflow adds these to the GitHub release that already has the Andro
 
   In the folder that the server gives to the launcher, these files are `server.zip`, `release.txt`, `keys.txt`, and a signature with the ending `.sig` for each text file.
 - A container image with the launcher, a Java runtime and the same server.
-  Until then, [`hub/container`](../../hub/container/compose.yaml) has an image without the launcher, for a hub built from source. [`hub/README.md`](../../hub/README.md) is its guide.
+  [`hub/container`](../../hub/container/compose.yaml) has it. [`scripts/package-hub.sh`](../../scripts/package-hub.sh) puts the files together. Somebody who builds from source signs with own keys. [`hub/README.md`](../../hub/README.md) is the guide.
 
 The manifest and the key list are text files, so the launcher can read them without a library:
 
@@ -607,7 +607,7 @@ The hub's tests run in `./gradlew check`, like all others. A fake provider count
 | Known test tokens | Not in the database file, logs or API answers |
 | Saved messages of every released version | New code reads all of them |
 
-The certificate check also runs from the Mac app's real network code. CI runs the server's tests on Linux x64, and starts the image on x64 and arm64.
+The certificate check also runs from the Mac app's real network code. CI runs the server's tests on Linux x64. On x64 and arm64 it starts the image, updates it with a newer image, and starts the older image again.
 
 ## Order of work
 

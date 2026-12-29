@@ -1,7 +1,6 @@
 package dev.sebastiano.headroom.hub.server
 
 import com.sun.net.httpserver.HttpServer
-import dev.sebastiano.headroom.hub.launcher.runHub
 import dev.sebastiano.headroom.hub.protocol.HubProtocol
 import java.net.InetSocketAddress
 import java.nio.file.Path
@@ -24,7 +23,6 @@ import kotlin.io.path.readBytes
 import kotlin.io.path.readText
 import kotlin.io.path.writeBytes
 import kotlin.io.path.writeText
-import kotlin.system.exitProcess
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -180,9 +178,8 @@ class LauncherTest {
                 Path.of(System.getProperty("java.home"), "bin", "java").toString(),
                 "-cp",
                 System.getProperty("java.class.path"),
-                "dev.sebastiano.headroom.hub.server.LauncherTestKt",
-                Base64.getEncoder().encodeToString(root.public.encoded),
-                "bundled",
+                "dev.sebastiano.headroom.hub.launcher.MainKt",
+                "package",
             )
             // The folders below are relative on purpose.
             .directory(temp.toFile())
@@ -201,9 +198,12 @@ class LauncherTest {
     private fun release(
         build: Int,
         archive: Path = releasedArchive,
-        place: String = "bundled",
+        place: String = "package/release",
     ) {
         val folder = temp.resolve(place).createDirectories()
+        temp
+            .resolve("package/root.txt")
+            .writeText(Base64.getEncoder().encodeToString(root.public.encoded) + "\n")
         val bytes = archive.readBytes()
         folder.resolve("server.zip").writeBytes(bytes)
         val key = Base64.getEncoder().encodeToString(releaseKey.public.encoded)
@@ -276,9 +276,4 @@ class LauncherTest {
             update(content)
             sign()
         }
-}
-
-/** The launcher as a program of its own, with a key that exists only during the test. */
-fun main(args: Array<String>) {
-    exitProcess(runHub(args[0], Path.of(args[1]), System.getenv()))
 }

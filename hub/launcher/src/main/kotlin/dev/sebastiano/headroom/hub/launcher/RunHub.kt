@@ -13,12 +13,13 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicReference
+import kotlin.io.path.readText
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.TimeSource
 
 /** Grows when a server needs something new from the launcher. */
-public const val LAUNCHER_VERSION: Int = 1
+internal const val LAUNCHER_VERSION: Int = 1
 
 /** A server that has lost its launcher finishes its requests first, as after `finish`. */
 private val PATIENCE = 5.minutes
@@ -27,12 +28,12 @@ private const val LOCK_PAUSE_MILLIS = 100L
 /**
  * Runs the hub until it ends or the host stops it.
  *
- * @param rootKey is the public key that signs key lists, as X.509 in Base64.
+ * @param rootKey is a file with the public key that signs key lists, as X.509 in Base64.
  * @param bundled has the release that came with the image or package.
  * @param environment is for the launcher and for the server.
  * @return the exit code for the host.
  */
-public fun runHub(rootKey: String, bundled: Path, environment: Map<String, String>): Int =
+internal fun runHub(rootKey: Path, bundled: Path, environment: Map<String, String>): Int =
     try {
         val data =
             environment.path("HEADROOM_HUB_DATA", "STATE_DIRECTORY")
@@ -42,7 +43,7 @@ public fun runHub(rootKey: String, bundled: Path, environment: Map<String, Strin
         val lock = lock(folder.resolve("lock"))
         try {
             awaitLastServer(data, PATIENCE)
-            launcher(rootKey, bundled, data, folder, environment).run()
+            launcher(rootKey.readText().trim(), bundled, data, folder, environment).run()
         } finally {
             lock.channel().close()
         }

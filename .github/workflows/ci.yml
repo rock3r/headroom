@@ -101,6 +101,67 @@ jobs:
             **/build/test-results/
           retention-days: 7
 
+  # Two images whose only difference is the build number, signed with keys that exist only here.
+  hub-package:
+    name: Hub package
+    needs: changes
+    if: needs.changes.outputs.tests == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Set up CI
+        uses: ./.github/actions/setup-ci
+        with:
+          gradle-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+
+      - name: Package the hub twice
+        run: |
+          mkdir packages
+          for build in 1001 1002; do
+            scripts/package-hub.sh --build "$build"
+            mv hub/build/package "packages/$build"
+          done
+
+      - name: Upload the packages
+        uses: actions/upload-artifact@v5
+        with:
+          name: hub-packages
+          path: packages/
+          retention-days: 1
+
+  hub-image:
+    name: Hub image (${{ matrix.processor }})
+    needs: hub-package
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - processor: x64
+            runner: ubuntu-latest
+          - processor: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Get the packages
+        uses: actions/download-artifact@v5
+        with:
+          name: hub-packages
+          path: packages
+
+      - name: Start the hub, and update it
+        run: |
+          for build in 1001 1002; do
+            docker build --tag "headroom-hub:$build" --file hub/container/Dockerfile "packages/$build"
+          done
+          scripts/hub-image-test.sh headroom-hub:1001 headroom-hub:1002
+
   ios-tests:
     name: Unit tests (iOS simulator)
     needs: changes
