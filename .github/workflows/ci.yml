@@ -21,10 +21,15 @@ jobs:
     timeout-minutes: 5
     outputs:
       tests: ${{ steps.filter.outputs.tests }}
+      # After a merge to main, the apps' tests always run.
+      apps: ${{ github.event_name == 'push' && steps.filter.outputs.tests || steps.filter.outputs.apps }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v6
 
+      # `apps` is for the jobs that build an Android, iPhone or Mac app. No app contains the hub's
+      # server or launcher, and the library tests check that the apps' hub client can talk to the server.
+      # The release workflow does not run here.
       # Docs-only changes still run static analysis so the checks report. Tests and e2e skip.
       # `every` is required: the default `some` treats `**` as a match and ignores the exclusions.
       - name: Filter paths
@@ -38,6 +43,14 @@ jobs:
               - "!docs/**"
               - "!**/*.md"
               - "!LICENSE"
+            apps:
+              - "**"
+              - "!docs/**"
+              - "!**/*.md"
+              - "!LICENSE"
+              - "!hub/{server,launcher,container,systemd,release}/**"
+              - "!scripts/*[hH]ub*"
+              - "!.github/workflows/release.yml"
 
   static-analysis:
     name: Static analysis (lint, detekt, ktfmt)
@@ -165,7 +178,7 @@ jobs:
   ios-tests:
     name: Unit tests (iOS simulator)
     needs: changes
-    if: needs.changes.outputs.tests == 'true'
+    if: needs.changes.outputs.apps == 'true'
     runs-on: xcode-27
     timeout-minutes: 45
     steps:
@@ -194,7 +207,7 @@ jobs:
   ios-app:
     name: iOS app (build and tests)
     needs: changes
-    if: needs.changes.outputs.tests == 'true'
+    if: needs.changes.outputs.apps == 'true'
     runs-on: xcode-27
     timeout-minutes: 60
     steps:
@@ -224,7 +237,7 @@ jobs:
   macos-app:
     name: macOS app (build and tests)
     needs: changes
-    if: needs.changes.outputs.tests == 'true'
+    if: needs.changes.outputs.apps == 'true'
     runs-on: xcode-27
     timeout-minutes: 60
     steps:
@@ -254,7 +267,7 @@ jobs:
   app-unit-tests:
     name: App unit tests (${{ matrix.shard }})
     needs: changes
-    if: needs.changes.outputs.tests == 'true'
+    if: needs.changes.outputs.apps == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -291,7 +304,7 @@ jobs:
   e2e:
     name: End-to-end tests (emulator, fake data)
     needs: changes
-    if: needs.changes.outputs.tests == 'true'
+    if: needs.changes.outputs.apps == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
 
