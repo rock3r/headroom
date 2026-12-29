@@ -500,6 +500,8 @@ The release workflow adds these to the GitHub release that already has the Andro
 - A manifest with the version, the build number, the archive's SHA-256 and the oldest launcher that can run it, and the manifest's signature.
 - The key list, and its signature.
 
+  Their names start with `headroom-hub-`, for example `headroom-hub-server.zip` and `headroom-hub-release.txt.sig`.
+
   In the folder that the server gives to the launcher, these files are `server.zip`, `release.txt`, `keys.txt`, and a signature with the ending `.sig` for each text file.
 - A container image with the launcher, a Java runtime and the same server.
   Until then, [`hub/container`](../../hub/container/compose.yaml) has an image without the launcher, for a hub built from source. [`hub/README.md`](../../hub/README.md) is its guide.
@@ -546,12 +548,14 @@ When the server's input ends, the launcher is gone, and the server finishes too.
 
 ### Installing an update
 
-1. The hub looks for a new manifest once a day, or after `POST /update`. A request cannot name a version or an address.
-2. The server downloads the files. The **launcher** checks the key list, signature, build number and SHA-256. It unpacks the archive into a new folder, and refuses paths that lead out of it. It never creates links.
+1. The hub looks for a new manifest once a day, or when the owner asks for it. Then it only says that there is a new version. It installs nothing by itself. An update begins with `POST /update` from a paired device, or on the dashboard's page `/version`. A request cannot name a version or an address.
+2. The server downloads the files from the newest GitHub release. It gives the folder its final name only when all files are there. The **launcher** checks the key list, signature, build number and SHA-256. It unpacks the archive into a new folder, and refuses paths that lead out of it. It never creates links.
 3. The server refuses all new changes, waits for running provider calls and transactions to end, closes the database and stops. It does not wait for prepared moves. They stay in the database.
 4. The launcher copies the closed database, checks the copy, and makes sure that it is stored on the disk. Then it writes `backup ready` with the ID of this update and the copy's SHA-256 to its journal. After that it writes `trial started` and starts the new version in **trial mode**.
 5. In trial mode the server upgrades the database, reads the secrets and starts all its parts. The gate to providers is closed, and the port for apps and the dashboard is not open. So nothing outside can rely on data that may be thrown away. The server tests its own API, and reports to the launcher with a random value that the launcher gave it. For this test it listens on a random port of `127.0.0.1`, for a moment. The test reads `/hello` and the first page, with the real certificate.
 6. The launcher writes `accepted` to disk, and makes sure that it is stored. Only then does it tell the server to open the port and the gate.
+
+The folder with the download stays there during the update. When a server starts and finds a newer release than itself in it, that release was not installed. The server then says so in the dashboard and in `GET /update`, and deletes the folder.
 
 If the trial fails or takes longer than two minutes, the launcher ends that process, waits until it is gone, restores the copy and starts the old version. If the launcher stops during a trial, the server stops too.
 A new launcher waits for that server before it touches any data: it waits until the lock file of the data folder is free. A server that gets the lock checks that its own launcher is still there, before it opens the database. So a server that starts late cannot use data that a new launcher has restored.
@@ -624,9 +628,9 @@ The design review of December 2026 had three more ideas that need later steps:
 
 - **The hub's state in the Mac's panel.** Done with step 5. The panel shows the accounts of the hub, and says when the hub does not answer.
 - **One link that sets up a new hub and connects the Mac.** This waits for step 8. A user first meets a new hub when there are packages to install.
-- **A notice about a new version of the hub.** This is part of step 8.
+- **A notice about a new version of the hub.** The dashboard has it. The Mac app gets it later in step 8.
 
-Nobody else gets the hub before step 8 is done, because an early hub cannot update itself. It says so with `canUpdate: false`.
+Nobody else gets the hub before step 8 is done, because an early hub cannot update itself. It says so with `canUpdate: false`. Only a hub that the launcher runs can update itself.
 
 ## Open points
 

@@ -21,7 +21,7 @@ private val log = LoggerFactory.getLogger("dev.sebastiano.headroom.hub")
 internal class Hub
 private constructor(
     val identity: HubIdentity,
-    private val version: String,
+    val updates: HubUpdates,
     private val config: HubConfig,
     private val access: DashboardAccess,
     private val accounts: HubAccounts,
@@ -66,11 +66,12 @@ private constructor(
             )
         }
         links.port = runBlocking { server.engine.resolvedConnectors().first().port }
-        log.info("Headroom Hub $version is ready on port $port.")
+        log.info("Headroom Hub ${updates.current.name} is ready on port $port.")
         log.info("SHA-256 fingerprint of its certificate: ${identity.fingerprint}")
         access.setupCode?.let { links.write(LogLink.Setup, it) }
         reset.look()
         accounts.start()
+        updates.start()
     }
 
     /** Stops the server first and lets go of the folder last. */
@@ -84,11 +85,12 @@ private constructor(
         /** A hub that is open at once. */
         suspend fun start(
             config: HubConfig,
-            hubVersion: String = readHubVersion(),
+            hubVersion: HubVersion = readHubVersion(),
             clock: InstantSource = InstantSource.system(),
             providers: ProviderAccess = ProviderAccess.real(),
+            updater: Updater? = null,
         ): Hub {
-            val hub = prepare(config, hubVersion, clock, providers)
+            val hub = prepare(config, hubVersion, clock, providers, updater)
             try {
                 hub.open()
             } catch (@Suppress("TooGenericExceptionCaught") error: Throwable) {
@@ -101,9 +103,10 @@ private constructor(
         /** @param onLocked runs before the hub looks at its data. It can throw to stop the hub. */
         suspend fun prepare(
             config: HubConfig,
-            hubVersion: String = readHubVersion(),
+            hubVersion: HubVersion = readHubVersion(),
             clock: InstantSource = InstantSource.system(),
             providers: ProviderAccess = ProviderAccess.real(),
+            updater: Updater? = null,
             onLocked: () -> Unit = {},
         ): Hub {
             // Before anything is written, so a hub without a key leaves no trace.
@@ -130,7 +133,16 @@ private constructor(
                 opened += AutoCloseable { runBlocking { signIns.stop() } }
                 val setup = SetupStore(database.hubDao(), box)
                 val access = DashboardAccess(setup, setup.load(), clock)
-                val about = HubAbout(identity.hubId, hubVersion, identity.fingerprint)
+                val launcherFolder = config.dataFolder.resolve("launcher")
+                val updates = HubUpdates(hubVersion, launcherFolder, updater, clock.asClock())
+                opened += AutoCloseable { runBlocking { updates.stop() } }
+                val about =
+                    HubAbout(
+                        identity.hubId,
+                        hubVersion.name,
+                        identity.fingerprint,
+                        updates.canUpdate,
+                    )
                 val pairing = Pairing(database.deviceDao(), clock)
                 val firstNumber = firstStateNumber(database.hubDao(), clock)
                 val feed =
@@ -152,8 +164,9 @@ private constructor(
                         accountPages::install,
                         DashboardSettings(guard, settings)::install,
                         reset::install,
+                        DashboardUpdate(guard, updates, clock.asClock())::install,
                     )
-                val dashboard = Dashboard(about, access, guard, accounts, devices, parts)
+                val dashboard = Dashboard(about, access, guard, accounts, devices, updates, parts)
                 val apis =
                     listOf(
                         DeviceApi(pairing)::install,
@@ -161,11 +174,12 @@ private constructor(
                         ResetApi(pairing.known, accounts)::install,
                         MoveApi(pairing.known, accounts.moves)::install,
                         SignInApi(pairing.known, accounts, signIns)::install,
+                        UpdateApi(pairing.known, updates)::install,
                     )
                 opened += feed
                 return Hub(
                     identity,
-                    hubVersion,
+                    updates,
                     config,
                     access,
                     accounts,
@@ -188,8 +202,8 @@ private fun InstantSource.asClock(): Clock =
         override fun now(): Instant = Instant.fromEpochMilliseconds(millis())
     }
 
-internal fun readHubVersion(): String {
+internal fun readHubVersion(): HubVersion {
     val properties = Properties()
     Hub::class.java.getResourceAsStream("/hub.properties")!!.use(properties::load)
-    return properties.getProperty("version")
+    return HubVersion(properties.getProperty("version"), properties.getProperty("build").toInt())
 }

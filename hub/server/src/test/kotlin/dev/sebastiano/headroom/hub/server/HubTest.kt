@@ -28,7 +28,7 @@ class HubTest {
 
     @Test
     fun `answers hello over https with its own certificate`() = runTest {
-        Hub.start(config(), hubVersion = "1.8.0").use { hub ->
+        Hub.start(config(), hubVersion = HubVersion("1.8.0", 10)).use { hub ->
             val client = HubClient(hub.port)
             val response = client.get(HubProtocol.HELLO_PATH)
             val hello = HubJson.decodeFromString<HubHello>(response.body())
@@ -135,7 +135,9 @@ class HubTest {
 
     @Test
     fun `its version is the version of the apps`() {
-        assertTrue(Regex("""\d+\.\d+\.\d+""").matches(readHubVersion()), readHubVersion())
+        val version = readHubVersion()
+        assertTrue(Regex("""\d+\.\d+\.\d+""").matches(version.name), version.name)
+        assertTrue(version.build > 0)
     }
 
     private fun config(keyByte: Byte = 1): HubConfig {

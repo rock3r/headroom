@@ -122,6 +122,7 @@ label { display: block; font-weight: 620; font-variation-settings: "ROND" 50; }
 main > .field { margin-top: 1rem; }
 .after { margin-top: 1.5rem; }
 .evidence { margin-top: .5rem; color: var(--quiet); overflow-wrap: anywhere; }
+.notice + .evidence { margin-top: 1.25rem; }
 .evidence a + a { margin-left: .75rem; }
 
 details { margin-top: 1.75rem; }

@@ -59,8 +59,7 @@ internal fun Application.hubModule(
                 hubId = about.hubId,
                 hubVersion = about.version,
                 protocol = HubProtocol.VERSION,
-                // Updates come with the hub's packages, in step 8 of the design.
-                canUpdate = false,
+                canUpdate = about.canUpdate,
             ),
         )
     routing {

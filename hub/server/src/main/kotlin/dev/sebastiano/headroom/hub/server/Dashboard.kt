@@ -12,7 +12,12 @@ import io.ktor.server.routing.post
 internal const val MIN_PASSWORD = 12
 
 /** What the dashboard says about the hub. */
-internal class HubAbout(val hubId: String, val version: String, val fingerprint: String) {
+internal class HubAbout(
+    val hubId: String,
+    val version: String,
+    val fingerprint: String,
+    val canUpdate: Boolean,
+) {
     /** As the protocol writes it. */
     val plainFingerprint: String = fingerprint.replace(":", "").lowercase()
 }
@@ -28,6 +33,7 @@ internal class Dashboard(
     private val guard: DashboardGuard,
     private val accounts: HubAccounts,
     private val devices: DashboardDevices,
+    private val updates: HubUpdates,
     private val parts: List<(Route) -> Unit>,
 ) {
     fun install(route: Route) {
@@ -90,7 +96,7 @@ internal class Dashboard(
         }
     }
 
-    private suspend fun home(): Home = Home(accounts.list(), devices.list())
+    private suspend fun home(): Home = Home(accounts.list(), devices.list(), updates.status.value)
 
     private suspend fun ApplicationCall.setUp(form: Parameters) {
         val code = form["code"].orEmpty()

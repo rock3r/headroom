@@ -254,7 +254,7 @@ internal fun agoText(seconds: Long): String {
     return if (count == 1L) "1 $unit ago" else "$count ${unit}s ago"
 }
 
-private const val RELEASES = "https://github.com/rock3r/headroom/releases/latest"
+internal const val RELEASES = "https://github.com/rock3r/headroom/releases/latest"
 private const val NUMBER_GROUP = 3
 private const val SECONDS = 60
 private const val HOUR = 3_600
