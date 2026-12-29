@@ -35,6 +35,7 @@ include(
     ":third-party:material3-wavy",
     ":desktop:daemon",
     ":hub:client",
+    ":hub:launcher",
     ":hub:protocol",
     ":hub:server",
 )
