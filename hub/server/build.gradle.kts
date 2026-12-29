@@ -27,6 +27,7 @@ dependencies {
     ksp(libs.androidx.room.compiler)
     // The app's side, for a pairing over a real connection.
     testImplementation(projects.hub.client)
+    testImplementation(projects.hub.launcher)
 }
 
 // The hub is released together with the apps, so it has the version of the Android app.
@@ -42,5 +43,33 @@ tasks.processResources {
     filesMatching("hub.properties") { expand("hubVersion" to version.get()) }
 }
 
-// The tests call the hub with other addresses than its real one.
-tasks.test { systemProperty("jdk.httpclient.allowRestrictedHeaders", "host") }
+// What Java needs to run the server. The launcher starts it with this file.
+val writeServerArguments =
+    tasks.register("writeServerArguments") {
+        val arguments = application.applicationDefaultJvmArgs + listOf("-cp", "lib/*")
+        val lines = (arguments + application.mainClass.get()).joinToString("\n", postfix = "\n")
+        val file = layout.buildDirectory.file("hub/arguments")
+        inputs.property("lines", lines)
+        outputs.file(file)
+        doLast { file.get().asFile.writeText(lines) }
+    }
+
+// The archive of a release, for the launcher.
+val serverArchive =
+    tasks.register<Zip>("serverArchive") {
+        archiveFileName = "server.zip"
+        destinationDirectory = layout.buildDirectory.dir("hub")
+        from(writeServerArguments)
+        into("lib") {
+            from(tasks.jar)
+            from(configurations.runtimeClasspath)
+        }
+    }
+
+tasks.test {
+    // The tests call the hub with other addresses than its real one.
+    systemProperty("jdk.httpclient.allowRestrictedHeaders", "host")
+    val archive = serverArchive.flatMap { it.archiveFile }
+    inputs.file(archive).withPropertyName("serverArchive").withPathSensitivity(PathSensitivity.NONE)
+    jvmArgumentProviders.add { listOf("-Dheadroom.hub.archive=${archive.get().asFile}") }
+}
