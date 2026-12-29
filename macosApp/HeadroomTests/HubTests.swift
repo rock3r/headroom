@@ -39,6 +39,8 @@ struct HubTests {
         let denied = HubTrouble.failure(.unreachable, hubVersion: nil, obstacle: .denied, canUpdate: true)
         #expect(denied.main == .openLocalNetwork)
         #expect(denied.quiet == .tryAgain)
+        // System Settings has no link to the Local Network page, so the button names the page it opens.
+        #expect(denied.main.title == "Open Privacy & Security")
         #expect(HubTrouble.failure(.unreachable, hubVersion: nil, obstacle: .offline, canUpdate: true).symbol == "wifi.slash")
     }
 

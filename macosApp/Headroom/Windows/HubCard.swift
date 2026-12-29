@@ -12,7 +12,7 @@ enum HubAction: Equatable {
         case .openDashboard: "Open Dashboard"
         case .update: "Check for Updates…"
         case .updateHub: "Update Hub"
-        case .openLocalNetwork: "Open Local Network Settings"
+        case .openLocalNetwork: "Open Privacy & Security"
         case .leave: "Leave Hub…"
         case .forget: "Forget This Hub"
         case .giveUp: "Stop Waiting…"
@@ -133,7 +133,7 @@ struct HubTrouble {
                        detail: "Connect it to the network of your hub, then try again.", main: .tryAgain, quiet: quiet)
         case .denied:
             HubTrouble(tone: .caution, title: "macOS does not let Headroom reach your hub",
-                       detail: "In System Settings, turn on Headroom under Privacy & Security, Local Network.",
+                       detail: "In System Settings, open Privacy & Security. Choose Local Network there, and turn on Headroom.",
                        // A connected Mac asks again by itself when the user comes back.
                        main: .openLocalNetwork, quiet: quiet == .leave ? .leave : .tryAgain)
         case nil:
@@ -198,7 +198,9 @@ struct HubCard: View {
         case .openDashboard:
             if let url = address.flatMap(HubTexts.dashboard) { openURL(url) }
         case .openLocalNetwork:
-            if let url = URL(string: "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_LocalNetwork") { openURL(url) }
+            // macOS 27 has no link to the Local Network page itself, unlike the ones for the camera or the
+            // microphone, so this opens the page above it.
+            if let url = URL(string: "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension") { openURL(url) }
         default: self.action(action)
         }
     }

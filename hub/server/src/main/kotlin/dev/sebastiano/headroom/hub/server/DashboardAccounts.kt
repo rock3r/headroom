@@ -23,8 +23,11 @@ internal class DashboardAccounts(
             get("$SIGN_IN/state") { guard.signedIn(call) { call.state(call.signIn().stepKey) } }
             get(REMOVE) {
                 guard.signedIn(call) {
-                    val account = find(call.request.queryParameters["id"])
-                    if (account == null) call.goTo() else call.page { removeAccountPage(account) }
+                    val id = call.request.queryParameters["id"]
+                    val (same, others) = accounts.list().partition { it.state.account.id == id }
+                    val account = same.singleOrNull()
+                    if (account == null) call.goTo()
+                    else call.page { removeAccountPage(account, others) }
                 }
             }
             listOf("$SIGN_IN/cancel", "$SIGN_IN/answer", SURE, CHECKED).forEach { path ->
