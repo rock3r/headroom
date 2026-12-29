@@ -43,6 +43,17 @@ Instrumented tests start demo mode with a fixed clock to keep screen values repe
 Gradle creates and starts the managed device `pixel9api37`.
 Local runs require the Android 37 `google_apis` system image. CI runs the same task with software graphics.
 
+## What CI skips
+
+A pull request runs only the jobs that its changes can affect. The path filter in [`ci.yml`](../.github/workflows/ci.yml) decides:
+
+| The pull request changes only | CI skips |
+|---|---|
+| Documents | All tests |
+| The hub's server, launcher or packaging | The tests of the Android, iPhone and Mac apps |
+
+`:hub:protocol` and `:hub:client` are part of the apps, so a change there runs everything. After a merge to `main`, the tests of the apps run for every change except documents.
+
 To use an existing emulator or phone, install both APKs and start the runner:
 
 ```bash
