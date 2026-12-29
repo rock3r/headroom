@@ -214,3 +214,69 @@ HEADROOM_KEYSTORE_PASSWORD=... HEADROOM_KEY_ALIAS=headroom HEADROOM_KEY_PASSWORD
 
 Without these variables, Gradle leaves the release unsigned.
 Debug builds use the debug key. Debug and release installs cannot update each other.
+
+## Headroom Hub
+
+The release workflow packages the hub, signs it and starts it once from its container image.
+It attaches the `headroom-hub-` files to the GitHub release. Hubs that already run find new versions there.
+Then it publishes the image `ghcr.io/rock3r/headroom-hub` for x64 and arm64.
+
+**A release has no hub until `hub/release` has the official keys.** The other parts of the release still work.
+After that, a hub that cannot be signed or does not start stops the whole release, like a failure of the macOS app.
+
+### Make the official keys
+
+Do this once, on your own computer. There are two keys:
+
+| Key | What it signs | Where it is |
+|---|---|---|
+| Root key | Only the list of release keys that hubs trust | 1Password only. Never on GitHub |
+| Release key | Each hub release | 1Password, and the GitHub Actions secret `HEADROOM_HUB_RELEASE_KEY` |
+
+1. Make the keys. This needs Java 21:
+
+   ```bash
+   scripts/new-hub-keys.sh ~/headroom-hub-private hub/release
+   ```
+
+2. In 1Password, make the items "Headroom Hub root key" and "Headroom Hub release key".
+   Save `root.private` in the first one, and `release.private` in the second one. Each file has one line.
+3. Give the release key to GitHub:
+
+   ```bash
+   gh secret set HEADROOM_HUB_RELEASE_KEY --repo rock3r/headroom < ~/headroom-hub-private/release.private
+   ```
+
+4. Check that both keys are in 1Password. Then delete the private folder:
+
+   ```bash
+   rm -r ~/headroom-hub-private
+   ```
+
+5. Commit the three files in `hub/release`. They are public.
+
+After the first release with a hub, open the package `headroom-hub` on GitHub and make it public.
+GitHub makes new packages private, and then nobody else can download the image.
+
+**Never replace the root key.** Hubs accept nothing from another one, and their owners would have to set them up again.
+
+### Replace a release key
+
+Do this when somebody else could have the release key. Hubs trust the new list as soon as they install a release that has it.
+
+1. Make a new key. The command shows its public half:
+
+   ```bash
+   mkdir -m 700 ~/headroom-hub-private
+   java scripts/HubKeys.java new ~/headroom-hub-private/release.private
+   ```
+
+2. In `hub/release/keys.txt`, increase `number` by one, and replace the value of `key`.
+3. Copy the root key from 1Password, and sign the list. The key does not touch the disk:
+
+   ```bash
+   pbpaste | java scripts/HubKeys.java sign hub/release/keys.txt
+   ```
+
+4. Copy something else, so the root key is no longer on the clipboard.
+5. Do steps 2 to 5 of [Make the official keys](#make-the-official-keys) for the release key.

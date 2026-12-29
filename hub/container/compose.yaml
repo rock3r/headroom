@@ -3,8 +3,7 @@ name: headroom-hub
 
 services:
   hub:
-    image: headroom-hub
-    pull_policy: never
+    image: "${HUB_IMAGE:-ghcr.io/rock3r/headroom-hub}"
     restart: unless-stopped
     # Your own user, so that the hub can read the key and write the data.
     user: "${HUB_USER:-1000:1000}"

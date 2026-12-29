@@ -34,11 +34,60 @@ jobs:
       APPLE_NOTARY_API_ISSUER: ${{ secrets.APPLE_NOTARY_API_ISSUER }}
       HEADROOM_UPDATE_PRIVATE_KEY: ${{ secrets.HEADROOM_UPDATE_PRIVATE_KEY }}
 
+  # The macOS job checks first that the commit is on main, so other code never gets the key.
+  hub:
+    name: Headroom Hub
+    needs: macos
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      ready: ${{ steps.keys.outputs.ready }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      # Until the owner has made the official keys, a release has no hub. See docs/RELEASING.md.
+      - name: Look for the official keys
+        id: keys
+        run: |
+          if [ -f hub/release/root.txt ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::hub/release has no keys, so this release has no Headroom Hub"
+          fi
+
+      - name: Set up CI
+        if: steps.keys.outputs.ready == 'true'
+        uses: ./.github/actions/setup-ci
+
+      - name: Package and sign the hub
+        if: steps.keys.outputs.ready == 'true'
+        env:
+          HEADROOM_HUB_KEYS: hub/release
+          HEADROOM_HUB_RELEASE_KEY: ${{ secrets.HEADROOM_HUB_RELEASE_KEY }}
+        run: scripts/package-hub.sh
+
+      - name: Start the hub from its image
+        if: steps.keys.outputs.ready == 'true'
+        run: |
+          docker build --tag headroom-hub --file hub/container/Dockerfile hub/build/package
+          scripts/hub-image-test.sh headroom-hub
+
+      - name: Upload the package
+        if: steps.keys.outputs.ready == 'true'
+        uses: actions/upload-artifact@v5
+        with:
+          name: hub-release
+          path: hub/build/package/
+          retention-days: 7
+
   # It waits for the macOS app, so both apps appear at once: installed Macs read appcast.xml from the
   # newest GitHub release, and would find none in a release without it.
   release:
     name: Build, sign and publish
-    needs: macos
+    needs: [macos, hub]
     runs-on: ubuntu-latest
     timeout-minutes: 75
     env:
@@ -203,14 +252,30 @@ jobs:
           name: macos-release
           path: ${{ runner.temp }}/mac
 
+      - name: Get the hub
+        if: needs.hub.outputs.ready == 'true'
+        uses: actions/download-artifact@v5
+        with:
+          name: hub-release
+          path: ${{ runner.temp }}/hub
+
       - name: Publish the release
         env:
+          HUB: ${{ needs.hub.outputs.ready == 'true' && format('{0}/hub', runner.temp) || '' }}
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
           APK: ${{ steps.apk.outputs.name }}
           MAC: ${{ runner.temp }}/mac
         run: |
           files=("$APK" "$APK.sha256" "$MAC"/*)
+          if [ -n "$HUB" ]; then
+            # Hubs that run already look for exactly these names.
+            mkdir hub-files
+            for file in "$HUB"/release/*; do
+              cp "$file" "hub-files/headroom-hub-$(basename "$file")"
+            done
+            files+=(hub-files/*)
+          fi
           notes="docs/release-notes/$VERSION.md"
           if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber
@@ -236,3 +301,38 @@ jobs:
           fi
           ./gradlew :app:publishPlayBundle --track "$PLAY_TRACK" \
             --artifact-dir app/build/outputs/bundle/play
+
+  # After the GitHub release, so a failure here never leaves a new image without its release.
+  hub-image:
+    name: Publish the hub's image
+    needs: [hub, release]
+    if: needs.hub.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/headroom-hub
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Get the hub
+        uses: actions/download-artifact@v5
+        with:
+          name: hub-release
+          path: hub-package
+
+      # The image runs nothing while it is built, so one computer can build it for both processors.
+      - name: Build and publish the image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker buildx create --use
+          docker buildx build --push --platform linux/amd64,linux/arm64 \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.version=${GITHUB_REF_NAME#v}" \
+            --tag "$IMAGE:${GITHUB_REF_NAME#v}" --tag "$IMAGE:latest" \
+            --file hub/container/Dockerfile hub-package

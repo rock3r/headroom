@@ -34,15 +34,7 @@ if [ -n "${HEADROOM_HUB_KEYS:-}" ]; then
   [ -n "$release_key" ] || fail "HEADROOM_HUB_RELEASE_KEY is not set."
 else
   keys=hub/own-keys
-  if [ ! -f "$keys/keys.txt.sig" ]; then
-    echo "Making your own keys in $keys"
-    rm -rf "$keys"
-    mkdir -p "$keys"
-    keys_tool new "$keys/root.private" > "$keys/root.txt"
-    public="$(keys_tool new "$keys/release.private")"
-    printf 'headroom-hub-keys 1\nnumber=1\nkey=%s\n' "$public" > "$keys/keys.txt"
-    keys_tool sign "$keys/keys.txt" < "$keys/root.private"
-  fi
+  [ -f "$keys/root.txt" ] || scripts/new-hub-keys.sh "$keys" "$keys"
   release_key="$(cat "$keys/release.private")"
 fi
 
