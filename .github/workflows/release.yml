@@ -80,7 +80,9 @@ jobs:
         uses: actions/upload-artifact@v5
         with:
           name: hub-release
-          path: hub/build/package/
+          path: |
+            hub/build/package/
+            hub/build/headroom-hub-linux.tar.gz
           retention-days: 7
 
   # It waits for the macOS app, so both apps appear at once: installed Macs read appcast.xml from the
@@ -271,9 +273,11 @@ jobs:
           if [ -n "$HUB" ]; then
             # Hubs that run already look for exactly these names.
             mkdir hub-files
-            for file in "$HUB"/release/*; do
+            for file in "$HUB"/package/release/*; do
               cp "$file" "hub-files/headroom-hub-$(basename "$file")"
             done
+            cp "$HUB/headroom-hub-linux.tar.gz" hub-files/
+            (cd hub-files && sha256sum headroom-hub-linux.tar.gz > headroom-hub-linux.tar.gz.sha256)
             files+=(hub-files/*)
           fi
           notes="docs/release-notes/$VERSION.md"
@@ -335,4 +339,4 @@ jobs:
             --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
             --label "org.opencontainers.image.version=${GITHUB_REF_NAME#v}" \
             --tag "$IMAGE:${GITHUB_REF_NAME#v}" --tag "$IMAGE:latest" \
-            --file hub/container/Dockerfile hub-package
+            --file hub/container/Dockerfile hub-package/package
