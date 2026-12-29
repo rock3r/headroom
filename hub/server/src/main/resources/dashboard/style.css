@@ -1,10 +1,10 @@
 /* The colours, shapes and type of the Headroom apps. See Theme.kt and Type.kt in :core:designsystem. */
 @font-face {
   font-family: "Google Sans Flex";
-  src: url("/google_sans_flex.woff2") format("woff2");
+  src: url("google_sans_flex.woff2") format("woff2");
   font-weight: 400 800;
   font-stretch: 100% 112%;
-  font-display: swap;
+  font-display: block;
 }
 
 :root {
@@ -123,7 +123,6 @@ main > .field { margin-top: 1rem; }
 .after { margin-top: 1.5rem; }
 .evidence { margin-top: .5rem; color: var(--quiet); overflow-wrap: anywhere; }
 .notice + .evidence { margin-top: 1.25rem; }
-.evidence a + a { margin-left: .75rem; }
 
 details { margin-top: 1.75rem; }
 summary { display: flex; align-items: center; gap: .5rem; min-height: 2.75rem; border-radius: .75rem; color: var(--primary); font-weight: 620; cursor: pointer; }
@@ -196,7 +195,10 @@ button, .button {
 .danger { background: var(--error); color: var(--on-error); }
 .button { display: inline-flex; align-items: center; justify-content: center; }
 main > form > .primary { min-height: 3rem; }
-header button { margin-right: -.875rem; white-space: nowrap; }
+.bar, .bar nav { display: flex; align-items: center; }
+.bar { margin-right: -.875rem; }
+.bar .quiet { white-space: nowrap; }
+.bar [aria-current] { color: var(--text); background: var(--container); }
 .primary:disabled { cursor: default; }
 /* While the user must wait. While the hub works, the button keeps its colours. */
 .primary:disabled:not(.busy) { background: var(--container); color: var(--quiet); font-variant-numeric: tabular-nums; }
@@ -345,6 +347,13 @@ h1 + .rows { margin-top: 2rem; }
 @media (prefers-reduced-motion: reduce) {
   .busy::before, .waiting::before { animation: pulse 1.6s ease-in-out infinite alternate; }
   @keyframes pulse { to { opacity: .35; } }
+}
+
+/* The links need the space of the name. The icon stays, and screen readers still say the name. */
+@media (max-width: 29.99rem) {
+  .bar { margin-right: -.625rem; }
+  .bar .quiet { padding-inline: .625rem; }
+  .brand:has(+ .bar) span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 
 /* Without the script, nothing can copy. */

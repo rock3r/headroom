@@ -55,7 +55,7 @@ internal class DashboardSettings(
 }
 
 private fun HTML.settingsPage(settings: LiveSettings) =
-    page("Settings", signedIn = true, narrow = true) {
+    page("Settings", signedIn = true, narrow = true, path = DashboardSettings.PATH) {
         h1 { +"Settings" }
         p("evidence") { +"They are the same for all your accounts and devices." }
         form(action = DashboardSettings.PATH, method = FormMethod.post, classes = "settings") {

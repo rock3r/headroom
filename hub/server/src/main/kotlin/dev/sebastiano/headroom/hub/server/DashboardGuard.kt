@@ -92,7 +92,7 @@ internal class DashboardGuard(
         val safeHeaders =
             mapOf(
                 "Content-Security-Policy" to
-                    "default-src 'none'; style-src 'self'; script-src 'self'; font-src 'self'; " +
+                    "default-src 'none'; style-src 'self'; script-src 'self'; font-src data:; " +
                         "img-src 'self'; connect-src 'self'; form-action 'self'; " +
                         "base-uri 'none'; frame-ancestors 'none'",
                 "X-Content-Type-Options" to "nosniff",

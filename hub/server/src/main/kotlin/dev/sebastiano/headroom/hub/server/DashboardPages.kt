@@ -25,6 +25,7 @@ import kotlinx.html.lang
 import kotlinx.html.link
 import kotlinx.html.main
 import kotlinx.html.meta
+import kotlinx.html.nav
 import kotlinx.html.p
 import kotlinx.html.role
 import kotlinx.html.script
@@ -42,12 +43,7 @@ import kotlinx.html.title
 internal fun HTML.dashboardPage(about: HubAbout, address: String, home: Home, notice: String?) =
     page(home.verdict, signedIn = true) {
         h1 { +home.verdict }
-        p("evidence") {
-            +"Headroom Hub ${about.version} at $address. "
-            a(href = Dashboard.ABOUT) { +"About this hub" }
-            +" "
-            a(href = DashboardSettings.PATH) { +"Settings" }
-        }
+        p("evidence") { +"Headroom Hub ${about.version} at $address" }
         if (notice != null) {
             div("notice good") {
                 role = "status"
@@ -66,7 +62,7 @@ internal fun HTML.dashboardPage(about: HubAbout, address: String, home: Home, no
     }
 
 internal fun HTML.aboutPage(about: HubAbout, address: String) =
-    page("About this hub", signedIn = true) {
+    page("About this hub", signedIn = true, path = Dashboard.ABOUT) {
         h1 { +"About this hub" }
         dl("rows") {
             row("Version") {
@@ -106,11 +102,13 @@ internal fun HTML.refusedPage(heading: String, reason: String, canGoBack: Boolea
         if (canGoBack) p { a(href = "/") { +"Go to the hub's dashboard" } }
     }
 
+/** @param path the address of this page, if the bar at the top has a link to it. */
 internal fun HTML.page(
     heading: String,
     narrow: Boolean = false,
     signedIn: Boolean = false,
     hasProblem: Boolean = false,
+    path: String? = null,
     content: MAIN.() -> Unit,
 ) {
     lang = "en"
@@ -134,15 +132,27 @@ internal fun HTML.page(
                 img(src = "/icon.svg", alt = "")
                 span { +"Headroom Hub" }
             }
-            if (signedIn) {
-                form(action = "/sign-out", method = FormMethod.post) {
-                    button(type = ButtonType.submit, classes = "quiet") { +"Sign out" }
-                }
-            }
+            if (signedIn) signedInBar(path)
         }
         main { content() }
     }
 }
+
+private fun FlowContent.signedInBar(path: String?) =
+    div("bar") {
+        nav {
+            for ((target, name) in
+                listOf(DashboardSettings.PATH to "Settings", Dashboard.ABOUT to "About")) {
+                a(href = target, classes = "button quiet") {
+                    if (target == path) attributes["aria-current"] = "page"
+                    +name
+                }
+            }
+        }
+        form(action = "/sign-out", method = FormMethod.post) {
+            button(type = ButtonType.submit, classes = "quiet") { +"Sign out" }
+        }
+    }
 
 internal fun FlowContent.notice(text: String) =
     div("notice") {
