@@ -24,11 +24,17 @@ enum Fixtures {
     static let stranger = UnknownAccountUi(id: "new", providerName: "Tomorrow AI", name: "ada@example.com")
 
     /// The same accounts on a hub.
-    static func onHub(_ accounts: [AccountUi], health: HubHealth = .fine, hasState: Bool = true, canSignIn: Bool = true, unknown: [UnknownAccountUi] = [], useResets: Int32 = 0, unchecked: Set<String> = []) -> AppModel {
+    static func onHub(_ accounts: [AccountUi], health: HubHealth = .fine, hasState: Bool = true, canSignIn: Bool = true, unknown: [UnknownAccountUi] = [], useResets: Int32 = 0, unchecked: Set<String> = [], state: HubStateConnected? = nil) -> AppModel {
         let model = model(accounts)
-        model.hubState = HubStateConnected(address: "192.168.1.20:8750", version: "1.8.0", health: health, checkedAt: nil, isChecking: false, notice: nil)
+        model.hubState = state ?? HubStateConnected(address: "192.168.1.20:8750", version: "1.8.0", health: health, checkedAt: nil, isChecking: false, notice: nil, update: nil)
         model.hubLive = HubLiveUi(isLive: health == .fine, hasState: hasState, canSignIn: canSignIn, canChangeSettings: true, useResetsMinutes: useResets, hubId: "hub", lastNotice: 0, unknownAccounts: unknown, uncheckedAccounts: unchecked)
         return model
+    }
+
+    /// A hub that says this about its own update.
+    static func hub(_ state: ProtocolHubUpdateState, to version: String? = "1.9.0", message: String? = nil, health: HubHealth = .fine) -> HubStateConnected {
+        HubStateConnected(address: "192.168.1.20:8750", version: "1.8.0", health: health, checkedAt: KotlinLong(value: Int64(Date.now.timeIntervalSince1970)),
+                          isChecking: false, notice: nil, update: ProtocolHubUpdate(state: state, targetVersion: version, message: message))
     }
 
     static let waiting = [
@@ -311,6 +317,7 @@ enum Fixtures {
             Scene(name: "hub-waiting", model: onHub([], health: .unknown, hasState: false)),
             Scene(name: "hub-unknown-provider", model: onHub(typical, unknown: [stranger])),
             Scene(name: "hub-only-unknown-provider", model: onHub([], unknown: [stranger])),
+            Scene(name: "hub-update", model: onHub(typical, state: hub(.idle))),
             Scene(name: "hub-off", model: onHub(typical, health: .unreachable)),
             Scene(name: "hub-off-and-empty", model: onHub([], health: .unreachable, hasState: false)),
             Scene(name: "resets", model: model(typical), configure: { $0.toggle(typical[1].id) }),

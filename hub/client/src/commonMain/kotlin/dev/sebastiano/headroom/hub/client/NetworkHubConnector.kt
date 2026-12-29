@@ -13,6 +13,7 @@ import dev.sebastiano.headroom.hub.protocol.HubNoticePaths
 import dev.sebastiano.headroom.hub.protocol.HubProtocol
 import dev.sebastiano.headroom.hub.protocol.HubResetPaths
 import dev.sebastiano.headroom.hub.protocol.HubSignInPaths
+import dev.sebastiano.headroom.hub.protocol.HubUpdate
 import dev.sebastiano.headroom.hub.protocol.LiveHistory
 import dev.sebastiano.headroom.hub.protocol.LiveNotices
 import dev.sebastiano.headroom.hub.protocol.LiveState
@@ -76,10 +77,10 @@ internal class NetworkHubConnection(
     private val compute: CoroutineDispatcher = Dispatchers.Default,
     open: (onOtherCertificate: () -> Unit, configure: HttpClientConfig<*>.() -> Unit) -> HttpClient,
 ) : HubConnection {
-    @Volatile private var sawOtherCertificate = false
+    private val guarded = Guard()
 
     private val http =
-        open({ sawOtherCertificate = true }) {
+        open({ guarded.sawOtherCertificate = true }) {
             expectSuccess = false
             followRedirects = false
             install(HttpTimeout) {
@@ -273,6 +274,20 @@ internal class NetworkHubConnection(
             HubJson.decodeFromString(it)
         }
 
+    override suspend fun update(token: String, start: Boolean): HubAnswer<HubUpdate?> = guarded {
+        val response =
+            http.request("https://$address${HubProtocol.UPDATE_PATH}") {
+                method = if (start) HttpMethod.Post else HttpMethod.Get
+                bearerAuth(token)
+            }
+        when (response.status) {
+            HttpStatusCode.Accepted,
+            HttpStatusCode.Conflict -> HubAnswer.Ok(HubJson.decodeFromString(response.bodyAsText()))
+            HttpStatusCode.Forbidden -> HubAnswer.Ok(null)
+            else -> answer(response) { HubJson.decodeFromString<HubUpdate>(it) }
+        }
+    }
+
     override fun close(): Unit = http.close()
 
     private suspend fun <T> call(
@@ -289,8 +304,21 @@ internal class NetworkHubConnection(
         answer(response, read)
     }
 
-    /** Runs [work], and says why when no answer came. */
-    private suspend fun <T> guarded(work: suspend () -> HubAnswer<T>): HubAnswer<T> {
+    private companion object {
+        val timeout = 10.seconds
+        val providerTimeout = 60.seconds
+        val moveTimeout = 120.seconds
+
+        /** Three signs of life did not come. */
+        val longestSilence = (HubLivePaths.SECONDS_BETWEEN_SIGNS * 3).seconds
+    }
+}
+
+/** Runs a call, and says why when no answer came. */
+private class Guard {
+    @Volatile var sawOtherCertificate = false
+
+    suspend operator fun <T> invoke(work: suspend () -> HubAnswer<T>): HubAnswer<T> {
         sawOtherCertificate = false
         return try {
             work()
@@ -308,15 +336,6 @@ internal class NetworkHubConnection(
 
     private val noAnswer: HubAnswer<Nothing>
         get() = if (sawOtherCertificate) HubAnswer.OtherCertificate else HubAnswer.Unreachable
-
-    private companion object {
-        val timeout = 10.seconds
-        val providerTimeout = 60.seconds
-        val moveTimeout = 120.seconds
-
-        /** Three signs of life did not come. */
-        val longestSilence = (HubLivePaths.SECONDS_BETWEEN_SIGNS * 3).seconds
-    }
 }
 
 private suspend fun <T> answer(response: HttpResponse, read: (String) -> T): HubAnswer<T> {

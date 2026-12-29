@@ -177,12 +177,19 @@ enum WindowScenes {
         }
         hub += HubFailure.entries.map { ("failed-\($0.name)", HubStateFailed(address: near, reason: $0, hubVersion: "1.8.0")) }
         hub += HubHealth.entries.map {
-            ("connected-\($0.name)", HubStateConnected(address: near, version: "1.8.0", health: $0, checkedAt: checked, isChecking: false, notice: nil))
+            ("connected-\($0.name)", HubStateConnected(address: near, version: "1.8.0", health: $0, checkedAt: checked, isChecking: false, notice: nil, update: nil))
         }
+        hub += [
+            ("update-ready", Fixtures.hub(.idle)), ("update-downloading", Fixtures.hub(.downloading)),
+            ("update-restarting", Fixtures.hub(.restarting, health: .unreachable)),
+            ("update-failed", Fixtures.hub(.failed, message: "Version 1.9.0 did not work here, so the hub still uses 1.8.0. The hub's log says more.")),
+            ("update-too-old-failed", Fixtures.hub(.failed, message: "The hub could not download the new version. Its disk is full.", health: .hubtooold)),
+            ("update-too-old", Fixtures.hub(.idle, health: .hubtooold)),
+        ]
         scenes += hub.map { name, state in
             let model = Fixtures.model(Fixtures.typical())
             model.hubState = state
-            return Scene(name: "hub-\(name)", size: CGSize(width: 500, height: name == "remove-in-dashboard" ? 460 : 330), view: framed(HubSettings(), model))
+            return Scene(name: "hub-\(name)", size: CGSize(width: 500, height: name == "remove-in-dashboard" || name.hasPrefix("update-") ? 460 : 330), view: framed(HubSettings(), model))
         }
         let moves: [(String, HubMoveUi, Double)] = [
             ("waiting", Fixtures.move(), 420),

@@ -123,6 +123,8 @@ internal class FakeHub : HubConnector {
                 return HubAnswer.Ok(history)
             }
 
+            override suspend fun update(token: String, start: Boolean) = HubAnswer.Ok(null)
+
             override fun close(): Unit = Unit
         }
 }

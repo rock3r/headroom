@@ -1,5 +1,6 @@
 package dev.sebastiano.headroom.hub.client
 
+import dev.sebastiano.headroom.hub.protocol.HubUpdate
 import dev.sebastiano.headroom.hub.protocol.PairAnswer
 import dev.sebastiano.headroom.hub.protocol.PairRefusal
 import dev.sebastiano.headroom.hub.protocol.PairRequest
@@ -48,6 +49,9 @@ public class HubController(
     private var attempt: Attempt? = null
     private var deviceName = ""
     private var check: Job? = null
+
+    /** Whether [check] changes something on the hub. */
+    private var mustFinish = false
 
     private val mutableState = MutableStateFlow(resting())
     public val state: StateFlow<HubState> = mutableState.asStateFlow()
@@ -112,26 +116,41 @@ public class HubController(
      */
     public fun check(quietly: Boolean = false) {
         val now = state.value as? HubState.Connected ?: return
-        if (now.isChecking || (quietly && check?.isActive == true)) return
+        val isAsking = check?.isActive == true
+        if (now.isChecking || (isAsking && (quietly || mustFinish))) return
         if (!quietly) mutableState.value = now.copy(isChecking = true)
-        check?.cancel()
-        check = scope.launch {
+        ask {
             val work = suspend { connector.checkOn(paired) }
-            saw(if (quietly) work() else visibly(work), endsCheck = true)
+            if (quietly) work() else visibly(work)
         }
+    }
+
+    /**
+     * Shows what [work] finds out. It takes the place of a check, which could know less.
+     *
+     * @param mustFinish no check may stop it, because it changes something on the hub.
+     */
+    internal fun ask(mustFinish: Boolean = false, work: suspend () -> Checked) {
+        check?.cancel()
+        this.mustFinish = mustFinish
+        check = scope.launch { saw(work(), endsCheck = true) }
     }
 
     /** Shows how the hub was just now. */
     internal fun saw(checked: Checked, endsCheck: Boolean = false) {
         val shown = state.value as? HubState.Connected ?: return
         val known = paired.hub.value ?: return
+        // Silence says nothing about an update. The hub is silent while it restarts.
+        val update = if (checked.update != null) checked.update.update else shown.update
         mutableState.value =
             shown.copy(
                 address = known.addresses.first().toString(),
                 version = checked.version ?: known.version,
                 health = checked.health,
-                checkedAt = now(),
+                checkedAt = clock.seconds(),
                 isChecking = shown.isChecking && !endsCheck,
+                notice = checked.notice ?: shown.notice?.takeUnless { it.isOver(update) },
+                update = update,
             )
     }
 
@@ -153,7 +172,7 @@ public class HubController(
                 mutableState.value =
                     connected(hub, health)
                         .copy(
-                            checkedAt = if (isRemoved) now() else null,
+                            checkedAt = if (isRemoved) clock.seconds() else null,
                             notice = HubNotice.CouldNotForget,
                         )
             }
@@ -188,7 +207,7 @@ public class HubController(
             HubState.EnterNumber(
                 address = hub.address.toString(),
                 deviceName = device.deviceName,
-                endsAt = now() + time.inWholeSeconds,
+                endsAt = clock.seconds() + time.inWholeSeconds,
             )
         val end =
             withTimeoutOrNull(time) {
@@ -213,7 +232,7 @@ public class HubController(
         val found =
             when (val found = connector.find(link.addresses, link.fingerprint, link.hubId)) {
                 is Found.Hub -> found
-                is Found.Nothing -> return End(found.reason, found.version)
+                is Found.Nothing -> return End(found.reason, found.old?.version)
             }
         current.connection = found.connection
         current.version = found.version
@@ -243,7 +262,7 @@ public class HubController(
         this.link = null
         attempt = null
         hub.close()
-        mutableState.value = connected(new, HubHealth.Fine).copy(checkedAt = now())
+        mutableState.value = connected(new, HubHealth.Fine).copy(checkedAt = clock.seconds())
         return null
     }
 
@@ -265,9 +284,9 @@ public class HubController(
     private fun resting(): HubState =
         paired.hub.value?.let { before ?: connected(it, HubHealth.Unknown) }
             ?: HubState.NotConnected()
-
-    private fun now(): Long = clock.now().epochSeconds
 }
+
+private fun Clock.seconds(): Long = now().epochSeconds
 
 private fun connected(hub: SavedHub, health: HubHealth) =
     HubState.Connected(hub.addresses.first().toString(), hub.version, health)
@@ -292,3 +311,6 @@ private fun PairRefusal.toFailure(): HubFailure =
         PairRefusal.ExpiredCode -> HubFailure.LinkExpired
         PairRefusal.UsedCode -> HubFailure.LinkUsed
     }
+
+private fun HubNotice.isOver(update: HubUpdate?) =
+    this == HubNotice.UpdateDidNotBegin && update?.state?.isInProgress == true

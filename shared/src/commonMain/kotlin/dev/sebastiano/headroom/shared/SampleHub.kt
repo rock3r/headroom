@@ -184,6 +184,8 @@ private class ScriptedHub(var trouble: HubFailure?) : HubConnector {
         override suspend fun history(token: String, accountId: String, windowId: String) =
             HubAnswer.Ok(LiveHistory(emptyList()))
 
+        override suspend fun update(token: String, start: Boolean) = HubAnswer.Ok(null)
+
         override fun close(): Unit = Unit
     }
 
@@ -227,6 +229,8 @@ internal class LocalOnlyConnector(private val real: HubConnector) : HubConnector
 
         override suspend fun history(token: String, accountId: String, windowId: String) =
             HubAnswer.Unreachable
+
+        override suspend fun update(token: String, start: Boolean) = HubAnswer.Unreachable
 
         override fun close(): Unit = Unit
     }

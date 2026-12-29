@@ -3,6 +3,7 @@ package dev.sebastiano.headroom.hub.client
 import dev.sebastiano.headroom.hub.protocol.HubAddress
 import dev.sebastiano.headroom.hub.protocol.HubDevice
 import dev.sebastiano.headroom.hub.protocol.HubHello
+import dev.sebastiano.headroom.hub.protocol.HubUpdate
 import dev.sebastiano.headroom.hub.protocol.LiveHistory
 import dev.sebastiano.headroom.hub.protocol.LiveNotices
 import dev.sebastiano.headroom.hub.protocol.LiveState
@@ -62,6 +63,12 @@ public interface HubConnection : AutoCloseable {
         accountId: String,
         windowId: String,
     ): HubAnswer<LiveHistory>
+
+    /**
+     * How far the hub is with updating itself, after it was told to [start] or not. This works with
+     * a hub of any version. The answer is null when the hub cannot update itself.
+     */
+    public suspend fun update(token: String, start: Boolean): HubAnswer<HubUpdate?>
 }
 
 public sealed interface HubAnswer<out T> {

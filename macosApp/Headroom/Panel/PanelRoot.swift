@@ -181,10 +181,12 @@ private struct PanelFooter: View {
             }
             Spacer(minLength: 8)
             if let updates = state.updates, let version = updates.waiting {
-                UpdateButton(version: version) {
+                UpdateButton(name: "Headroom \(version)") {
                     state.actions.close()
                     updates.check()
                 }
+            } else if let version = model.newHubVersion {
+                UpdateButton(title: "Update Hub", name: "Headroom Hub \(version)", action: state.actions.openHub)
             }
             if !model.isDemo {
                 Button("Add account", systemImage: "plus", action: state.actions.addAccount)
@@ -212,14 +214,17 @@ private struct PanelFooter: View {
     }
 }
 
-/// Offers a new version of Headroom.
+/// Offers a new version of Headroom or of the hub.
 private struct UpdateButton: View {
-    let version: String
+    var title: LocalizedStringKey = "Update"
+    let name: String
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Text("Update")
+            Text(title)
+                .lineLimit(1)
+                .fixedSize()
                 .font(.system(size: 11, weight: .semibold))
                 .padding(.horizontal, 9)
                 .padding(.vertical, 4)
@@ -229,8 +234,8 @@ private struct UpdateButton: View {
         }
         .buttonStyle(PressableStyle())
         .padding(.trailing, 4)
-        .help("Headroom \(version) is available")
-        .accessibilityLabel("Update to Headroom \(version)")
+        .help("\(name) is available")
+        .accessibilityLabel("Update to \(name)")
     }
 }
 

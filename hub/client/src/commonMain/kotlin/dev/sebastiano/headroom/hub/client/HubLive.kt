@@ -157,7 +157,7 @@ public class HubLive(
         val found =
             when (val found = connector.find(hub.addresses, hub.fingerprint, hub.hubId)) {
                 is Found.Hub -> found
-                is Found.Nothing -> return Checked(found.reason.toHealth(), found.version)
+                is Found.Nothing -> return Checked(found.reason.toHealth(), found.old?.version)
             }
         var end = HubHealth.Unreachable
         var isFirst = true
