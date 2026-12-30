@@ -589,5 +589,20 @@
     <string name="settings_hub_connected">Connected to %1$s</string>
     <string name="settings_hub_away">Your hub does not answer</string>
     <string name="settings_hub_trouble">Your hub needs your attention</string>
-    <string name="signin_error_on_hub">Your accounts are on your hub. Use Headroom on your Mac to add an account to the hub or to sign in again.</string>
+    <string name="signin_error_on_hub">Your hub does not let this device sign in to accounts. Use another device that is connected to your hub.</string>
+    <string name="signin_error_hub_away">Your hub did not answer. Check that it is on and that this device can reach it, then try again.</string>
+    <string name="signin_error_hub_offline">Your hub could not reach the provider. Check the connection of your hub, then try again.</string>
+    <string name="signin_error_unsafe_page">Your hub sent a page that does not belong to the provider. Headroom did not open it.</string>
+    <string name="signin_error_not_saved">Your hub could not save the account. Check the disk of its computer, then try again.</string>
+    <string name="signin_error_not_read">You are signed in, but your hub has not sent the new limits yet. Try again.</string>
+    <string name="signin_hub_reading">Signed in. Your hub is getting the new limits.</string>
+    <string name="signin_key_body_hub">Paste your API key. Headroom sends it to your hub, and does not keep it on this device.</string>
+    <string name="signin_key_no_quota">%1$s accepts this key, but gives no limits for it. Use a key of a plan that has limits.</string>
+    <string name="signin_same_title">Is this another account?</string>
+    <string name="signin_same_body">%1$s does not say which account this is. Your hub must not have it twice.</string>
+    <string name="signin_same_body_key">Two %1$s keys can belong to one subscription. Your hub must not have it twice.</string>
+    <string name="signin_same_as">Same as %1$s</string>
+    <string name="signin_same_other">Another account</string>
+    <string name="signin_same_unsure">Not sure</string>
+    <string name="signin_same_note">If you are not sure, your hub shows the account, but uses no spare resets for it.</string>
 </resources>

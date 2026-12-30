@@ -94,6 +94,8 @@ data class AccountsActions(
     val onRemove: (accountId: String) -> Unit,
     /** Saves the order the user put the accounts in. */
     val onReorder: (orderedIds: List<String>) -> Unit,
+    /** Says which of the hub's accounts it is, or null for another one, and if that is sure. */
+    val onAnswerSameAccount: (accountId: String?, isSure: Boolean) -> Unit = { _, _ -> },
 )
 
 /**
@@ -121,7 +123,8 @@ fun AccountsScreen(
             when (current) {
                 AccountsStep.List -> AccountList(state, actions)
                 AccountsStep.PickProvider -> ProviderPicker(actions)
-                is AccountsStep.SignIn -> SignInFlow(current.state, actions, current.again)
+                is AccountsStep.SignIn ->
+                    SignInFlow(current.state, actions, current.again, state.isOnHub)
             }
         }
     }

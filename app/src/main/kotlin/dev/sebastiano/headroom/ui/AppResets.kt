@@ -18,7 +18,7 @@ import dev.sebastiano.headroom.AppGraph
 import dev.sebastiano.headroom.model.RedeemIntent
 import dev.sebastiano.headroom.prototype.PrototypeEnv
 import dev.sebastiano.headroom.prototype.PrototypeTools
-import dev.sebastiano.headroom.signin.ServiceSignIn
+import dev.sebastiano.headroom.signin.LinkedSignIn
 import dev.sebastiano.headroom.signin.ServiceSignInState
 import dev.sebastiano.headroom.signin.signInTabIntent
 import dev.sebastiano.headroom.ui.home.AccountSummary
@@ -96,7 +96,7 @@ internal fun ResetSheetHost(
  * sheet again does not open its page again.
  */
 @Composable
-private fun zCodeSignInFor(zCode: ServiceSignIn?, accountId: String): ServiceSignInState {
+private fun zCodeSignInFor(zCode: LinkedSignIn?, accountId: String): ServiceSignInState {
     zCode ?: return ServiceSignInState.Idle
     val atOpen = remember(zCode, accountId) { zCode.state.value }
     val state by zCode.state.collectAsStateWithLifecycle()

@@ -1,12 +1,13 @@
-package dev.sebastiano.headroom.shared
+package dev.sebastiano.headroom.hub.accounts
 
-import dev.sebastiano.headroom.hub.accounts.LinkedServiceOnHub
 import dev.sebastiano.headroom.hub.client.HubAnswer
 import dev.sebastiano.headroom.hub.client.HubSignInRequest
 import dev.sebastiano.headroom.hub.protocol.SignInProblem
 import dev.sebastiano.headroom.hub.protocol.SignInProgress
 import dev.sebastiano.headroom.hub.protocol.SignInRequest
 import dev.sebastiano.headroom.hub.protocol.SignInStage
+import dev.sebastiano.headroom.signin.ServiceSignInState
+import dev.sebastiano.headroom.signin.SignInError
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -26,6 +27,9 @@ class HubServiceSignInTest {
 
     /** The hub reads the account's numbers with the new sign-in until this ends. */
     private var reading = CompletableDeferred(true)
+
+    /** How often the app came in front of the page. */
+    private var timesInFront = 0
     private var now: HubAnswer<SignInProgress?> = HubAnswer.Unreachable
 
     private val page = SignInProgress("s", SignInStage.Code, 600, url = PAGE)
@@ -35,23 +39,24 @@ class HubServiceSignInTest {
         reading = CompletableDeferred()
         val signIn = signIn(page)
         signIn.start("a")
-        assertEquals(ServiceSignInUi.Starting, signIn.state.value)
+        assertEquals(ServiceSignInState.Starting("a"), signIn.state.value)
         runCurrent()
-        assertEquals(ServiceSignInUi.Waiting(PAGE, 1), signIn.state.value)
+        assertEquals(ServiceSignInState.Waiting("a", PAGE, 1), signIn.state.value)
         val request = SignInRequest("zai", "a", link = SignInRequest.ZCODE)
         assertEquals<List<HubSignInRequest>>(listOf(HubSignInRequest.Start(request)), requests)
 
         now = HubAnswer.Ok(page.copy(stage = SignInStage.Working, url = null))
         advanceTimeBy(5.seconds)
-        assertEquals(ServiceSignInUi.Waiting(PAGE, 1), signIn.state.value)
+        assertEquals(ServiceSignInState.Waiting("a", PAGE, 1), signIn.state.value)
         now = HubAnswer.Ok(page.copy(stage = SignInStage.Done, url = null, accountId = "a"))
         advanceTimeBy(5.seconds)
         assertEquals(listOf("a"), reads)
-        assertEquals(ServiceSignInUi.Reading, signIn.state.value)
+        assertEquals(1, timesInFront)
+        assertEquals(ServiceSignInState.Reading("a"), signIn.state.value)
         signIn.start("a")
         reading.complete(true)
         runCurrent()
-        assertEquals(ServiceSignInUi.Done, signIn.state.value)
+        assertEquals(ServiceSignInState.Done("a"), signIn.state.value)
 
         signIn.cancel()
         runCurrent()
@@ -65,15 +70,15 @@ class HubServiceSignInTest {
         val signIn = signIn(page.copy(stage = SignInStage.Done, url = null, accountId = "a"))
         signIn.start("a")
         runCurrent()
-        assertEquals(ServiceSignInUi.Failed("notRead"), signIn.state.value)
+        assertEquals(ServiceSignInState.Failed("a", SignInError.NotRead), signIn.state.value)
 
         reading = CompletableDeferred()
         signIn.start("a")
         runCurrent()
-        assertEquals(ServiceSignInUi.Reading, signIn.state.value)
+        assertEquals(ServiceSignInState.Reading("a"), signIn.state.value)
         reading.complete(true)
         runCurrent()
-        assertEquals(ServiceSignInUi.Done, signIn.state.value)
+        assertEquals(ServiceSignInState.Done("a"), signIn.state.value)
         assertEquals(listOf("a", "a"), reads)
         assertEquals(1, requests.size)
 
@@ -99,12 +104,12 @@ class HubServiceSignInTest {
         runCurrent()
         signIn.start("a")
         advanceTimeBy(5.seconds)
-        assertEquals(ServiceSignInUi.Waiting(PAGE, 2), signIn.state.value)
+        assertEquals(ServiceSignInState.Waiting("a", PAGE, 2), signIn.state.value)
         assertEquals(1, requests.count { it is HubSignInRequest.Start })
 
         signIn.start("b")
         runCurrent()
-        assertEquals(ServiceSignInUi.Waiting(PAGE, 1), signIn.state.value)
+        assertEquals(ServiceSignInState.Waiting("b", PAGE, 1), signIn.state.value)
         assertEquals(2, requests.count { it is HubSignInRequest.Start })
         assertEquals(1, requests.count { it is HubSignInRequest.End })
     }
@@ -114,7 +119,7 @@ class HubServiceSignInTest {
         val signIn = signIn(page.copy(url = "https://example.com"))
         signIn.start("a")
         runCurrent()
-        assertEquals(ServiceSignInUi.Failed("unsafePage"), signIn.state.value)
+        assertEquals(ServiceSignInState.Failed("a", SignInError.UnsafePage), signIn.state.value)
         assertEquals(HubSignInRequest.End("s"), requests.last())
     }
 
@@ -123,7 +128,7 @@ class HubServiceSignInTest {
         val signIn = signIn(page.copy(stage = SignInStage.Key, url = null))
         signIn.start("a")
         runCurrent()
-        assertEquals(ServiceSignInUi.Failed("unknown"), signIn.state.value)
+        assertEquals(ServiceSignInState.Failed("a", SignInError.Unknown), signIn.state.value)
         assertEquals(HubSignInRequest.End("s"), requests.last())
     }
 
@@ -141,14 +146,15 @@ class HubServiceSignInTest {
                 ),
             )
         advanceTimeBy(5.seconds)
-        val failed = ServiceSignInUi.Failed("differentAccount", otherAccount = "Work")
+        val failed =
+            ServiceSignInState.Failed("a", SignInError.DifferentAccount, otherAccount = "Work")
         assertEquals(failed, signIn.state.value)
         assertEquals(emptyList(), reads)
 
         now = HubAnswer.Ok(page)
         signIn.start("a")
         runCurrent()
-        assertIs<ServiceSignInUi.Waiting>(signIn.state.value)
+        assertIs<ServiceSignInState.Waiting>(signIn.state.value)
     }
 
     @Test
@@ -160,11 +166,11 @@ class HubServiceSignInTest {
         advanceTimeBy(5.seconds)
         now = HubAnswer.Ok(page)
         advanceTimeBy(5.seconds)
-        assertIs<ServiceSignInUi.Waiting>(signIn.state.value)
+        assertIs<ServiceSignInState.Waiting>(signIn.state.value)
 
         now = HubAnswer.Unreachable
         advanceTimeBy(1.minutes)
-        assertEquals(ServiceSignInUi.Failed("hub"), signIn.state.value)
+        assertEquals(ServiceSignInState.Failed("a", SignInError.HubAway), signIn.state.value)
     }
 
     @Test
@@ -174,7 +180,7 @@ class HubServiceSignInTest {
         runCurrent()
         now = HubAnswer.Ok(null)
         advanceTimeBy(5.seconds)
-        assertEquals(ServiceSignInUi.Failed("expired"), signIn.state.value)
+        assertEquals(ServiceSignInState.Failed("a", SignInError.Expired), signIn.state.value)
     }
 
     @Test
@@ -184,7 +190,7 @@ class HubServiceSignInTest {
         runCurrent()
         signIn.cancel()
         advanceTimeBy(1.minutes)
-        assertEquals(ServiceSignInUi.Idle, signIn.state.value)
+        assertEquals(ServiceSignInState.Idle, signIn.state.value)
         assertEquals(HubSignInRequest.End("s"), requests.last())
     }
 
@@ -201,6 +207,7 @@ class HubServiceSignInTest {
                 reads += it
                 reading.await()
             },
+            returnToApp = { timesInFront++ },
         ) { request ->
             requests += request
             now

@@ -41,6 +41,7 @@ Android keeps its system SQLite and existing paths: `headroom.db` and `files/dat
 iOS and macOS use Room's bundled SQLite. The JVM target uses bundled SQLite only to run `commonTest` on the host.
 `HeadroomStorage` is the public entry point. Each platform supplies `openHeadroomStorage`.
 The shared sign-in state machine also lives in `:core:storage`, in `RealSignInController` and `AuthSignInSteps`.
+With a hub, `HubSignIn` and `HubServiceSignIn` in `:hub:accounts` do these sign-ins on the hub. They implement the same interfaces, `SignInController` and `LinkedSignIn`. `HubOrOwnSignIn` and `HubOrOwnLinkedSignIn` choose between the two.
 
 `:shared` builds the static `HeadroomKit` framework for iOS and macOS.
 `openHeadroom(directory:secrets:)` connects storage, sync and sign-in, matching Android's `DataGraph` and `AppGraph`.

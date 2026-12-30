@@ -1,7 +1,9 @@
 package dev.sebastiano.headroom.shared
 
 import dev.sebastiano.headroom.auth.TokenSet
+import dev.sebastiano.headroom.hub.accounts.HubOrOwnLinkedSignIn
 import dev.sebastiano.headroom.hub.accounts.HubResets
+import dev.sebastiano.headroom.hub.accounts.HubServiceSignIn
 import dev.sebastiano.headroom.hub.accounts.LinkedServiceOnHub
 import dev.sebastiano.headroom.model.AskOutcome
 import dev.sebastiano.headroom.model.HubResetProblem
@@ -17,6 +19,7 @@ import dev.sebastiano.headroom.model.ResetProvider
 import dev.sebastiano.headroom.model.ResetRefresh
 import dev.sebastiano.headroom.model.ResetUsePolicy
 import dev.sebastiano.headroom.signin.DeviceSession
+import dev.sebastiano.headroom.signin.LinkedSignIn
 import dev.sebastiano.headroom.signin.ServiceSignIn
 import dev.sebastiano.headroom.signin.ServiceSignInState
 import kotlin.time.Clock
@@ -187,17 +190,23 @@ internal constructor(
 
     public val zCode: HeadroomServiceSignIn =
         HeadroomServiceSignIn(
-            ServiceSignIn("ZCode", startZCode, saveZCode, scope),
-            onHub(LinkedServiceOnHub.ZCode),
-            { sources.isHub },
+            HubOrOwnLinkedSignIn(
+                onHub(LinkedServiceOnHub.ZCode),
+                ServiceSignIn("ZCode", startZCode, saveZCode, scope),
+                scope,
+                sources::signInPlace,
+            ),
             scope,
         )
 
     public val cursor: HeadroomServiceSignIn =
         HeadroomServiceSignIn(
-            ServiceSignIn("Cursor", startCursor, saveCursor, scope),
-            onHub(LinkedServiceOnHub.Cursor),
-            { sources.isHub },
+            HubOrOwnLinkedSignIn(
+                onHub(LinkedServiceOnHub.Cursor),
+                ServiceSignIn("Cursor", startCursor, saveCursor, scope),
+                scope,
+                sources::signInPlace,
+            ),
             scope,
         )
 
@@ -227,35 +236,18 @@ internal constructor(
  * is a hub.
  */
 public class HeadroomServiceSignIn
-internal constructor(
-    private val own: ServiceSignIn,
-    private val hub: HubServiceSignIn,
-    private val isHub: () -> Boolean,
-    private val scope: CoroutineScope,
-) {
-    /** Who does the sign-in that is open now. */
-    private val usesHub = MutableStateFlow(false)
-
+internal constructor(private val signIn: LinkedSignIn, private val scope: CoroutineScope) {
     /** Calls [onChange] with the sign-in, until [Watch.cancel]. */
     public fun watch(onChange: (ServiceSignInUi) -> Unit): Watch =
-        scope.watch(
-            combine(usesHub, hub.state, own.state) { usesHub, hub, own ->
-                    if (usesHub) hub else ui(own)
-                }
-                .distinctUntilChanged(),
-            onChange,
-        )
+        scope.watch(signIn.state.map(::ui).distinctUntilChanged(), onChange)
 
     /** Starts the sign-in of an account, or opens its page again. */
     public fun start(accountId: String) {
-        if (usesHub.value != isHub()) cancel()
-        usesHub.value = isHub()
-        if (usesHub.value) hub.start(accountId) else own.start(accountId)
+        signIn.start(accountId)
     }
 
     public fun cancel() {
-        hub.cancel()
-        own.cancel()
+        signIn.cancel()
     }
 
     private fun ui(state: ServiceSignInState): ServiceSignInUi =
@@ -263,9 +255,14 @@ internal constructor(
             ServiceSignInState.Idle -> ServiceSignInUi.Idle
             is ServiceSignInState.Starting -> ServiceSignInUi.Starting
             is ServiceSignInState.Waiting -> ServiceSignInUi.Waiting(state.url, state.opened)
+            is ServiceSignInState.Reading -> ServiceSignInUi.Reading
             is ServiceSignInState.Done -> ServiceSignInUi.Done
             is ServiceSignInState.Failed ->
-                ServiceSignInUi.Failed(state.error.id(), state.otherAccount, state.expectedAccount)
+                ServiceSignInUi.Failed(
+                    state.error.uiId(),
+                    state.otherAccount,
+                    state.expectedAccount,
+                )
         }
 }
 

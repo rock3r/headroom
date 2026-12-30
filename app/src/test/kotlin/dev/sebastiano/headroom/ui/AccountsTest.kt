@@ -14,13 +14,17 @@ import dev.sebastiano.headroom.designsystem.HeadroomTheme
 import dev.sebastiano.headroom.model.Provider
 import dev.sebastiano.headroom.signin.ApiKeyRejection
 import dev.sebastiano.headroom.signin.FakeSignInController
+import dev.sebastiano.headroom.signin.KnownAccount
+import dev.sebastiano.headroom.signin.SignInController
 import dev.sebastiano.headroom.signin.SignInError
+import dev.sebastiano.headroom.signin.SignInState
 import dev.sebastiano.headroom.ui.accounts.ACCOUNTS_TAG
 import dev.sebastiano.headroom.ui.accounts.SIGN_IN_CODE_FIELD_TAG
 import dev.sebastiano.headroom.ui.accounts.SIGN_IN_KEY_FIELD_TAG
 import dev.sebastiano.headroom.ui.accounts.SIGN_IN_USER_CODE_TAG
 import dev.sebastiano.headroom.ui.accounts.providerOptionTag
 import dev.sebastiano.headroom.ui.settings.SETTINGS_TAG
+import kotlin.test.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -130,5 +134,28 @@ class AccountsTest {
         rule.onNodeWithText("Add account").assertIsDisplayed()
         rule.onNodeWithContentDescription("Back").performClick()
         rule.onNodeWithTag(SETTINGS_TAG).assertIsDisplayed()
+    }
+
+    @Test
+    fun `the user says if it is an account that the hub has`() {
+        val answers = mutableListOf<Pair<String?, Boolean>>()
+        val asking = SignInState.SameAccount(Provider.ZAi, listOf(KnownAccount("a", "Work")))
+        val controller =
+            object : SignInController by FakeSignInController(asking) {
+                override fun answerSameAccount(accountId: String?, isSure: Boolean) {
+                    answers += accountId to isSure
+                }
+            }
+        rule.setContent {
+            HeadroomTheme(dynamicColor = false) {
+                HeadroomApp(graph = testGraph(rule.activity, signInController = controller))
+            }
+        }
+        rule.openAccounts()
+        rule.onNodeWithText("Is this another account?").assertIsDisplayed()
+        rule.onNodeWithText("Same as Work").performClick()
+        rule.onNodeWithText("Another account").performClick()
+        rule.onNodeWithText("Not sure").performClick()
+        assertEquals(listOf("a" to true, null to true, null to false), answers)
     }
 }

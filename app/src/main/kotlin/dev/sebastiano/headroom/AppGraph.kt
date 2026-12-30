@@ -24,7 +24,8 @@ import dev.sebastiano.headroom.appdata.UsageHistory
 import dev.sebastiano.headroom.auth.TokenSet
 import dev.sebastiano.headroom.data.DataGraph
 import dev.sebastiano.headroom.data.reset.AndroidResetLog
-import dev.sebastiano.headroom.hub.HubSignInGuard
+import dev.sebastiano.headroom.hub.accounts.AuthRemoteSignInSteps
+import dev.sebastiano.headroom.hub.accounts.LinkedServiceOnHub
 import dev.sebastiano.headroom.hub.client.HubController
 import dev.sebastiano.headroom.island.ResetIslandAccess
 import dev.sebastiano.headroom.model.AlertPreferences
@@ -41,6 +42,7 @@ import dev.sebastiano.headroom.prototype.prototypeTools
 import dev.sebastiano.headroom.signin.AuthSignInSteps
 import dev.sebastiano.headroom.signin.DeviceSession
 import dev.sebastiano.headroom.signin.FakeSignInController
+import dev.sebastiano.headroom.signin.LinkedSignIn
 import dev.sebastiano.headroom.signin.RealSignInController
 import dev.sebastiano.headroom.signin.ServiceSignIn
 import dev.sebastiano.headroom.signin.SignInController
@@ -131,9 +133,9 @@ class AppGraph(
     /** The demo accounts, so debug tools can show a scenario such as an expired sign-in. */
     val demoAccounts: FakeQuotaRepository? = null,
     /** The ZCode sign-in that Z.AI resets need; null without the data layer. */
-    val zCodeSignIn: ServiceSignIn? = null,
+    val zCodeSignIn: LinkedSignIn? = null,
     /** The Cursor sign-in that Grok accounts' Cursor windows need; null without a data layer. */
-    val cursorSignIn: ServiceSignIn? = null,
+    val cursorSignIn: LinkedSignIn? = null,
     /** The prompts the user dismissed, one per account. */
     val promptDismissals: PromptDismissals = PromptDismissals.None,
     /** The resets used and expired, for the Stats tab; redeems in Headroom are recorded here. */
@@ -275,7 +277,7 @@ class AppGraph(
                         ) { tokens ->
                             data.signInManager.complete(tokens)
                         }
-                    HubSignInGuard(own, scope, hasHub = { data.hub.accounts.isOn })
+                    data.hub.signIn(remoteSteps(data, bringAppToFront), own)
                 }
             val settings = data?.settings ?: InMemorySettingsRepository()
             val (zCodeSignIn, cursorSignIn) = secondSignIns(data, steps, scope, bringAppToFront)
@@ -348,9 +350,10 @@ class AppGraph(
             steps: AuthSignInSteps?,
             scope: CoroutineScope,
             bringAppToFront: () -> Unit,
-        ): Pair<ServiceSignIn?, ServiceSignIn?> {
+        ): Pair<LinkedSignIn?, LinkedSignIn?> {
             if (data == null || steps == null) return null to null
-            // A sign-in here is of no use to the hub, which has its own.
+            // Only a hub that lets nobody sign in here comes this far. Such a sign-in is of no use
+            // to it.
             val refusal = { SignInError.OnHub.takeIf { data.hub.accounts.isOn } }
             val zCode =
                 serviceSignIn(
@@ -370,8 +373,14 @@ class AppGraph(
                     bringAppToFront,
                     refusal,
                 )
-            return zCode to cursor
+            val remote = remoteSteps(data, bringAppToFront)
+            return data.hub.signInTo(LinkedServiceOnHub.ZCode, remote, zCode) to
+                data.hub.signInTo(LinkedServiceOnHub.Cursor, remote, cursor)
         }
+
+        /** What this device does for a sign-in that runs on the hub. */
+        private fun remoteSteps(data: DataGraph, bringAppToFront: () -> Unit) =
+            AuthRemoteSignInSteps(data.authMethods, toFront = bringAppToFront)
 
         /**
          * One of an account's second sign-ins: ZCode, which a Z.AI account's resets need, or

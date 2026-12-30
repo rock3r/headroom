@@ -62,6 +62,7 @@ import dev.sebastiano.headroom.model.WindowKind
 import dev.sebastiano.headroom.signin.ServiceSignInState
 import dev.sebastiano.headroom.signin.SignInError
 import dev.sebastiano.headroom.ui.ResetFormatter
+import dev.sebastiano.headroom.ui.components.text
 import dev.sebastiano.headroom.ui.delights.DelightsHost
 import dev.sebastiano.headroom.ui.delights.LocalDelights
 import dev.sebastiano.headroom.ui.delights.confettiColors
@@ -257,11 +258,11 @@ private fun signInLine(state: ServiceSignInState, service: String): String? =
         is ServiceSignInState.Done -> null
         is ServiceSignInState.Starting,
         is ServiceSignInState.Waiting -> stringResource(R.string.redeem_sign_in_waiting, service)
+        is ServiceSignInState.Reading -> stringResource(R.string.signin_hub_reading)
         is ServiceSignInState.Failed ->
             when (state.error) {
                 SignInError.Network -> stringResource(R.string.redeem_sign_in_network, service)
                 SignInError.Expired -> stringResource(R.string.redeem_sign_in_expired, service)
-                SignInError.OnHub -> stringResource(R.string.signin_error_on_hub)
                 SignInError.DifferentAccount -> {
                     val other = state.otherAccount
                     val expected = state.expectedAccount
@@ -280,7 +281,9 @@ private fun signInLine(state: ServiceSignInState, service: String): String? =
                         else -> stringResource(R.string.redeem_sign_in_different_account, service)
                     }
                 }
-                else -> stringResource(R.string.redeem_sign_in_failed, service)
+                SignInError.Denied,
+                SignInError.Unknown -> stringResource(R.string.redeem_sign_in_failed, service)
+                else -> stringResource(state.error.text())
             }
     }
 

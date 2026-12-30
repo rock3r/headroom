@@ -50,6 +50,8 @@ data class AccountsUiState(
     val accounts: kotlin.collections.List<AccountRow>,
     val isDemo: Boolean,
     val step: AccountsStep,
+    /** The user has a hub, which keeps the accounts and their sign-ins. */
+    val isOnHub: Boolean = false,
 )
 
 /** The accounts screen: lists accounts and walks the user through adding one. */
@@ -74,16 +76,18 @@ class AccountsViewModel(
     private val accounts = repository.accounts
 
     private val rows =
-        combine(accounts, isOnHub) { all, onHub -> all.map { it.toRow().copy(isOnHub = onHub) } }
+        combine(accounts, isOnHub) { all, onHub ->
+            all.map { it.toRow().copy(isOnHub = onHub) } to onHub
+        }
 
     val state: StateFlow<AccountsUiState> =
         combine(rows, isDemo, picking, signInController.state, again) {
-                accounts,
+                (accounts, onHub),
                 demo,
                 pick,
                 signIn,
                 againFor ->
-                AccountsUiState(accounts, demo, step(pick, signIn, againFor))
+                AccountsUiState(accounts, demo, step(pick, signIn, againFor), onHub)
             }
             .stateIn(
                 viewModelScope,
@@ -130,6 +134,9 @@ class AccountsViewModel(
     fun submitCode(code: String) = signInController.submitCode(code)
 
     fun submitApiKey(key: String) = signInController.submitApiKey(key)
+
+    fun answerSameAccount(accountId: String?, isSure: Boolean) =
+        signInController.answerSameAccount(accountId, isSure)
 
     fun retry() = signInController.retry()
 

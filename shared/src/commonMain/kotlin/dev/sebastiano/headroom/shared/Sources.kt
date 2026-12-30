@@ -3,6 +3,7 @@ package dev.sebastiano.headroom.shared
 import dev.sebastiano.headroom.data.AccountsRepository
 import dev.sebastiano.headroom.hub.accounts.HubAccounts
 import dev.sebastiano.headroom.hub.accounts.HubResets
+import dev.sebastiano.headroom.hub.accounts.SignInPlace
 import dev.sebastiano.headroom.model.AccountState
 import dev.sebastiano.headroom.model.DemoData
 import dev.sebastiano.headroom.model.DemoUsage
@@ -91,6 +92,9 @@ internal class Sources(
 
     /** Uses a reset of this account through the hub, or null without a hub. */
     fun hubResets(accountId: String): HubResets? = hub?.takeIf { it.isOn }?.resetsOf(accountId)
+
+    /** The Mac opens the dashboard of a hub that does not let it sign in. */
+    fun signInPlace(): SignInPlace = if (isHub) SignInPlace.Hub else SignInPlace.Own
 
     /** Syncs an account of the hub, and says whether new numbers came. */
     suspend fun syncOnHub(accountId: String): Boolean = hub?.synced(accountId) == true
