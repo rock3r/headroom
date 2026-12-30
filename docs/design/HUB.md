@@ -1,6 +1,6 @@
 # Headroom Hub: design of milestone 1
 
-**Status:** in progress, 2026-12-28. Steps 1 to 6 of the [order of work](#order-of-work) are done, and step 7 for the Mac app. The Hub page is not in released Mac apps yet, because there is no released hub.
+**Status:** 2026-12-30. All steps of the [order of work](#order-of-work) are done. The owner uses a hub with real accounts. The first Headroom release after 1.7.0 has the first official hub, and the Hub page in the Mac app.
 The product decisions are in the epic, [rock3r/headroom#122](https://github.com/rock3r/headroom/issues/122). This document says how to build its first milestone.
 
 Milestone 1 is a hub on Linux that owns the accounts, reads the quotas and uses the resets, and a Mac app that connects to it over the local network or Tailscale.
@@ -632,7 +632,7 @@ The certificate check also runs from the Mac app's real network code. CI runs th
 4. Pairing, leaving, `:hub:client`, and the Hub page in the Mac app. Done.
 5. Provider sign-in through the hub, syncing and live state. Done.
 6. Resets and automatic use. **From here the owner can use the hub**, with a container built from source.
-7. Moving accounts from the Mac app. Done, but nobody has moved real accounts yet.
+7. Moving accounts from the Mac app. Done. The owner moved real accounts on 2026-12-29.
 8. Packages, signed updates and rollback. Done, but the first release with a hub is still to come.
 
 Before step 7 there was no move. The owner could already use the hub in this way: the owner finishes or closes each open attempt on every Mac. The app shows when nothing is open. The owner then signs in to each account on the hub, and connects every Mac, so that the accounts there [wait](#accounts-that-wait). Only then does the owner turn on automatic use on the hub. A new sign-in does not make a second subscription, so a Mac that is not connected and still uses resets by itself would compete with the hub.

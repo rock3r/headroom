@@ -5,15 +5,6 @@ import SwiftUI
 enum SettingsTab: Int, CaseIterable {
     case general, menuBar, accounts, notifications, hub
 
-    /// The hub is not released yet, and it cannot use resets. Released apps do not show it.
-    static var shown: [SettingsTab] {
-        #if DEBUG
-        allCases
-        #else
-        allCases.filter { $0 != .hub }
-        #endif
-    }
-
     var title: String {
         switch self {
         case .general: String(localized: "General")
@@ -47,7 +38,7 @@ final class SettingsController {
     ) {
         tabs.tabStyle = .toolbar
         tabs.transitionOptions = []
-        for tab in SettingsTab.shown {
+        for tab in SettingsTab.allCases {
             let page = page(tab, model: model, updates: updates, surroundings: surroundings, addAccount: addAccount, signIn: signIn)
             page.title = tab.title
             let item = NSTabViewItem(viewController: page)
