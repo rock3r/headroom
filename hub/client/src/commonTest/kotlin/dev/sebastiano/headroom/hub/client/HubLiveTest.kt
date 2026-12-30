@@ -11,6 +11,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -237,6 +238,26 @@ class HubLiveTest {
         assertNull(app.live.view.value)
         assertNull(keeper.text)
         assertFalse(caughtUp.await())
+    }
+
+    @Test
+    fun `a late answer changes nothing for an app that follows the hub by then`() = runTest {
+        for (answer in listOf(HubAnswer.Ok(state(1)), HubAnswer.Unreachable)) {
+            val follows = MutableStateFlow(false)
+            val app = App(this, follows).paired()
+            val late = CompletableDeferred<HubAnswer<LiveState>>()
+            hub.lateState = late
+            val caughtUp = backgroundScope.async { app.live.catchUp() }
+            runCurrent()
+            follows.value = true
+            app.receives(state(2))
+
+            late.complete(answer)
+            runCurrent()
+            assertEquals(HubView(state(2), isLive = true), app.live.view.value)
+            assertEquals(HubHealth.Fine, app.health)
+            assertTrue(caughtUp.await())
+        }
     }
 
     @Test

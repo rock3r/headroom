@@ -102,6 +102,8 @@ public class HubLive(
         val end = withTimeoutOrNull(longestCatchUp) { listen(isOnce = true) {} }
         // The user left the hub while it answered, so the answer says nothing about the app now.
         if (!isPairedWith(hub.hubId, hub.token)) return false
+        // The app began to follow the hub in the meantime, and knows more than this answer.
+        if (view.value?.isLive == true) return true
         if (end != null) controller.saw(end)
         return end?.health == HubHealth.Fine
     }
@@ -205,7 +207,8 @@ public class HubLive(
                     paired.reached(connection.address, found.version)
                     controller.saw(Checked(HubHealth.Fine, found.version))
                 }
-                take(hub.hubId, answer.value, isLive = !isOnce)
+                val isLive = !isOnce || view.value?.isLive == true
+                take(hub.hubId, answer.value, isLive)
                 if (isOnce) end = HubHealth.Fine
             }
         }

@@ -20,6 +20,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Instant
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -89,6 +90,9 @@ internal class FakeHub : HubConnector {
 
     /** What the open streams get. */
     val states = MutableSharedFlow<HubAnswer<LiveState>>(replay = 1)
+
+    /** The only answer to the next question for the state, which can come late. */
+    var lateState: CompletableDeferred<HubAnswer<LiveState>>? = null
     val requests = mutableListOf<HubRequest>()
     val calls = mutableListOf<String>()
 
@@ -142,6 +146,11 @@ internal class FakeHub : HubConnector {
         override fun live(token: String): Flow<HubAnswer<LiveState>> = flow {
             call("live")
             assertEquals(TOKEN, token)
+            lateState?.let { late ->
+                lateState = null
+                emit(late.await())
+                return@flow
+            }
             if (!knowsDevice) emit(HubAnswer.UnknownDevice)
             else
                 emitAll(
