@@ -436,6 +436,7 @@ private struct HubConnected: View {
 
     @ViewBuilder
     private var overview: some View {
+        if !model.uncheckedAccounts.isEmpty { HubResetsCheck(accounts: model.uncheckedAccounts) }
         Section {
             LabeledContent {
                 Button { hub.check(quietly: false) } label: {

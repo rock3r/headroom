@@ -38,7 +38,10 @@ struct PanelCard: View {
 
     var body: some View {
         PanelStack(maxHeight: state.maxHeight) {
-            PanelHeader()
+            VStack(spacing: 0) {
+                PanelHeader()
+                if !model.uncheckedAccounts.isEmpty { CheckResetsNotice(count: model.uncheckedAccounts.count) }
+            }
             ScrollViewReader { scroll in
                 ScrollView {
                     VStack(spacing: 2) {
@@ -279,6 +282,29 @@ private struct HubNotice: View {
         } else if hub.hasState, model.accounts.isEmpty {
             WideButton(title: hub.canSignIn ? "Add an Account" : "Open Dashboard", action: state.actions.addAccount)
         }
+    }
+}
+
+/// The user moved accounts to the hub, and has one thing left to do. It leads to the Hub settings.
+private struct CheckResetsNotice: View {
+    let count: Int
+    @Environment(PanelState.self) private var state
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(HubTexts.moved(count)).font(.system(size: 12, weight: .semibold))
+                Text(HubTexts.whyCheck(count)).font(.system(size: 11)).foregroundStyle(.quietInk)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Button("Check Now", action: state.actions.openHub).buttonStyle(CardButtonStyle()).fixedSize()
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .background(.primary.opacity(0.07), in: .rect(cornerRadius: 12, style: .continuous))
+        .padding(.horizontal, PanelCard.margin)
+        .padding(.bottom, 10)
     }
 }
 

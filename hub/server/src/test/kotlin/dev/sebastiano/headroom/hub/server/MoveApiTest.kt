@@ -20,6 +20,7 @@ import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 import org.junit.jupiter.api.io.TempDir
 
 class MoveApiTest {
@@ -67,15 +68,17 @@ class MoveApiTest {
         val id = committed.receipts.single().hubId!!
 
         owner.stream(device.token).use { stream ->
-            val state = stream.next { it.accounts.isNotEmpty() }
+            // The user can confirm once the hub has read the resets.
+            val state = stream.next { state ->
+                state.accounts.any { LiveCapability.CONFIRM_RESETS in it.can }
+            }
             assertContains(state.can, LiveCapability.MOVE_ACCOUNTS)
             assertTrue(state.accounts.single().needsCheck)
-            assertContains(state.accounts.single().can, LiveCapability.CONFIRM_RESETS)
-            assertContains(owner.get("/").body(), QUESTION)
+            assertContains(owner.get("/").body(), NOTICE)
             assertEquals(204, device.send("POST", HubResetPaths.confirm(id)).statusCode())
             val after = stream.next { !it.accounts.single().needsCheck }.accounts.single()
             assertFalse(LiveCapability.CONFIRM_RESETS in after.can)
-            assertFalse(QUESTION in owner.get("/").body())
+            assertFalse(NOTICE in owner.get("/").body())
         }
     }
 
@@ -83,9 +86,18 @@ class MoveApiTest {
     fun `the user confirms the resets in the dashboard`() = withOwner { owner ->
         val device = Device(owner, owner.connect())
         device.send("PUT", HubMovePaths.move(MOVE), json()).answer()
+        assertEquals(303, owner.get(DashboardAccounts.CHECK).statusCode())
         val id = device.send("POST", HubMovePaths.commit(MOVE)).answer().receipts.single().hubId!!
+        // It comes once the hub has read the resets.
+        val end = System.nanoTime() + 10.seconds.inWholeNanoseconds
+        while (NOTICE !in owner.get("/").body() && System.nanoTime() < end) Thread.sleep(20)
+        assertContains(owner.get("/").body(), "href=\"${DashboardAccounts.CHECK}\"")
+        val page = owner.get(DashboardAccounts.CHECK).body()
+        assertContains(page, "mac@example.com")
+        assertEquals(303, owner.post(DashboardAccounts.CHECKED, "id" to "other").statusCode())
+        assertContains(owner.get("/").body(), NOTICE)
         assertEquals(303, owner.post(DashboardAccounts.CHECKED, "id" to id).statusCode())
-        assertFalse(QUESTION in owner.get("/").body())
+        assertFalse(NOTICE in owner.get("/").body())
     }
 
     @Test
@@ -121,6 +133,6 @@ class MoveApiTest {
     private companion object {
         const val MOVE = "11111111-2222-3333-4444-555555555555"
         const val SECRET = "fake-secret-of-a-moved-account"
-        const val QUESTION = "This account came from a device."
+        const val NOTICE = "You moved an account to this hub"
     }
 }

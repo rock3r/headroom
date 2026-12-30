@@ -210,6 +210,9 @@ enum WindowScenes {
             model.hubMove = move
             return Scene(name: "move-\(name)", size: CGSize(width: 500, height: height), view: framed(HubSettings(), model))
         }
+        let typical = Fixtures.typical() + [Fixtures.account("claude", title: "Work", limits: [], resets: Fixtures.launchResets())]
+        scenes.append(Scene(name: "hub-check-resets", size: CGSize(width: 500, height: 860),
+                            view: framed(HubSettings(), Fixtures.onHub(typical, unchecked: [typical[0].id, typical[1].id, typical[typical.count - 1].id]))))
         for (name, off) in [("choice", Set<String>()), ("choice-some", ["codex", "zai"])] {
             let choice = Form { HubMoveChoice(accounts: Fixtures.waiting, off: off) {} }.formStyle(.grouped)
             scenes.append(Scene(name: "move-\(name)", size: CGSize(width: 500, height: 380), view: framed(choice, Fixtures.onHub([]))))

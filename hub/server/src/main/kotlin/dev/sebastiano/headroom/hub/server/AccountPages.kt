@@ -1,8 +1,7 @@
 package dev.sebastiano.headroom.hub.server
 
 import dev.sebastiano.headroom.model.Provider
-import dev.sebastiano.headroom.model.QuotaBalance
-import dev.sebastiano.headroom.model.QuotaWindow
+import dev.sebastiano.headroom.model.QuotaSnapshot
 import java.util.Locale
 import kotlin.time.Duration
 import kotlin.time.Instant
@@ -80,21 +79,11 @@ private fun FlowContent.account(account: HubAccount, age: (Long) -> Duration) {
             postButton(DashboardAccounts.SURE, "It is another account", "secondary", id)
         }
     }
-    if (account.needsCheck) {
-        div {
-            p("hint") {
-                +"This account came from a device. That device may have used a reset that the hub "
-                +"does not know. Look at the resets of this account in Headroom. Until you say "
-                +"that they are right, the hub uses none by itself."
-            }
-            postButton(DashboardAccounts.CHECKED, "The resets are right", "secondary", id)
-        }
-    }
     if (snapshot == null) {
         if (state.lastError == null) p("hint") { +"The hub reads the quota now." }
         return
     }
-    limits(snapshot.windows.filterNot { it.isInformational }, snapshot.balance, age)
+    limits(snapshot, age)
     p("hint") {
         +"Updated "
         span {
@@ -112,12 +101,12 @@ private fun FlowContent.account(account: HubAccount, age: (Long) -> Duration) {
     }
 }
 
-private fun FlowContent.limits(
-    windows: List<QuotaWindow>,
-    balance: QuotaBalance?,
-    age: (Long) -> Duration,
-) {
-    if (windows.isEmpty() && balance == null) return
+private fun FlowContent.limits(snapshot: QuotaSnapshot, age: (Long) -> Duration) {
+    val windows = snapshot.windows.filterNot { it.isInformational }
+    val balance = snapshot.balance
+    // Without the other sign-in, the hub does not know them, and the card offers that sign-in.
+    val resets = snapshot.resets?.takeUnless { it.requiresSignIn }
+    if (windows.isEmpty() && balance == null && resets == null) return
     ul("limits") {
         windows.forEach { window ->
             li {
@@ -145,21 +134,26 @@ private fun FlowContent.limits(
                 }
             }
         }
+        resets?.let { li { spareResets(it, snapshot.resetsReadFailed, age) } }
     }
 }
 
-private fun resetText(at: Instant, age: (Long) -> Duration): String {
-    // [age] ends at zero, so this asks how much later than 1970 the reset is than now.
+private fun resetText(at: Instant, age: (Long) -> Duration): String =
+    timeLeft(at, age)?.let { "Resets in $it" } ?: "Resets now"
+
+/** How long it is until [at], or null when that is less than a minute. */
+internal fun timeLeft(at: Instant, age: (Long) -> Duration): String? {
+    // [age] ends at zero, so this asks how much later than 1970 the time is than now.
     val left = at.toEpochMilliseconds() - age(0).inWholeMilliseconds
     val minutes = left / MINUTE_MILLIS
     val (count, unit) =
         when {
-            minutes < 1 -> return "Resets now"
+            minutes < 1 -> return null
             minutes < HOUR -> minutes to "minute"
             minutes < 2 * DAY -> minutes / HOUR to "hour"
             else -> minutes / DAY to "day"
         }
-    return "Resets in $count $unit${if (count == 1L) "" else "s"}"
+    return "$count $unit${if (count == 1L) "" else "s"}"
 }
 
 internal fun HTML.chooseProviderPage() =

@@ -50,6 +50,7 @@ internal fun HTML.dashboardPage(about: HubAbout, address: String, home: Home, no
                 +notice
             }
         }
+        checkResetsNews(home.accounts)
         updateNews(home.update)
         accountsSection(home.accounts, home.devices.age)
         devicesSection(home.devices, isNext = home.accounts.isNotEmpty())

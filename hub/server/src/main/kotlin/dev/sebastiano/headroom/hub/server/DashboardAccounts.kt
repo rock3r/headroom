@@ -7,6 +7,8 @@ import io.ktor.server.application.ApplicationCall
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.milliseconds
 
 /** The part of the dashboard that adds accounts, signs in to them again, and removes them. */
 internal class DashboardAccounts(
@@ -14,6 +16,7 @@ internal class DashboardAccounts(
     private val guard: DashboardGuard,
     private val accounts: HubAccounts,
     private val signIns: ProviderSignIns,
+    private val clock: Clock,
 ) {
     fun install(route: Route) {
         with(route) {
@@ -48,10 +51,19 @@ internal class DashboardAccounts(
                     call.goTo("/?${HomeNotice.AccountRemoved.key}")
                 }
             }
+            get(CHECK) {
+                guard.signedIn(call) {
+                    val moved = accounts.list().filter { it.canCheckResets }
+                    val now = clock.now().toEpochMilliseconds()
+                    if (moved.isEmpty()) call.goTo()
+                    else call.page { checkResetsPage(moved) { (now - it).milliseconds } }
+                }
+            }
             post(CHECKED) {
-                guard.signedInForm(call) {
-                    accounts.confirmResets(it["id"].orEmpty())
-                    call.goTo()
+                guard.signedInForm(call) { form ->
+                    // Only those that the page showed. More can have come in the meantime.
+                    form.getAll("id").orEmpty().forEach { accounts.confirmResets(it) }
+                    call.goTo("/?${HomeNotice.ResetsChecked.key}")
                 }
             }
             post(SURE) {
@@ -128,6 +140,7 @@ internal class DashboardAccounts(
         const val SIGN_IN = "/account-sign-in"
         const val REMOVE = "/remove-account"
         const val SURE = "/account-is-sure"
+        const val CHECK = "/check-resets"
         const val CHECKED = "/resets-are-right"
         const val FIELD = "proof"
         const val OTHER = "other"

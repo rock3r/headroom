@@ -226,6 +226,16 @@ struct HubCard: View {
 enum HubTexts {
     static func dashboard(_ address: String) -> URL? { URL(string: "https://\(address)/") }
 
+    static func moved(_ count: Int) -> String {
+        count == 1 ? String(localized: "You moved an account to your hub") : String(localized: "You moved \(count) accounts to your hub")
+    }
+
+    static func whyCheck(_ count: Int) -> String {
+        count == 1
+            ? String(localized: "Check its spare resets, so that the hub can use them by itself.")
+            : String(localized: "Check their spare resets, so that the hub can use them by itself.")
+    }
+
     /// Why a sign-in to ZCode or Cursor failed, when it is something that only a hub can say.
     static func signInError(_ id: String) -> LocalizedStringKey? {
         switch id {
