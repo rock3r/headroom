@@ -521,6 +521,12 @@ The phone moves its own accounts to the hub in the same steps as the Mac app, wi
 - Widgets that show an account follow it to its new ID.
 - An Android backup from before the move can still contain the old sign-ins. After a restore from it, remove these accounts from the phone.
 
+### What the hub needs from the user
+
+- **Moved resets:** after a move, the overview asks the user once to check the spare resets. The banner opens the Hub page with one list of every reset. One answer confirms the accounts in that list, and only these.
+- **Unknown accounts:** the overview names the providers that only a newer Headroom can show.
+- **Updates:** the Hub page offers a new version of the hub and shows how the update goes. It can also update a hub that is too old for the app. While the hub restarts, its silence is no trouble. A hub with another certificate or another ID still is.
+
 ### Limits of the first version
 
 - **Resets:** the Android app never uses a reset by itself, with or without a hub. So the accounts that wait on the phone do not compete with the hub.

@@ -2,7 +2,6 @@ package dev.sebastiano.headroom.ui.overview
 
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -19,12 +18,9 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshState
@@ -95,6 +91,8 @@ fun OverviewScreen(
     onSignInAgain: (accountId: String) -> Unit = {},
     /** The Cursor sign-in of a Grok account, when the app can offer one. */
     cursor: CursorConnect? = null,
+    /** What the user's hub needs from them. */
+    hub: HubBanners = HubBanners(),
 ) {
     // Cards composed from now on (on scroll, or on coming back) appear without an entrance.
     SideEffect { if (playEntrance) onEntranceStart() }
@@ -140,6 +138,7 @@ fun OverviewScreen(
                 if (state.isDemo) {
                     fullWidth("demo") { DemoBanner(onAddAccount = onOpenAccounts) }
                 }
+                hubBanners(hub)
                 state.nextReset?.let { next ->
                     fullWidth("next") {
                         NextResetCard(
@@ -152,14 +151,8 @@ fun OverviewScreen(
                         )
                     }
                 }
-                if (state.accounts.isEmpty()) {
-                    fullWidth("empty") {
-                        Text(
-                            text = stringResource(R.string.overview_empty),
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.padding(8.dp),
-                        )
-                    }
+                if (state.accounts.isEmpty() && hub.unknown.isEmpty()) {
+                    fullWidth("empty") { NoAccounts() }
                 } else {
                     fullWidth("section") { SectionHeader(state, onSortChange) }
                     itemsIndexed(state.accounts, key = { _, account -> account.id }) {
@@ -229,7 +222,7 @@ private fun SectionHeader(state: HomeUiState, onSortChange: (OverviewSort) -> Un
     }
 }
 
-private fun androidx.compose.foundation.lazy.grid.LazyGridScope.fullWidth(
+internal fun androidx.compose.foundation.lazy.grid.LazyGridScope.fullWidth(
     key: String,
     content: @Composable () -> Unit,
 ) {
@@ -280,32 +273,23 @@ private fun syncedText(lastSyncedAt: Instant?, now: Instant): String {
 private const val MINUTES_PER_HOUR = 60L
 
 @Composable
+private fun NoAccounts() {
+    Text(
+        text = stringResource(R.string.overview_empty),
+        style = MaterialTheme.typography.bodyLarge,
+        modifier = Modifier.padding(8.dp),
+    )
+}
+
+@Composable
 private fun DemoBanner(onAddAccount: () -> Unit) {
-    Surface(
-        modifier = Modifier.fillMaxWidth().testTag(DEMO_BANNER_TAG),
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.tertiaryContainer,
-        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-    ) {
-        Row(
-            modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.overview_demo_label),
-                    style = MaterialTheme.typography.titleSmall,
-                )
-                Text(
-                    text = stringResource(R.string.overview_demo_body),
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-            TextButton(onClick = onAddAccount) {
-                Text(stringResource(R.string.overview_demo_action))
-            }
-        }
-    }
+    Banner(
+        title = stringResource(R.string.overview_demo_label),
+        body = stringResource(R.string.overview_demo_body),
+        action = stringResource(R.string.overview_demo_action),
+        onAction = onAddAccount,
+        modifier = Modifier.testTag(DEMO_BANNER_TAG),
+    )
 }
 
 /**

@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.sebastiano.headroom.designsystem.HeadroomTheme
+import dev.sebastiano.headroom.hub.accounts.HubTasks
 import dev.sebastiano.headroom.hub.client.HubHealth
 import dev.sebastiano.headroom.hub.client.HubMoveProblem
 import dev.sebastiano.headroom.hub.client.HubMoveStep
@@ -14,8 +15,13 @@ import dev.sebastiano.headroom.hub.client.HubMoveUi
 import dev.sebastiano.headroom.hub.client.HubState
 import dev.sebastiano.headroom.hub.client.MovedAccountUi
 import dev.sebastiano.headroom.hub.client.NumberProblem
+import dev.sebastiano.headroom.hub.protocol.HubUpdate
+import dev.sebastiano.headroom.hub.protocol.HubUpdateState
 import dev.sebastiano.headroom.ui.FIXED_NOW
+import dev.sebastiano.headroom.ui.HeadroomApp
 import dev.sebastiano.headroom.ui.drawFrame
+import dev.sebastiano.headroom.ui.testGraph
+import java.time.ZoneOffset
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -35,13 +41,20 @@ class HubScreenshotTest {
         hub: HubState,
         isDark: Boolean = false,
         move: HubMoveUi? = null,
+        tasks: HubTasks = HubTasks(),
         before: () -> Unit = {},
     ) {
         rule.mainClock.autoAdvance = false
         rule.setContent {
             HeadroomTheme(darkTheme = isDark, dynamicColor = false) {
                 HubScreen(
-                    HubUiState(hub, "Test phone", move = move),
+                    HubUiState(
+                        hub,
+                        "Test phone",
+                        move = move,
+                        tasks = tasks,
+                        zone = ZoneOffset.UTC,
+                    ),
                     HubActions(),
                     clock = { FIXED_NOW },
                 )
@@ -49,6 +62,10 @@ class HubScreenshotTest {
         }
         settle()
         before()
+        save(name)
+    }
+
+    private fun save(name: String) {
         settle()
         val dir = System.getProperty("roborazzi.output.dir") ?: "build/outputs/roborazzi"
         rule.onRoot().captureRoboImage("$dir/hub-$name.png")
@@ -91,6 +108,34 @@ class HubScreenshotTest {
     @Test fun away() = capture("away", connected(HubHealth.Unreachable))
 
     @Test fun stranger() = capture("stranger", connected(HubHealth.OtherCertificate))
+
+    @Test
+    fun checkResets() = capture("check-resets", connected(HubHealth.Fine), tasks = tasksToCheck)
+
+    @Test
+    fun updateReady() =
+        capture(
+            "update-ready",
+            connected(HubHealth.Fine).copy(update = HubUpdate(HubUpdateState.Idle, "1.9.0")),
+        )
+
+    @Test
+    fun tooOld() =
+        capture(
+            "too-old",
+            connected(HubHealth.HubTooOld).copy(update = HubUpdate(HubUpdateState.Idle, "1.9.0")),
+        )
+
+    @Test
+    fun overview() {
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            HeadroomTheme(darkTheme = false, dynamicColor = false) {
+                HeadroomApp(testGraph(rule.activity, tasksToCheck.toCheck, hubTasks = tasksToCheck))
+            }
+        }
+        save("overview")
+    }
 
     @Test fun waiting() = capture("waiting", connected(HubHealth.Fine), move = waitingMove)
 

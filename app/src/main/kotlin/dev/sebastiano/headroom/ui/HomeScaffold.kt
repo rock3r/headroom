@@ -78,6 +78,7 @@ import dev.sebastiano.headroom.ui.components.CursorConnect
 import dev.sebastiano.headroom.ui.detail.DetailScreen
 import dev.sebastiano.headroom.ui.home.DetailUiState
 import dev.sebastiano.headroom.ui.home.HomeUiState
+import dev.sebastiano.headroom.ui.overview.HubBanners
 import dev.sebastiano.headroom.ui.overview.OverviewScreen
 import dev.sebastiano.headroom.ui.overview.SeenValues
 import dev.sebastiano.headroom.ui.resets.AccountResets
@@ -125,6 +126,7 @@ internal fun HomeScaffold(
     onSignInAgain: (accountId: String) -> Unit = {},
     /** The Cursor sign-in of a Grok account, when the app can offer one. */
     cursor: CursorConnect? = null,
+    hub: HubBanners = HubBanners(),
 ) {
     val width = layoutWidth()
     var tab by rememberSaveable { mutableStateOf(HomeTab.Overview) }
@@ -171,13 +173,7 @@ internal fun HomeScaffold(
             val animate = animationsEnabled()
             AnimatedContent(
                 targetState = tab,
-                transitionSpec = {
-                    if (!animate) fadeIn(fast) togetherWith fadeOut(fast)
-                    else
-                        (fadeIn(effects) +
-                            scaleIn(effects, initialScale = FADE_THROUGH_SCALE)) togetherWith
-                            fadeOut(fast)
-                },
+                transitionSpec = { tabTransform(animate, effects, fast) },
                 label = "tab",
             ) { current ->
                 when (current) {
@@ -199,6 +195,7 @@ internal fun HomeScaffold(
                             playEntrance = playEntrance,
                             onEntranceStart = onEntranceStart,
                             opener = opener,
+                            hub = hub,
                         )
                     HomeTab.Resets ->
                         ResetsTab(
@@ -328,6 +325,7 @@ private fun OverviewPanes(
     playEntrance: Boolean,
     onEntranceStart: () -> Unit,
     opener: AccountOpener,
+    hub: HubBanners,
 ) {
     OpenDetailEffect(navigator, opener, onSelectAccount)
     val scope = rememberCoroutineScope()
@@ -362,6 +360,7 @@ private fun OverviewPanes(
             seen = seen,
             onSignInAgain = details.onSignInAgain,
             cursor = details.cursor,
+            hub = hub,
         )
     }
 }
@@ -790,5 +789,4 @@ private val ToolbarClearance = 96.dp
 /** Matches the horizontal padding of the rail items, so the refresh button centres over them. */
 private val RailItemHorizontalPadding = 20.dp
 
-private const val FADE_THROUGH_SCALE = 0.96f
 private const val PANE_SCALE = 0.98f

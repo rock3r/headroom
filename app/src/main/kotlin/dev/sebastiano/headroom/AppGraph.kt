@@ -26,7 +26,9 @@ import dev.sebastiano.headroom.data.DataGraph
 import dev.sebastiano.headroom.data.reset.AndroidResetLog
 import dev.sebastiano.headroom.hub.accounts.AuthRemoteSignInSteps
 import dev.sebastiano.headroom.hub.accounts.HubMoves
+import dev.sebastiano.headroom.hub.accounts.HubTasks
 import dev.sebastiano.headroom.hub.accounts.LinkedServiceOnHub
+import dev.sebastiano.headroom.hub.accounts.tasks
 import dev.sebastiano.headroom.hub.client.HubController
 import dev.sebastiano.headroom.island.ResetIslandAccess
 import dev.sebastiano.headroom.model.AlertPreferences
@@ -145,6 +147,12 @@ class AppGraph(
     val hub: HubController? = null,
     /** Gives the accounts of this app to the hub; null without the data layer. */
     val hubMoves: HubMoves? = null,
+    /** What the user's hub needs from the user; nothing without the data layer. */
+    val hubTasks: Flow<HubTasks> = flowOf(HubTasks()),
+    /** Tells the hub that the user has looked at the resets of these accounts. */
+    val confirmResets: (accountIds: List<String>) -> Unit = {},
+    /** Starts an update of the hub to its newest version. */
+    val updateHub: () -> Unit = {},
     /** Whether the accounts are on the user's hub, for all their devices. */
     private val isOnHub: Flow<Boolean> = flowOf(false),
 ) {
@@ -292,13 +300,7 @@ class AppGraph(
                 clock = clock,
                 zone = zone,
                 signInController = signInController,
-                widgetPinner =
-                    AppWidgetManagerPinner(context.applicationContext) { style ->
-                        ComponentName(
-                            context,
-                            HeadroomWidgetProvider.classFor(style.toWidgetStyle()),
-                        )
-                    },
+                widgetPinner = widgetPinner(context),
                 resetHistory =
                     DemoAwareResetHistory(
                         isDemo = repository.isDemo,
@@ -340,6 +342,9 @@ class AppGraph(
                 promptDismissals = data?.promptDismissals ?: PromptDismissals.None,
                 hub = data?.hub?.link?.controller,
                 hubMoves = data?.accountMoves,
+                hubTasks = data?.hub?.link?.live?.tasks ?: flowOf(HubTasks()),
+                confirmResets = { ids -> data?.hub?.confirmResets(ids) },
+                updateHub = { data?.hub?.link?.updating?.start() },
                 isOnHub = isOnHub,
             )
         }
@@ -407,6 +412,11 @@ class AppGraph(
                 refusal = refusal,
                 log = AndroidResetLog::debug,
             )
+
+        private fun widgetPinner(context: Context): WidgetPinner =
+            AppWidgetManagerPinner(context.applicationContext) { style ->
+                ComponentName(context, HeadroomWidgetProvider.classFor(style.toWidgetStyle()))
+            }
 
         private fun WidgetStyle.toWidgetStyle(): dev.sebastiano.headroom.widget.WidgetStyle =
             when (this) {

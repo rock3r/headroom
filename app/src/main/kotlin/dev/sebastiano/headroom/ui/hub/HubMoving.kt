@@ -280,7 +280,7 @@ private fun AccountToggle(
 }
 
 @Composable
-private fun CardTitle(text: String) {
+internal fun CardTitle(text: String) {
     Text(
         text = text,
         style = MaterialTheme.typography.titleMedium,
@@ -293,7 +293,7 @@ private fun CardTitle(text: String) {
 }
 
 @Composable
-private fun Quiet(text: String) {
+internal fun Quiet(text: String) {
     Text(
         text = text,
         style = MaterialTheme.typography.bodyMedium,

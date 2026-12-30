@@ -100,8 +100,9 @@ fun HeadroomApp(
     val snackbar = remember { SnackbarHostState() }
     val addWidget = rememberWidgetAdder(graph.widgetPinner, snackbar)
     var page by rememberSaveable { mutableStateOf(Page.Home) }
-    // Accounts open from Settings, or from the demo banner's shortcut; back returns there.
-    var accountsFromSettings by rememberSaveable { mutableStateOf(false) }
+    // Accounts and the hub open from Settings, or from a banner of the overview; back returns
+    // there.
+    var openedFrom by rememberSaveable { mutableStateOf(Page.Home) }
     // The cards' entrance plays on the first open only, not on returning to the overview.
     var entrancePlayed by rememberSaveable { mutableStateOf(false) }
     val sheet = rememberSaveable(saver = ResetSheetState.Saver) { ResetSheetState() }
@@ -115,12 +116,12 @@ fun HeadroomApp(
     val shown = if (openNow == null) page else Page.Home
     val signInAgain =
         rememberSignInAgain(accountsViewModel, accounts.step, requests) { again ->
-            if (again) accountsFromSettings = false
+            if (again) openedFrom = Page.Home
             page = if (again) Page.Accounts else Page.Home
         }
 
     val openPage: (Page) -> Unit = { next ->
-        if (next == Page.Accounts) accountsFromSettings = true
+        openedFrom = Page.Settings
         page = next
     }
     val tileScroll =
@@ -128,16 +129,20 @@ fun HeadroomApp(
     OpenHubPage(openHubRequest, onConsumeOpenHub, requests, openPage)
     val settingsActions = rememberSettingsActions(settingsViewModel, addWidget, graph, openPage)
     val accountsActions =
-        accountsActions(accountsViewModel) {
-                page = if (accountsFromSettings) Page.Settings else Page.Home
-            }
-            .withDeviceActions()
+        accountsActions(accountsViewModel) { page = openedFrom }.withDeviceActions()
+    val openFromHome: (Page) -> Unit = { next ->
+        requests.drop()
+        openedFrom = Page.Home
+        page = next
+    }
+    val hubBanners = rememberHubBanners(graph) { openFromHome(Page.Hub) }
 
     Box(modifier = modifier.fillMaxSize()) {
         // Inside a sign-in, the accounts screen handles back itself, one step at a time.
         val back =
-            (if (shown == Page.Accounts && accountsFromSettings) Page.Settings else shown.back)
-                .takeIf { shown != Page.Accounts || accounts.step == AccountsStep.List }
+            shown.backTo(openedFrom).takeIf {
+                shown != Page.Accounts || accounts.step == AccountsStep.List
+            }
         val pageTransition = rememberPageTransition(shown, back) { page = it }
         Pages(
             transition = rememberTransition(pageTransition.state, label = "page"),
@@ -150,7 +155,7 @@ fun HeadroomApp(
                 Page.Prototypes ->
                     PrototypesPage(graph, home, formatter, onBack = { page = Page.Settings })
                 Page.Licences -> LicencesScreen(onBack = { page = Page.Settings })
-                Page.Hub -> HubPage(graph, onBack = { page = Page.Settings })
+                Page.Hub -> HubPage(graph, onBack = { page = openedFrom })
                 Page.Home ->
                     HomeScaffold(
                         home = home,
@@ -161,15 +166,8 @@ fun HeadroomApp(
                         onAlertChange = homeViewModel::setAlert,
                         onChartWindowChange = homeViewModel::selectChartWindow,
                         onSortChange = homeViewModel::setOverviewSort,
-                        onOpenAccounts = {
-                            requests.drop()
-                            accountsFromSettings = false
-                            page = Page.Accounts
-                        },
-                        onOpenSettings = {
-                            requests.drop()
-                            page = Page.Settings
-                        },
+                        onOpenAccounts = { openFromHome(Page.Accounts) },
+                        onOpenSettings = { openFromHome(Page.Settings) },
                         settingsReveal = reveal,
                         playEntrance = !entrancePlayed,
                         onEntranceStart = { entrancePlayed = true },
@@ -182,6 +180,7 @@ fun HeadroomApp(
                         resets = resets,
                         resetHandlers = sheet.handlers(),
                         cursor = cursorConnect,
+                        hub = hubBanners,
                         stats = { StatsTab(statsViewModel.state, formatter, it) },
                     )
             }
@@ -190,7 +189,7 @@ fun HeadroomApp(
     }
     HomeDelights(home = home, onBurstFinish = homeViewModel::onResetBurstShown)
     ResetSheetHost(sheet, graph, live, resets, formatter) {
-        accountsFromSettings = false
+        openedFrom = Page.Home
         page = Page.Accounts
     }
 }
@@ -567,7 +566,7 @@ private fun rememberPageTransition(
     return pages
 }
 
-/** The home scaffold, or a page drawn over it. Back from a page goes to [back]. */
+/** The home scaffold, or a page drawn over it. */
 internal enum class Page {
     Home,
     Accounts,
@@ -577,16 +576,16 @@ internal enum class Page {
     /** Debug builds only: the reset prototypes. */
     Prototypes;
 
-    val back: Page?
-        get() =
-            when (this) {
-                Home -> null
-                Accounts,
-                Settings -> Home
-                Licences,
-                Hub,
-                Prototypes -> Settings
-            }
+    /** Where back goes. Two of the pages open from more than one place: from [opener]. */
+    fun backTo(opener: Page): Page? =
+        when (this) {
+            Home -> null
+            Accounts,
+            Hub -> opener
+            Settings -> Home
+            Licences,
+            Prototypes -> Settings
+        }
 }
 
 private fun SignInState.isWaitingForUser() =
