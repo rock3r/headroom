@@ -3,7 +3,7 @@ package dev.sebastiano.headroom.shared
 import dev.sebastiano.headroom.hub.accounts.HubLink
 import dev.sebastiano.headroom.hub.accounts.MoveKeeper
 import dev.sebastiano.headroom.hub.accounts.isUnderway
-import dev.sebastiano.headroom.hub.accounts.toState
+import dev.sebastiano.headroom.hub.accounts.tasks
 import dev.sebastiano.headroom.hub.client.HubMemory
 import dev.sebastiano.headroom.hub.client.HubRequest
 import dev.sebastiano.headroom.hub.client.HubState
@@ -139,7 +139,7 @@ public data class HubLiveUi(
 )
 
 private fun HubView.toUi(hubId: String): HubLiveUi {
-    val accounts = state?.accounts.orEmpty()
+    val tasks = tasks()
     val can = state?.can.orEmpty()
     return HubLiveUi(
         isLive = isLive,
@@ -150,11 +150,10 @@ private fun HubView.toUi(hubId: String): HubLiveUi {
         hubId = hubId,
         lastNotice = state?.lastNotice ?: 0,
         unknownAccounts =
-            accounts
-                .filter { it.toState() == null }
-                .map { UnknownAccountUi(it.id, it.providerName, it.nickname ?: it.label) },
-        uncheckedAccounts =
-            accounts.filter { LiveCapability.CONFIRM_RESETS in it.can }.map { it.id }.toSet(),
+            tasks.unknown.map {
+                UnknownAccountUi(it.id, it.providerName, it.nickname ?: it.label)
+            },
+        uncheckedAccounts = tasks.toCheck.map { it.account.id }.toSet(),
     )
 }
 

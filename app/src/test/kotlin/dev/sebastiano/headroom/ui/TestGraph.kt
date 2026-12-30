@@ -20,6 +20,7 @@ import dev.sebastiano.headroom.appdata.InMemoryAlertPreferences
 import dev.sebastiano.headroom.appdata.RepositoryUsageHistory
 import dev.sebastiano.headroom.designsystem.IndicatorStyle
 import dev.sebastiano.headroom.designsystem.IndicatorStyleKey
+import dev.sebastiano.headroom.hub.accounts.HubTasks
 import dev.sebastiano.headroom.hub.client.HubController
 import dev.sebastiano.headroom.hub.client.HubMemory
 import dev.sebastiano.headroom.hub.protocol.HubAddress
@@ -48,6 +49,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flowOf
 
 /** Opens the accounts screen the way a user does: from the overview, through Settings. */
 fun ComposeTestRule.openAccounts() {
@@ -83,6 +85,7 @@ fun testGraph(
     zCodeSignIn: LinkedSignIn? = null,
     cursorSignIn: LinkedSignIn? = null,
     hub: HubController? = testHub(scope),
+    hubTasks: HubTasks = HubTasks(),
 ): AppGraph {
     val clock = { FIXED_NOW }
     val repository =
@@ -126,6 +129,7 @@ fun testGraph(
         zCodeSignIn = zCodeSignIn,
         cursorSignIn = cursorSignIn,
         hub = hub,
+        hubTasks = flowOf(hubTasks),
     )
 }
 

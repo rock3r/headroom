@@ -36,6 +36,7 @@ import dev.sebastiano.headroom.designsystem.HeadroomIcons
 import dev.sebastiano.headroom.hub.client.HubHealth
 import dev.sebastiano.headroom.hub.client.HubNotice
 import dev.sebastiano.headroom.hub.client.HubState
+import dev.sebastiano.headroom.hub.protocol.HubUpdateState
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlinx.coroutines.delay
@@ -48,6 +49,8 @@ internal fun HubProblem(state: HubState.Failed, obstacle: HubObstacle?, actions:
             HubAction.TryAgain -> actions.onTryAgain()
             HubAction.OpenDashboard -> actions.onOpenDashboard(state.address)
             HubAction.OpenAppSettings -> actions.onOpenAppSettings()
+            // Only a hub that this device is connected to can be updated from here.
+            HubAction.UpdateHub,
             HubAction.NewLink,
             HubAction.Leave,
             HubAction.Forget -> actions.onCancel()
@@ -68,20 +71,26 @@ internal fun HubConnected(
     var asksToLeave by rememberSaveable { mutableStateOf(false) }
     val move = device.move
     val hasWaiting = move != null && move.waiting.isNotEmpty()
-    val isUpdating = state.update?.state?.isInProgress == true
-    val trouble = state.health.trouble(device.obstacle).takeUnless { isUpdating }
+    val update = state.update
+    val isUpdating = state.isBusyUpdating
+    val trouble = state.health.trouble(device.obstacle, update.isOffered).takeUnless { isUpdating }
     Column(
         modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         state.notice?.text?.let { HubWarning(stringResource(it)) }
         if (trouble == null) {
+            if (device.tasks.toCheck.isNotEmpty()) {
+                HubResetsCheck(device.tasks, device.zone, actions.onResetsAreRight)
+            }
+            if (update != null) HubUpdateCard(update, state.version, actions.onUpdate)
             if (hasWaiting) HubWaitingAccounts(move, onMove)
             HubOverview(state, isUpdating, actions, clock, onLeave = { asksToLeave = true })
         } else {
             HubCard(trouble, state.address, state.version, state.isChecking) { action ->
                 when (action) {
                     HubAction.TryAgain -> actions.onCheck()
+                    HubAction.UpdateHub -> actions.onUpdate()
                     HubAction.NewLink -> onNewLink()
                     HubAction.OpenDashboard -> actions.onOpenDashboard(state.address)
                     HubAction.OpenAppSettings -> actions.onOpenAppSettings()
@@ -89,6 +98,10 @@ internal fun HubConnected(
                     // The hub has forgotten this device already, so there is nothing to lose.
                     HubAction.Forget -> actions.onLeave()
                 }
+            }
+            // The card has the button to try again, but it cannot say why the last try failed.
+            if (state.health == HubHealth.HubTooOld && update?.state == HubUpdateState.Failed) {
+                HubUpdateCard(update, state.version, onUpdate = null)
             }
             if (hasWaiting) HubWaitingAccounts(move, onMove)
         }
@@ -117,7 +130,7 @@ private val HubNotice.text: Int?
         when (this) {
             HubNotice.AlreadyConnected -> R.string.hub_already_connected
             HubNotice.CouldNotForget -> R.string.hub_could_not_forget
-            HubNotice.UpdateDidNotBegin,
+            HubNotice.UpdateDidNotBegin -> R.string.hub_update_did_not_begin
             HubNotice.NotALink,
             HubNotice.RemoveInDashboard -> null
         }

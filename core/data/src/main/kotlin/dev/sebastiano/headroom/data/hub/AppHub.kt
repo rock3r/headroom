@@ -14,6 +14,7 @@ import dev.sebastiano.headroom.hub.accounts.LinkedServiceOnHub
 import dev.sebastiano.headroom.hub.accounts.MoveKeeper
 import dev.sebastiano.headroom.hub.accounts.RemoteSignInSteps
 import dev.sebastiano.headroom.hub.client.HubConnector
+import dev.sebastiano.headroom.hub.client.HubRequest
 import dev.sebastiano.headroom.signin.LinkedSignIn
 import dev.sebastiano.headroom.signin.SignInController
 import java.io.File
@@ -25,6 +26,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
+import kotlinx.coroutines.launch
 import okio.Path.Companion.toOkioPath
 
 /**
@@ -55,6 +57,11 @@ internal constructor(
         MoveKeeper(FileMoveStore(File(context.noBackupFilesDir, "move.json").toOkioPath()))
 
     public val accounts: HubAccounts = HubAccounts(link.live, scope)
+
+    /** The user has looked at the resets of these accounts, which a device moved to the hub. */
+    public fun confirmResets(accountIds: List<String>) {
+        scope.launch { accountIds.forEach { link.live.send(HubRequest.ConfirmResets(it)) } }
+    }
 
     /** Signs in on the hub while there is one, and with this device's [own] sign-in without it. */
     public fun signIn(steps: RemoteSignInSteps, own: SignInController): SignInController =

@@ -2,6 +2,12 @@ package dev.sebastiano.headroom.ui
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
 import dev.sebastiano.headroom.R
 import dev.sebastiano.headroom.designsystem.HeadroomIcons
 
@@ -18,3 +24,16 @@ enum class HomeTab(
 
 /** The stable test tag for a navigation destination, e.g. "nav-item-overview". */
 internal fun navigationItemTag(item: HomeTab): String = "nav-item-${item.name.lowercase()}"
+
+/** With motion reduced, a tab only fades. */
+internal fun tabTransform(
+    animate: Boolean,
+    effects: FiniteAnimationSpec<Float>,
+    fast: FiniteAnimationSpec<Float>,
+): ContentTransform =
+    if (!animate) fadeIn(fast) togetherWith fadeOut(fast)
+    else
+        (fadeIn(effects) + scaleIn(effects, initialScale = FADE_THROUGH_SCALE)) togetherWith
+            fadeOut(fast)
+
+private const val FADE_THROUGH_SCALE = 0.96f

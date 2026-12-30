@@ -25,6 +25,7 @@ import dev.sebastiano.headroom.hub.HubReach
 import dev.sebastiano.headroom.hub.HubScanner
 import dev.sebastiano.headroom.hub.PlayHubScanner
 import dev.sebastiano.headroom.hub.accounts.HubMoves
+import dev.sebastiano.headroom.hub.accounts.HubTasks
 import dev.sebastiano.headroom.hub.client.HubController
 import dev.sebastiano.headroom.hub.client.HubFailure
 import dev.sebastiano.headroom.hub.client.HubHealth
@@ -51,6 +52,7 @@ internal fun HubPage(
     val move by
         remember(moves) { moves?.state ?: emptyFlow() }
             .collectAsStateWithLifecycle(initialValue = null)
+    val tasks by graph.hubTasks.collectAsStateWithLifecycle(initialValue = HubTasks())
     var scanProblem by remember { mutableStateOf<HubScanProblem?>(null) }
     // The name waits here while Android asks about the local network.
     var nameToConfirm by rememberSaveable { mutableStateOf("") }
@@ -69,6 +71,8 @@ internal fun HubPage(
                 obstacle = rememberObstacle(hub, reach),
                 scanProblem = scanProblem,
                 move = move,
+                tasks = tasks,
+                zone = graph.zone,
             ),
         actions =
             HubActions(
@@ -95,6 +99,8 @@ internal fun HubPage(
                 onTryAgain = controller::tryAgain,
                 onCheck = { controller.check() },
                 onLeave = { if (moves?.canLeaveHub != false) controller.leave() },
+                onUpdate = graph.updateHub,
+                onResetsAreRight = graph.confirmResets,
                 onOpenDashboard = { openDashboard(context, it) },
                 onOpenAppSettings = { openAppSettings(context) },
                 move = remember(moves) { moves?.actions() ?: HubMoveActions() },

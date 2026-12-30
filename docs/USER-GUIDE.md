@@ -157,7 +157,10 @@ You can move the accounts of your Mac or your Android phone to the hub. They the
 On the phone, open **Settings**, then **Headroom Hub**, and select **Move to hub**. Accounts that you do not choose are removed too: Headroom tells you which ones before it starts.
 A backup of the phone from before the move can still contain the old sign-ins. If you restore it, remove these accounts from the phone.
 
-After a move, the hub and the Mac ask you once to check the spare resets of these accounts. Select **Check now** and confirm the list. Until then, the hub uses none of them by itself.
+After a move, the hub, the Mac and the Android app ask you once to check the spare resets of these accounts. Select **Check now** and confirm the list. Until then, the hub uses none of them by itself.
+
+When a new version of the hub is ready, you can start the update in the hub's dashboard, on the Mac or on the Android phone. In the apps, it is on the page of the hub in **Settings**.
+
 If a phone or another Mac has the same accounts without the hub, turn off automatic resets there before you turn them on in the hub. Otherwise both can use a reset.
 
 ## Stats and history

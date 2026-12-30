@@ -81,6 +81,8 @@ This needs Linux with systemd 250 and Java 21, or newer, for example Debian 13 o
 
 The hub runs as its own user without extra rights. Its data is in `/var/lib/headroom-hub`. If you open the hub with a name, put a line such as `HEADROOM_HUB_ADDRESSES=hub.local` in `/etc/headroom-hub/settings.env`. Then run `sudo systemctl restart headroom-hub`.
 
+A `.local` name can stop working while the hub still answers at its IP address. Look for "Hostname conflict" in `sudo journalctl -u systemd-resolved`. Some routers repeat the announcements of the network, and `systemd-resolved` then takes its own name for the name of another computer and picks a new one. In our test, Avahi did not have this problem. To use it, install `avahi-daemon` and set `MulticastDNS=no` for `systemd-resolved`.
+
 To install a newer version, do steps 1 and 2 again with a package that has a higher build number. To choose a new password, use `sudo touch /var/lib/headroom-hub/reset-password`.
 
 ## Install a newer version

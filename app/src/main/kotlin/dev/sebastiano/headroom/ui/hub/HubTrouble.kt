@@ -8,6 +8,7 @@ import dev.sebastiano.headroom.hub.client.HubHealth
 /** What a button does about a hub that is in trouble. */
 internal enum class HubAction(@param:StringRes val label: Int) {
     TryAgain(R.string.hub_try_again),
+    UpdateHub(R.string.hub_update),
     NewLink(R.string.hub_new_link),
     OpenDashboard(R.string.hub_open_dashboard),
     OpenAppSettings(R.string.hub_open_app_settings),
@@ -77,8 +78,12 @@ internal fun HubFailure.trouble(obstacle: HubObstacle?): HubTrouble =
                 .copy(tone = HubTrouble.Tone.Caution)
     }
 
-/** What is wrong with the hub that this device is connected to, or null. */
-internal fun HubHealth.trouble(obstacle: HubObstacle?): HubTrouble? =
+/**
+ * What is wrong with the hub that this device is connected to, or null.
+ *
+ * @param canUpdate whether the hub has a newer version ready.
+ */
+internal fun HubHealth.trouble(obstacle: HubObstacle?, canUpdate: Boolean = false): HubTrouble? =
     when (this) {
         HubHealth.Unknown,
         HubHealth.Fine -> null
@@ -88,7 +93,12 @@ internal fun HubHealth.trouble(obstacle: HubObstacle?): HubTrouble? =
         HubHealth.OtherHub ->
             danger(R.string.hub_other_title, R.string.hub_other_known, HubAction.Leave)
         HubHealth.HubTooOld ->
-            caution(R.string.hub_too_old_title, R.string.hub_too_old_body, HubAction.Leave)
+            if (canUpdate) {
+                caution(R.string.hub_too_old_title, R.string.hub_too_old_ready, HubAction.Leave)
+                    .copy(main = HubAction.UpdateHub)
+            } else {
+                caution(R.string.hub_too_old_title, R.string.hub_too_old_body, HubAction.Leave)
+            }
         HubHealth.AppTooOld ->
             caution(R.string.hub_app_too_old_title, R.string.hub_app_too_old_body, HubAction.Leave)
         HubHealth.Removed ->

@@ -17,9 +17,11 @@ import androidx.compose.ui.res.stringResource
 import dev.sebastiano.headroom.R
 import dev.sebastiano.headroom.designsystem.HeadroomIcons
 import dev.sebastiano.headroom.designsystem.HeadroomMotion
+import dev.sebastiano.headroom.hub.accounts.HubTasks
 import dev.sebastiano.headroom.hub.client.HubMoveUi
 import dev.sebastiano.headroom.hub.client.HubState
 import dev.sebastiano.headroom.ui.accounts.StepScaffold
+import java.time.ZoneId
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -39,6 +41,10 @@ data class HubUiState(
     val scanProblem: HubScanProblem? = null,
     /** The accounts of this device's own, and a move of them to the hub. */
     val move: HubMoveUi? = null,
+    /** What the hub needs from the user. */
+    val tasks: HubTasks = HubTasks(),
+    /** Where the user is, for the dates. */
+    val zone: ZoneId = ZoneId.systemDefault(),
 )
 
 enum class HubScanProblem {
@@ -59,6 +65,9 @@ data class HubActions(
     val onTryAgain: () -> Unit = {},
     val onCheck: () -> Unit = {},
     val onLeave: () -> Unit = {},
+    val onUpdate: () -> Unit = {},
+    /** The user has looked at the resets of these accounts. */
+    val onResetsAreRight: (accountIds: List<String>) -> Unit = {},
     val onOpenDashboard: (address: String) -> Unit = {},
     val onOpenAppSettings: () -> Unit = {},
     val move: HubMoveActions = HubMoveActions(),

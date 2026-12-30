@@ -47,6 +47,17 @@
     <string name="overview_sort_most_left">Most left first</string>
     <string name="overview_sort_soonest_reset">Soonest reset first</string>
     <string name="overview_sort_latest_reset">Latest reset first</string>
+    <plurals name="overview_hub_moved">
+        <item quantity="one">You moved an account to your hub</item>
+        <item quantity="other">You moved %1$d accounts to your hub</item>
+    </plurals>
+    <plurals name="overview_hub_check">
+        <item quantity="one">Check its spare resets, so that the hub can use them by itself.</item>
+        <item quantity="other">Check their spare resets, so that the hub can use them by itself.</item>
+    </plurals>
+    <string name="overview_hub_check_now">Check now</string>
+    <!-- The names of one or more providers -->
+    <string name="overview_hub_unknown">Update Headroom to see %1$s.</string>
     <string name="overview_empty">No accounts yet. Add one to see how much you have left.</string>
 
     <!-- Account card and detail -->
@@ -547,6 +558,26 @@
     <string name="hub_leave_title">Leave the hub?</string>
     <string name="hub_leave_body">Headroom then shows the accounts on this device again. To use the hub again, you must connect this device again.</string>
     <string name="hub_leave_body_none">No accounts are left on this device, so you must sign in to them again. To use the hub again, you must connect this device again.</string>
+    <string name="hub_check_title">Check the spare resets</string>
+    <string name="hub_check_body">A device may have used one of these just before you moved its account. If you see one that you used already, wait until it is gone from this list. Until you confirm, the hub uses no reset of these accounts by itself.</string>
+    <string name="hub_check_none">No spare resets</string>
+    <!-- The kind of reset, and how many there are -->
+    <string name="hub_check_pool">%1$s: %2$d</string>
+    <string name="hub_check_queued">%1$s: %2$d, queued</string>
+    <string name="hub_check_right">The list is right</string>
+    <string name="hub_update">Update hub</string>
+    <string name="hub_update_ready_title">Version %1$s is ready</string>
+    <string name="hub_update_ready_body">The hub does not answer for about a minute. If the new version does not start, the hub goes back to %1$s.</string>
+    <string name="hub_update_downloading">Your hub downloads %1$s</string>
+    <string name="hub_update_waiting">Your hub finishes its work first</string>
+    <string name="hub_update_restarting">Your hub starts %1$s</string>
+    <string name="hub_update_installing">Your hub installs %1$s</string>
+    <!-- Takes the place of the version number in the lines above -->
+    <string name="hub_update_new_version">the new version</string>
+    <string name="hub_update_running_body">Headroom shows the last numbers until the hub is back.</string>
+    <string name="hub_update_failed_title">The update did not work</string>
+    <string name="hub_update_failed_body">Your hub still runs version %1$s.</string>
+    <string name="hub_update_did_not_begin">The hub did not say that it began the update. Try again.</string>
     <string name="hub_waiting_title">Accounts on this device</string>
     <string name="hub_waiting_body">These accounts wait until you move them or leave the hub. Headroom does not refresh them or use their spare resets.</string>
     <string name="hub_move">Move to hub</string>
@@ -609,6 +640,8 @@
     <string name="hub_other_known">This is not the hub that you connected to. If you have set up the hub again, use a new link.</string>
     <string name="hub_too_old_title">Your hub is too old</string>
     <string name="hub_too_old_body">This Headroom needs a newer hub. Update the hub, then try again.</string>
+    <!-- The hub's own version is not shown elsewhere in this state -->
+    <string name="hub_too_old_ready">It has version %1$s, and this Headroom needs a newer one. A new version is ready. The hub does not answer for about a minute while it updates.</string>
     <string name="hub_app_too_old_title">Headroom is too old for this hub</string>
     <string name="hub_app_too_old_body">Update Headroom on this device, then try again.</string>
     <string name="hub_link_unknown_title">The hub does not know this link</string>

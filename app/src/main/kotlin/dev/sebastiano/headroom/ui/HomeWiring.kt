@@ -12,11 +12,13 @@ import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.sebastiano.headroom.AppGraph
 import dev.sebastiano.headroom.R
+import dev.sebastiano.headroom.hub.accounts.HubTasks
 import dev.sebastiano.headroom.signin.LinkedSignIn
 import dev.sebastiano.headroom.signin.ServiceSignInState
 import dev.sebastiano.headroom.signin.signInTabIntent
 import dev.sebastiano.headroom.ui.components.CursorConnect
 import dev.sebastiano.headroom.ui.home.HomeViewModel
+import dev.sebastiano.headroom.ui.overview.HubBanners
 import dev.sebastiano.headroom.ui.settings.SettingsActions
 import dev.sebastiano.headroom.ui.settings.SettingsViewModel
 import dev.sebastiano.headroom.widgets.WidgetPinner
@@ -92,4 +94,15 @@ internal fun rememberWidgetAdder(
             if (!pinner.requestPin(style)) scope.launch { snackbar.showSnackbar(unavailable) }
         }
     }
+}
+
+/** What the overview says about the user's hub. */
+@Composable
+internal fun rememberHubBanners(graph: AppGraph, onOpenHub: () -> Unit): HubBanners {
+    val tasks by graph.hubTasks.collectAsStateWithLifecycle(initialValue = HubTasks())
+    return HubBanners(
+        toCheck = tasks.toCheck.size,
+        unknown = tasks.unknown.map { it.providerName }.distinct().sorted(),
+        onOpenHub = onOpenHub,
+    )
 }
