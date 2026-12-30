@@ -1,5 +1,10 @@
 package dev.sebastiano.headroom.hub.server
 
+import com.google.zxing.BinaryBitmap
+import com.google.zxing.LuminanceSource
+import com.google.zxing.common.BitMatrix
+import com.google.zxing.common.HybridBinarizer
+import com.google.zxing.qrcode.QRCodeReader
 import dev.sebastiano.headroom.hub.protocol.HubDevice
 import dev.sebastiano.headroom.hub.protocol.HubDevicePaths
 import dev.sebastiano.headroom.hub.protocol.HubJson
@@ -320,6 +325,21 @@ class PairingTest {
         }
 
     @Test
+    fun `a phone can scan the same link`() = withOwner { owner ->
+        val link = owner.newLink()
+        val page = owner.get("/add-device").body()
+        val size = Regex("""viewBox="0 0 (\d+) """).find(page)!!.groupValues[1].toInt()
+        val dark = BitMatrix(size * SCALE)
+        val row = Regex("""M(\d+) (\d+)h(\d+)v1h-\d+z""")
+        row.findAll(page).forEach {
+            val (x, y, width) = it.groupValues.drop(1).map(String::toInt)
+            dark.setRegion(x * SCALE, y * SCALE, width * SCALE, SCALE)
+        }
+        val picture = BinaryBitmap(HybridBinarizer(BitMatrixPicture(dark)))
+        assertEquals(link.text, QRCodeReader().decode(picture).text)
+    }
+
+    @Test
     fun `no file has a code or a token`() {
         val secrets = mutableListOf<String>()
         withOwner { owner ->
@@ -339,6 +359,19 @@ class PairingTest {
     private fun withOwner(test: (Owner) -> Unit) =
         withHub(temp, clock) { hub -> test(Owner(hub, HubClient(hub.port).setUp(hub))) }
 }
+
+/** What a camera sees: black and white, one byte for each point. */
+private class BitMatrixPicture(private val dark: BitMatrix) :
+    LuminanceSource(dark.width, dark.height) {
+    override fun getRow(y: Int, row: ByteArray?): ByteArray =
+        ByteArray(width) { x -> if (dark[x, y]) 0 else WHITE }
+
+    override fun getMatrix(): ByteArray =
+        ByteArray(width * height) { if (dark[it % width, it / width]) 0 else WHITE }
+}
+
+private const val SCALE = 4
+private const val WHITE: Byte = -1
 
 /** The user in a browser, signed in to the dashboard. */
 internal class Owner(val hub: Hub, val cookie: String) {
