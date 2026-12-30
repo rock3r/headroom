@@ -86,4 +86,4 @@ A pull request runs only the jobs that its changes can affect. The path filter i
 | Documents | All tests |
 | The hub's server, launcher or packaging | The tests of the Android, iPhone and Mac apps |
 
-`:hub:protocol` and `:hub:client` are part of the apps, so a change there runs everything. After a merge to `main`, the tests of the apps run for every change except documents.
+`:hub:protocol`, `:hub:client` and `:hub:accounts` are part of the apps, so a change there runs everything. After a merge to `main`, the tests of the apps run for every change except documents.

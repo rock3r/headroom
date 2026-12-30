@@ -1,7 +1,10 @@
 package dev.sebastiano.headroom.shared
 
 import dev.sebastiano.headroom.auth.TokenSet
+import dev.sebastiano.headroom.hub.accounts.HubResets
+import dev.sebastiano.headroom.hub.accounts.LinkedServiceOnHub
 import dev.sebastiano.headroom.model.AskOutcome
+import dev.sebastiano.headroom.model.HubResetProblem
 import dev.sebastiano.headroom.model.Provider
 import dev.sebastiano.headroom.model.QuotaErrorKind
 import dev.sebastiano.headroom.model.RedeemIntent

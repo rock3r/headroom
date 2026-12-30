@@ -1,4 +1,4 @@
-package dev.sebastiano.headroom.shared
+package dev.sebastiano.headroom.hub.accounts
 
 import dev.sebastiano.headroom.data.AccountsRepository
 import dev.sebastiano.headroom.hub.client.HubLive
@@ -12,6 +12,7 @@ import dev.sebastiano.headroom.model.Account
 import dev.sebastiano.headroom.model.AccountState
 import dev.sebastiano.headroom.model.AppSettings
 import dev.sebastiano.headroom.model.QuotaSnapshot
+import dev.sebastiano.headroom.model.ResetAvailability
 import dev.sebastiano.headroom.model.SettingsRepository
 import dev.sebastiano.headroom.model.SyncFrequency
 import dev.sebastiano.headroom.model.UsagePoint
@@ -37,12 +38,16 @@ import kotlinx.coroutines.withTimeoutOrNull
  * The accounts of the user's hub, in the place of the app's own ones. The hub adds accounts, syncs
  * them and knows their names, so the functions for that do nothing here.
  */
-internal class HubAccounts(private val live: HubLive, scope: CoroutineScope) : AccountsRepository {
+public class HubAccounts(private val live: HubLive, scope: CoroutineScope) : AccountsRepository {
     /** Whether the app has a hub, also when the hub does not answer. */
-    val isOn: Boolean
+    public val isOn: Boolean
         get() = live.view.value != null
 
-    val isOnFlow: Flow<Boolean> = live.view.map { it != null }.distinctUntilChanged()
+    public val isOnFlow: Flow<Boolean> = live.view.map { it != null }.distinctUntilChanged()
+
+    /** Whether the accounts change here as they change in the hub. */
+    internal val isLive: Boolean
+        get() = live.view.value?.isLive == true
 
     override val accounts: StateFlow<List<AccountState>> =
         live.view
@@ -55,8 +60,11 @@ internal class HubAccounts(private val live: HubLive, scope: CoroutineScope) : A
         live.send(HubRequest.Refresh(accountId))
     }
 
+    /** Reads the accounts once, for an app that does not follow the hub now. */
+    public suspend fun catchUp(): Boolean = live.catchUp()
+
     /** Syncs the account, and says whether new numbers came. */
-    suspend fun synced(accountId: String): Boolean {
+    public suspend fun synced(accountId: String): Boolean {
         fun fetchedAt(view: HubView?) =
             view?.state?.accounts?.find { it.id == accountId }?.quota?.fetchedAt ?: 0
         val before = fetchedAt(live.view.value)
@@ -64,7 +72,9 @@ internal class HubAccounts(private val live: HubLive, scope: CoroutineScope) : A
         return withTimeoutOrNull(longestSync) { live.view.first { fetchedAt(it) > before } } != null
     }
 
-    fun resetsOf(accountId: String): HubResets = HubResets(live, accountId)
+    /** @param shown the resets that the user sees, when these are not the newest ones. */
+    public fun resetsOf(accountId: String, shown: ResetAvailability? = null): HubResets =
+        HubResets(live, accountId, shown)
 
     /**
      * Read again after each sync that brought new numbers, and when the hub is back. The last
@@ -141,7 +151,7 @@ internal class HubAccounts(private val live: HubLive, scope: CoroutineScope) : A
 }
 
 /** The app's [own] settings, with those that belong to the hub while there is one. */
-internal class HubOrOwnSettings(private val own: SettingsRepository, private val live: HubLive) :
+public class HubOrOwnSettings(private val own: SettingsRepository, private val live: HubLive) :
     SettingsRepository by own {
     override val settings: Flow<AppSettings> =
         combine(own.settings, live.view.map { it?.state?.settings }.distinctUntilChanged()) {

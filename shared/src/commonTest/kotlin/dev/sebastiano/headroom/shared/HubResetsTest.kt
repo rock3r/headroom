@@ -1,5 +1,9 @@
 package dev.sebastiano.headroom.shared
 
+import dev.sebastiano.headroom.hub.accounts.ForgetfulHubMemory
+import dev.sebastiano.headroom.hub.accounts.ForgetfulHubState
+import dev.sebastiano.headroom.hub.accounts.HubLink
+import dev.sebastiano.headroom.hub.accounts.HubResets
 import dev.sebastiano.headroom.hub.client.HubAnswer
 import dev.sebastiano.headroom.hub.client.HubLive
 import dev.sebastiano.headroom.hub.client.HubResetAnswer
@@ -23,6 +27,7 @@ import dev.sebastiano.headroom.hub.protocol.ResetRefusalReason
 import dev.sebastiano.headroom.hub.protocol.UseReset
 import dev.sebastiano.headroom.model.Account
 import dev.sebastiano.headroom.model.AskOutcome
+import dev.sebastiano.headroom.model.HubResetProblem
 import dev.sebastiano.headroom.model.Provider
 import dev.sebastiano.headroom.model.QuotaErrorKind
 import dev.sebastiano.headroom.model.RedeemOutcome

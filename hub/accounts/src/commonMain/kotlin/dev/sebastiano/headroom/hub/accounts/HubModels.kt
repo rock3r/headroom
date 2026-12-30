@@ -1,4 +1,4 @@
-package dev.sebastiano.headroom.shared
+package dev.sebastiano.headroom.hub.accounts
 
 import dev.sebastiano.headroom.hub.protocol.LiveAccount
 import dev.sebastiano.headroom.hub.protocol.LiveAttempt
@@ -31,7 +31,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 /** The hub's message as the app's own type, or null when this app does not know the provider. */
-internal fun LiveAccount.toState(): AccountState? {
+public fun LiveAccount.toState(): AccountState? {
     val provider = Provider.fromId(provider) ?: return null
     return AccountState(
         account = Account(id, provider, label, nickname),

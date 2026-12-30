@@ -15,8 +15,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 
@@ -40,12 +42,16 @@ public data class HubView(val state: LiveState?, val isLive: Boolean)
 /**
  * Follows the live state of the hub that [controller] is connected to. It connects again by itself,
  * and tells the controller how the hub is. Call it from the thread of the [scope].
+ *
+ * @param follows false while nobody looks at the app, as on a phone in a pocket. The app then has
+ *   no connection to the hub, and [catchUp] reads the newest state once.
  */
 public class HubLive(
     private val connector: HubConnector,
     private val controller: HubController,
     private val keeper: HubStateKeeper,
     scope: CoroutineScope,
+    private val follows: StateFlow<Boolean> = MutableStateFlow(true),
 ) {
     private val paired = controller.paired
     private val wakes = MutableStateFlow(0)
@@ -61,7 +67,9 @@ public class HubLive(
     init {
         scope.launch {
             // The address can change while the app is connected. That is still the same hub.
-            combine(paired.hub, wakes) { hub, wake -> hub?.hubId to hub?.token to wake }
+            combine(paired.hub, wakes, follows) { hub, wake, isFollowing ->
+                    Reason(hub?.hubId, hub?.token, wake, isFollowing)
+                }
                 .distinctUntilChanged()
                 .collectLatest {
                     val hub = paired.hub.value
@@ -70,7 +78,8 @@ public class HubLive(
                         mutableView.value = null
                     } else {
                         startWith(hub.hubId)
-                        follow()
+                        if (follows.value) follow()
+                        else mutableView.update { view -> view?.copy(isLive = false) }
                     }
                 }
         }
@@ -79,6 +88,20 @@ public class HubLive(
     /** Connects again now, for example after the computer slept or changed its network. */
     public fun wake() {
         wakes.update { it + 1 }
+    }
+
+    /**
+     * Reads the state of the hub once, for an app that does not follow it now.
+     *
+     * @return false when the hub did not send it.
+     */
+    public suspend fun catchUp(): Boolean {
+        if (view.value?.isLive == true) return true
+        val hub = paired.hub.value ?: return false
+        startWith(hub.hubId)
+        val end = withTimeoutOrNull(longestCatchUp) { listen(isOnce = true) {} }
+        if (end != null) controller.saw(end)
+        return end?.health == HubHealth.Fine
     }
 
     /** @return true when the hub did it, and false when it refused or did not answer. */
@@ -151,8 +174,12 @@ public class HubLive(
         }
     }
 
-    /** Shows what the hub sends until that ends, and returns why it ended. */
-    private suspend fun listen(onFirst: () -> Unit): Checked {
+    /**
+     * Shows what the hub sends until that ends, and returns why it ended.
+     *
+     * @param isOnce true to end after the first state.
+     */
+    private suspend fun listen(isOnce: Boolean = false, onFirst: () -> Unit): Checked {
         val hub = paired.hub.value ?: return Checked(HubHealth.Unknown)
         val found =
             when (val found = connector.find(hub.addresses, hub.fingerprint, hub.hubId)) {
@@ -162,7 +189,8 @@ public class HubLive(
         var end = HubHealth.Unreachable
         var isFirst = true
         found.connection.use { connection ->
-            connection.live(hub.token).collect { answer ->
+            val answers = connection.live(hub.token).let { if (isOnce) it.take(1) else it }
+            answers.collect { answer ->
                 if (answer !is HubAnswer.Ok) {
                     end = answer.toHealth()
                     return@collect
@@ -173,16 +201,17 @@ public class HubLive(
                     paired.reached(connection.address, found.version)
                     controller.saw(Checked(HubHealth.Fine, found.version))
                 }
-                take(hub.hubId, answer.value)
+                take(hub.hubId, answer.value, isLive = !isOnce)
+                if (isOnce) end = HubHealth.Fine
             }
         }
         return Checked(end)
     }
 
-    private fun take(hubId: String, new: LiveState) {
+    private fun take(hubId: String, new: LiveState, isLive: Boolean) {
         val last = mutableView.value?.state
         val newest = if (last != null && last.number > new.number) last else new
-        mutableView.value = HubView(newest, isLive = true)
+        mutableView.value = HubView(newest, isLive)
         if (newest != last) keeper.save(HubJson.encodeToString(KeptState(hubId, newest)))
     }
 
@@ -194,8 +223,17 @@ public class HubLive(
     private companion object {
         val shortestPause = 1.seconds
         val longestPause = 60.seconds
+        val longestCatchUp = 20.seconds
     }
 }
+
+/** Whatever makes the app connect anew when it changes. */
+private data class Reason(
+    val hubId: String?,
+    val token: String?,
+    val wake: Int,
+    val follows: Boolean,
+)
 
 @Serializable private data class KeptState(val hubId: String, val state: LiveState)
 

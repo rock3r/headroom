@@ -11,6 +11,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -170,9 +172,70 @@ class HubLiveTest {
         assertEquals(HubView(state(2), isLive = true), app.live.view.value)
     }
 
-    private inner class App(private val scope: TestScope) {
+    @Test
+    fun `nobody is asked while the app rests and it follows at once after that`() = runTest {
+        val follows = MutableStateFlow(true)
+        val app = App(this, follows).paired().receives(state(1))
+        follows.value = false
+        runCurrent()
+        assertEquals(HubView(state(1), isLive = false), app.live.view.value)
+        // The hub did nothing wrong.
+        assertEquals(HubHealth.Fine, app.health)
+        hub.calls.clear()
+        hub.states.emit(HubAnswer.Ok(state(2)))
+        advanceTimeBy(60.minutes)
+        assertEquals(emptyList(), hub.calls)
+        assertEquals(state(1), app.live.view.value?.state)
+
+        follows.value = true
+        runCurrent()
+        assertEquals(HubView(state(2), isLive = true), app.live.view.value)
+    }
+
+    @Test
+    fun `an app that rests can catch up once`() = runTest {
+        val app = App(this, MutableStateFlow(false)).paired()
+        hub.states.emit(HubAnswer.Ok(state(3)))
+        hub.calls.clear()
+        assertTrue(app.live.catchUp())
+        assertEquals(HubView(state(3), isLive = false), app.live.view.value)
+        assertEquals(1, hub.calls.count { it == "live" })
+        assertNotNull(keeper.text)
+
+        hub.states.emit(HubAnswer.Ok(state(4)))
+        advanceTimeBy(60.minutes)
+        assertEquals(state(3), app.live.view.value?.state)
+    }
+
+    @Test
+    fun `catching up says when it did not work`() = runTest {
+        assertFalse(App(this).live.catchUp())
+
+        val app = App(this, MutableStateFlow(false)).paired()
+        // The hub is there, but it says nothing.
+        assertFalse(app.live.catchUp())
+        hub.hellos = emptyMap()
+        assertFalse(app.live.catchUp())
+        hub.hellos = mapOf(NEAR to HubAnswer.Ok(hub.hello))
+        hub.knowsDevice = false
+        assertFalse(app.live.catchUp())
+        assertEquals(HubHealth.Removed, app.health)
+    }
+
+    @Test
+    fun `an app that follows the hub has nothing to catch up on`() = runTest {
+        val app = App(this).paired().receives(state(1))
+        hub.calls.clear()
+        assertTrue(app.live.catchUp())
+        assertEquals(emptyList(), hub.calls)
+    }
+
+    private inner class App(
+        private val scope: TestScope,
+        follows: StateFlow<Boolean> = MutableStateFlow(true),
+    ) {
         val controller = HubController(hub, memory, scope.backgroundScope, StoppedClock)
-        val live = HubLive(hub, controller, keeper, scope.backgroundScope)
+        val live = HubLive(hub, controller, keeper, scope.backgroundScope, follows)
         val health
             get() = (controller.state.value as HubState.Connected).health
 

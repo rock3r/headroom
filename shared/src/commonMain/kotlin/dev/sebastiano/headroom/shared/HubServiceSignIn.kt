@@ -1,12 +1,11 @@
 package dev.sebastiano.headroom.shared
 
+import dev.sebastiano.headroom.hub.accounts.LinkedServiceOnHub
 import dev.sebastiano.headroom.hub.client.HubAnswer
 import dev.sebastiano.headroom.hub.client.HubSignInRequest
-import dev.sebastiano.headroom.hub.protocol.LiveCapability
 import dev.sebastiano.headroom.hub.protocol.SignInProgress
 import dev.sebastiano.headroom.hub.protocol.SignInRequest
 import dev.sebastiano.headroom.hub.protocol.SignInStage
-import dev.sebastiano.headroom.model.Provider
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -135,24 +134,5 @@ internal class HubServiceSignIn(
         /** The network can be away for a moment while the user is in the browser. */
         const val TRIES = 15
         val pause = 2.seconds
-    }
-}
-
-/**
- * A second sign-in that the hub can make for an account of [provider].
- *
- * @property link its name in a [SignInRequest].
- * @property capability what the account can do on a hub that offers it.
- */
-internal enum class LinkedServiceOnHub(
-    val provider: Provider,
-    val link: String,
-    val capability: String,
-) {
-    ZCode(Provider.ZAi, SignInRequest.ZCODE, LiveCapability.LINK_ZCODE),
-    Cursor(Provider.Grok, SignInRequest.CURSOR, LiveCapability.LINK_CURSOR);
-
-    companion object {
-        fun of(provider: Provider): LinkedServiceOnHub? = entries.find { it.provider == provider }
     }
 }

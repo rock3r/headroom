@@ -20,6 +20,7 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(projects.hub.client)
+            implementation(projects.hub.accounts)
             implementation(projects.core.model)
             implementation(projects.core.auth)
             implementation(projects.core.quota)
