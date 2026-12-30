@@ -8,6 +8,7 @@ To install Headroom, see the [README](../README.md#install).
 - [Resets and alerts](#resets-and-alerts)
 - [Widgets and quick access](#widgets-and-quick-access)
 - [The Mac menu bar app](#the-mac-menu-bar-app)
+- [Headroom Hub](#headroom-hub)
 - [Stats and history](#stats-and-history)
 - [Appearance](#appearance)
 - [Google Play and APK differences](#google-play-and-apk-differences)
@@ -132,6 +133,19 @@ Drag the timeline at the bottom of the panel to look ahead. Headroom shows each 
 
 If you cannot see the item, make sure that Headroom is in the `/Applications` folder. Some menu bar managers hide apps that run from another folder.
 
+## Headroom Hub
+
+Headroom Hub is an optional server for your own network. It keeps the sign-ins and reads your limits, and your Macs show the result. You do not need it to use Headroom.
+Only the Mac app can connect to a hub, in a version newer than 1.7.0.
+
+1. Set up a hub. The [hub's guide](../hub/README.md) explains how.
+2. In the hub's dashboard, add a device and copy the pairing link.
+3. On the Mac, open **Settings**, then **Hub**, and paste the link.
+4. Select **Allow** if macOS asks about devices on your local network.
+
+You can move the accounts of your Mac to the hub. They then leave the Mac, and the hub is the only one that uses their sign-ins and resets.
+If a phone or another Mac has the same accounts without the hub, turn off automatic resets there before you turn them on in the hub. Otherwise both can use a reset.
+
 ## Stats and history
 
 On phones, the **Stats** tab shows what you did with your limits. It works only with the history on your device. It shows:
@@ -172,6 +186,7 @@ Both versions have the same signing key, so you can install one over the other. 
 
 Headroom stores your sign-ins on your device: encrypted with an Android Keystore key on Android, and in the Keychain on iOS and macOS.
 Accounts do not move between your phone and your Mac. Sign in on each device.
+With [Headroom Hub](#headroom-hub), the sign-ins are encrypted on your own server.
 
 An Android backup includes your accounts, settings and history, so you can move to a new phone without a new sign-in.
 The sign-ins stay encrypted in the backup. The key that opens them travels separately, with end-to-end encryption.

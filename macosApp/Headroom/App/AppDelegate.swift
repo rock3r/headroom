@@ -95,7 +95,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             case ("signed-in", _): self = .signedIn
             case let ("account", id?): self = .account(id)
             case let ("signin", id?): self = .signIn(accountId: id)
-            case ("hub", _) where SettingsTab.shown.contains(.hub): self = .hub(link: url.absoluteString)
+            case ("hub", _): self = .hub(link: url.absoluteString)
             default: self = .panel
             }
         }
