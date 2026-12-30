@@ -7,6 +7,8 @@ import dev.sebastiano.headroom.model.ResetAttempt
 import dev.sebastiano.headroom.model.ResetAttemptKey
 import dev.sebastiano.headroom.model.ResetAvailability
 import dev.sebastiano.headroom.model.ResetProvider
+import dev.sebastiano.headroom.model.ResetSettling
+import kotlin.time.Instant
 
 /**
  * Sends the signed-in accounts to the [real] provider and every other account, such as the demo
@@ -19,6 +21,9 @@ class RealOrDemoResetProvider(
     private val demo: ResetProvider,
 ) : ResetProvider {
     private fun of(account: Account): ResetProvider = if (isReal(account)) real else demo
+
+    override fun forSheet(account: Account, shown: ResetAvailability): ResetProvider =
+        of(account).forSheet(account, shown)
 
     override suspend fun availability(account: Account): ResetAvailability? =
         of(account).availability(account)
@@ -36,6 +41,11 @@ class RealOrDemoResetProvider(
     ): RedeemOutcome = of(account).check(account, poolId, attemptKey)
 
     override fun openAttempt(account: Account): ResetAttempt? = of(account).openAttempt(account)
+
+    override fun settling(account: Account): ResetSettling = of(account).settling(account)
+
+    override fun doubtfulUse(account: Account, poolId: String): Instant? =
+        of(account).doubtfulUse(account, poolId)
 
     override fun closeAttempt(account: Account, attemptKey: ResetAttemptKey) {
         of(account).closeAttempt(account, attemptKey)

@@ -315,6 +315,7 @@ private fun FailedStep(state: SignInState.Failed, actions: AccountsActions, agai
                             R.string.signin_error_different_account,
                             again?.label ?: state.provider.displayName,
                         )
+                    SignInError.OnHub -> stringResource(R.string.signin_error_on_hub)
                     SignInError.Unknown -> stringResource(R.string.signin_error_unknown)
                 },
             style = MaterialTheme.typography.bodyLarge,

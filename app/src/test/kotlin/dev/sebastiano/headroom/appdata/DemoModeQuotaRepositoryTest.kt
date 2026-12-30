@@ -12,6 +12,7 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Instant
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 
@@ -47,6 +48,34 @@ class DemoModeQuotaRepositoryTest {
         runCurrent()
         assertFalse(repository.isDemo.value)
         assertEquals(listOf("real-1"), repository.accountIds())
+    }
+
+    @Test
+    fun `a hub without accounts shows no demo accounts`() = runTest {
+        var hasHub = false
+        val hubChanges = MutableStateFlow(false)
+        val repository =
+            DemoModeQuotaRepository(
+                FakeQuotaRepository({ now }, initial = emptyList()),
+                FakeQuotaRepository({ now }),
+                backgroundScope,
+                Duration.ZERO,
+                hasHub = { hasHub },
+                hubChanges = hubChanges,
+            )
+        runCurrent()
+        assertTrue(repository.isDemo.value)
+
+        hasHub = true
+        hubChanges.value = true
+        runCurrent()
+        assertFalse(repository.isDemo.value)
+        assertEquals(emptyList(), repository.accountIds())
+
+        hasHub = false
+        hubChanges.value = false
+        runCurrent()
+        assertTrue(repository.isDemo.value)
     }
 
     @Test

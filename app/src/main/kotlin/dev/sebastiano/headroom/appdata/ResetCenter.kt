@@ -4,7 +4,6 @@ import dev.sebastiano.headroom.model.Account
 import dev.sebastiano.headroom.model.AccountState
 import dev.sebastiano.headroom.model.AskOutcome
 import dev.sebastiano.headroom.model.RedeemOutcome
-import dev.sebastiano.headroom.model.ResetAttempt
 import dev.sebastiano.headroom.model.ResetAttemptKey
 import dev.sebastiano.headroom.model.ResetAvailability
 import dev.sebastiano.headroom.model.ResetProvider
@@ -55,7 +54,7 @@ class ResetCenter(
         ) -> Unit =
         { _, _, _, _ ->
         },
-) : ResetProvider {
+) : ResetProvider by provider {
     private val state = MutableStateFlow<Map<String, ResetAvailability>>(emptyMap())
     private val refreshingIds = MutableStateFlow<Set<String>>(emptySet())
 
@@ -80,45 +79,77 @@ class ResetCenter(
         availability(account)
     }
 
-    override suspend fun availability(account: Account): ResetAvailability? {
-        val read = provider.availability(account)
-        state.update { current ->
-            if (read == null) current - account.id else current + (account.id to read)
-        }
-        return read
-    }
+    override suspend fun availability(account: Account): ResetAvailability? =
+        direct.availability(account)
+
+    override fun forSheet(account: Account, shown: ResetAvailability): ResetProvider =
+        Followed(provider.forSheet(account, shown))
 
     override suspend fun redeem(
         account: Account,
         poolId: String,
         attemptKey: ResetAttemptKey,
-    ): RedeemOutcome {
-        val sentAt = firstSentAt(account, attemptKey)
-        return provider.redeem(account, poolId, attemptKey).also {
-            settle(account, poolId, attemptKey, sentAt, it)
-        }
-    }
+    ): RedeemOutcome = direct.redeem(account, poolId, attemptKey)
 
     override suspend fun check(
         account: Account,
         poolId: String,
         attemptKey: ResetAttemptKey,
-    ): RedeemOutcome {
-        val sentAt = firstSentAt(account, attemptKey)
-        return provider.check(account, poolId, attemptKey).also {
-            settle(account, poolId, attemptKey, sentAt, it)
+    ): RedeemOutcome = direct.check(account, poolId, attemptKey)
+
+    override suspend fun askForMore(account: Account): AskOutcome = direct.askForMore(account)
+
+    private val direct
+        get() = Followed(provider)
+
+    /** Uses resets with [provider], and shows and records here what came of it. */
+    private inner class Followed(private val provider: ResetProvider) : ResetProvider by provider {
+        override fun forSheet(account: Account, shown: ResetAvailability): ResetProvider = this
+
+        override suspend fun availability(account: Account): ResetAvailability? {
+            val read = provider.availability(account)
+            state.update { current ->
+                if (read == null) current - account.id else current + (account.id to read)
+            }
+            return read
         }
+
+        override suspend fun redeem(
+            account: Account,
+            poolId: String,
+            attemptKey: ResetAttemptKey,
+        ): RedeemOutcome {
+            val sentAt = firstSentAt(account, attemptKey)
+            return provider.redeem(account, poolId, attemptKey).also {
+                settle(account, poolId, attemptKey, sentAt, it)
+            }
+        }
+
+        override suspend fun check(
+            account: Account,
+            poolId: String,
+            attemptKey: ResetAttemptKey,
+        ): RedeemOutcome {
+            val sentAt = firstSentAt(account, attemptKey)
+            return provider.check(account, poolId, attemptKey).also {
+                settle(account, poolId, attemptKey, sentAt, it)
+            }
+        }
+
+        /**
+         * Asks for another reset. A granted one only shows in the resets after the account's next
+         * sync, so a grant refreshes the account before this returns: "Use it now" then finds it.
+         */
+        override suspend fun askForMore(account: Account): AskOutcome =
+            provider.askForMore(account).also { outcome ->
+                if (outcome is AskOutcome.Granted) refreshUsage(account.id)
+                refresh(account)
+            }
+
+        /** An attempt that is sent again, or checked, used its reset the first time. */
+        private fun firstSentAt(account: Account, attemptKey: ResetAttemptKey): Instant =
+            openAttempt(account)?.takeIf { it.key == attemptKey.value }?.at ?: clock()
     }
-
-    override fun openAttempt(account: Account): ResetAttempt? = provider.openAttempt(account)
-
-    override fun closeAttempt(account: Account, attemptKey: ResetAttemptKey) {
-        provider.closeAttempt(account, attemptKey)
-    }
-
-    /** An attempt that is sent again, or checked, used its reset the first time. */
-    private fun firstSentAt(account: Account, attemptKey: ResetAttemptKey): Instant =
-        openAttempt(account)?.takeIf { it.key == attemptKey.value }?.at ?: clock()
 
     /**
      * Reads the resets again after an attempt that ended, and refreshes the usage after one that
@@ -147,14 +178,4 @@ class ResetCenter(
             }
         }
     }
-
-    /**
-     * Asks for another reset. A granted one only shows in the resets after the account's next sync,
-     * so a grant refreshes the account before this returns: "Use it now" then finds it.
-     */
-    override suspend fun askForMore(account: Account): AskOutcome =
-        provider.askForMore(account).also { outcome ->
-            if (outcome is AskOutcome.Granted) refreshUsage(account.id)
-            refresh(account)
-        }
 }

@@ -19,6 +19,7 @@ import dev.sebastiano.headroom.data.account.SignInManager
 import dev.sebastiano.headroom.data.account.SignInNotifier
 import dev.sebastiano.headroom.data.account.SyncedResetProvider
 import dev.sebastiano.headroom.data.account.TinkCredentialCipher
+import dev.sebastiano.headroom.data.hub.AppHub
 import dev.sebastiano.headroom.data.reset.AlarmResetScheduler
 import dev.sebastiano.headroom.data.reset.AndroidResetLog
 import dev.sebastiano.headroom.data.reset.AndroidResetNotifier
@@ -35,6 +36,12 @@ import dev.sebastiano.headroom.data.reset.SharedPreferencesResetLedger
 import dev.sebastiano.headroom.data.reset.SharedPreferencesResetReminderLedger
 import dev.sebastiano.headroom.data.sync.HeadroomWorkerFactory
 import dev.sebastiano.headroom.data.sync.SyncWorker
+import dev.sebastiano.headroom.hub.accounts.HubOrOwnAccounts
+import dev.sebastiano.headroom.hub.accounts.HubOrOwnEvents
+import dev.sebastiano.headroom.hub.accounts.HubOrOwnResets
+import dev.sebastiano.headroom.hub.accounts.HubOrOwnSettings
+import dev.sebastiano.headroom.hub.client.HubConnector
+import dev.sebastiano.headroom.hub.client.NetworkHubConnector
 import dev.sebastiano.headroom.model.AlertPreferences
 import dev.sebastiano.headroom.model.PromptDismissals
 import dev.sebastiano.headroom.model.ResetAttempts
@@ -44,16 +51,21 @@ import dev.sebastiano.headroom.model.SettingsRepository
 import dev.sebastiano.headroom.quota.QuotaFetchers
 import dev.sebastiano.headroom.quota.ResetClients
 import dev.sebastiano.headroom.quota.ResetLog
+import kotlin.coroutines.CoroutineContext
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.plus
 
 /** Implemented by the Application, so receivers and workers can reach the [DataGraph]. */
 public interface DataGraphOwner {
@@ -84,63 +96,79 @@ public class DataGraph(
     resetLog: ResetLog = AndroidResetLog,
     /** Reads and uses the usage-limit resets of the providers that have them. */
     resetClients: ResetClients = ResetClients.create(log = resetLog),
+    /** Whether the user can see the app. It is connected to its hub only then. */
+    isVisible: StateFlow<Boolean> = MutableStateFlow(false),
+    hubConnector: HubConnector = NetworkHubConnector(),
+    /** The one thread that talks to the hub. */
+    hubContext: CoroutineContext = Dispatchers.Main.immediate,
 ) {
     private val appContext = context.applicationContext
 
     private val storage = openHeadroomStorage(appContext, scope)
 
+    /** The user's hub. While there is one, it has the accounts, and the app's own ones wait. */
+    public val hub: AppHub =
+        AppHub(appContext, credentialCipher, hubConnector, isVisible, scope + hubContext)
+
     private val accountFetcher =
         AccountQuotaFetcher(authMethods.credentialProvider(tokenStore), quotaFetchers, resetClients)
 
     /** The user's app settings: used or left, and how often to sync in the background. */
-    public val settings: SettingsRepository = storage.settings
+    public val settings: SettingsRepository = HubOrOwnSettings(storage.settings, hub.link.live)
 
     /** The prompts the user dismissed, one per account. */
     public val promptDismissals: PromptDismissals = storage.promptDismissals
 
     private val roomRepository =
         storage.accounts(accountFetcher::fetch, clock, scope) {
-            settings.settings.first().historyRetention
+            storage.settings.settings.first().historyRetention
         }
 
     /** Shows and removes the warning that an account's sign-in expired. */
     public val signInNotifier: SignInNotifier = AndroidSignInNotifier(appContext)
 
+    private val signInAlerts =
+        SignInAlerts(signInNotifier, SharedPreferencesSignInAlertLedger(appContext))
+
+    /** The accounts of the hub, or the app's own ones. */
     public val repository: AccountsRepository =
         SignInAlertingRepository(
-            roomRepository,
-            SignInAlerts(signInNotifier, SharedPreferencesSignInAlertLedger(appContext)),
+            HubOrOwnAccounts(roomRepository, hub.accounts, hub.scope),
+            signInAlerts,
         )
 
     /**
      * The resets of the signed-in accounts: read by each sync and stored with the snapshot, and
-     * used through the providers' reset clients.
+     * used through the providers' reset clients, or through the hub.
      */
     public val resetProvider: ResetProvider =
-        SyncedResetProvider(
-            // What storage holds now: right after a refresh, accounts.value may still be the old
-            // one.
-            accounts = { repository.current() },
-            fetcher = accountFetcher,
-            clients = resetClients,
-            attempts = ResetAttempts(clock, SharedPreferencesResetAttemptStore(appContext)),
-            clock = clock,
-            log = resetLog,
+        HubOrOwnResets(
+            SyncedResetProvider(
+                // What storage holds now: right after a refresh, accounts.value may still be the
+                // old one.
+                accounts = { roomRepository.current() },
+                fetcher = accountFetcher,
+                clients = resetClients,
+                attempts = ResetAttempts(clock, SharedPreferencesResetAttemptStore(appContext)),
+                clock = clock,
+                log = resetLog,
+            ),
+            hub.accounts,
         )
 
     /**
      * The resets used and expired, kept in Room for a year: each sync records the ones it finds
      * gone, and a redeem that works in Headroom is recorded here.
      */
-    public val resetEvents: ResetEventLog = storage.resetEvents(clock)
+    public val resetEvents: ResetEventLog = HubOrOwnEvents(storage.resetEvents(clock), hub.accounts)
 
     public val alertPreferences: AlertPreferences = storage.alertPreferences
 
-    /** Turns finished sign-ins into accounts, and signs accounts out. */
+    /** Turns finished sign-ins into accounts of the app's own, and signs these out. */
     public val signInManager: SignInManager =
         SignInManager(
             store = tokenStore,
-            accounts = repository,
+            accounts = SignInAlertingRepository(roomRepository, signInAlerts),
             fetchers = quotaFetchers,
             onSignedIn = restoreCredentials::createRestoreCredential,
             onAllSignedOut = restoreCredentials::clearRestoreCredential,
@@ -227,6 +255,12 @@ public class DataGraph(
         rescheduleResetReminders()
     }
 
+    /** Signs an account out and forgets it. The hub does that for its own accounts. */
+    public suspend fun removeAccount(accountId: String) {
+        if (hub.accounts.isOn) repository.removeAccount(accountId)
+        else signInManager.signOut(accountId)
+    }
+
     /** Closes the underlying database when a temporary [DataGraph] finishes background work. */
     public fun close() {
         storage.close()
@@ -244,7 +278,7 @@ public class DataGraph(
             rescheduleResetAlarms()
             rescheduleResetReminders()
         }
-        if (repository.current().isNotEmpty()) {
+        if (roomRepository.current().isNotEmpty()) {
             restoreCredentials.createRestoreCredential()
         }
     }

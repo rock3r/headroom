@@ -688,6 +688,8 @@ internal class CountingResetProvider(private val clock: () -> Instant) : ResetPr
     var redeems = 0
     var openAttempt: ResetAttempt? = null
 
+    override fun forSheet(account: Account, shown: ResetAvailability): ResetProvider = this
+
     override fun openAttempt(account: Account): ResetAttempt? = openAttempt
 
     var outcome: RedeemOutcome = RedeemOutcome.NothingToReset

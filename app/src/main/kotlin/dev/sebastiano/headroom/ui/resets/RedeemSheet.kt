@@ -28,6 +28,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -47,6 +48,7 @@ import dev.sebastiano.headroom.R
 import dev.sebastiano.headroom.designsystem.ProviderAvatar
 import dev.sebastiano.headroom.designsystem.animationsEnabled
 import dev.sebastiano.headroom.model.Account
+import dev.sebastiano.headroom.model.HubResetProblem
 import dev.sebastiano.headroom.model.Provider
 import dev.sebastiano.headroom.model.QuotaDisplay
 import dev.sebastiano.headroom.model.RedeemIntent
@@ -126,9 +128,15 @@ fun RedeemSheet(
 ) {
     // A sign-in that finishes while the sheet is open refreshes the availability, and the new
     // session then picks the resets up: the sheet goes on to them instead of closing.
+    // After resets that have changed, the user sees the new ones in a new session, and decides
+    // again.
+    var round by remember(account.id, intent) { mutableIntStateOf(0) }
+    val key = listOf<Any>(account.id, intent, availability.requiresSignIn, round)
+    val resets = remember(key) { provider.forSheet(account, availability) }
     val session =
-        remember(account.id, intent, availability.requiresSignIn) {
-            RedeemSession(account, availability, provider, intent)
+        remember(key) {
+            val again = if (round == 0) intent else RedeemIntent.Use
+            RedeemSession(account, availability, resets, again)
         }
     val step by session.step.collectAsStateWithLifecycle()
     val (busy, runStep) = rememberRedeemBusy(session, step, refreshing, onBusyChange)
@@ -145,7 +153,9 @@ fun RedeemSheet(
             onChoose = session::choose,
             onBack = session::back,
             onConfirm = { runStep { confirm() } },
-            onTryAgain = { runStep { tryAgain() } },
+            onTryAgain = {
+                if (resets.problem == HubResetProblem.Changed) round++ else runStep { tryAgain() }
+            },
             onAsk = { runStep { ask() } },
             onUseNow = { runStep { useNow() } },
             onSignIn = onSignIn ?: { stubNote = true },
@@ -183,6 +193,7 @@ fun RedeemSheet(
             canAskForMore = availability.canAskForMore,
             signInNote = signInNote,
             refreshing = refreshing,
+            problem = resets.problem.takeIf { step is RedeemStep.Finished },
         )
     }
 }
@@ -250,6 +261,7 @@ private fun signInLine(state: ServiceSignInState, service: String): String? =
             when (state.error) {
                 SignInError.Network -> stringResource(R.string.redeem_sign_in_network, service)
                 SignInError.Expired -> stringResource(R.string.redeem_sign_in_expired, service)
+                SignInError.OnHub -> stringResource(R.string.signin_error_on_hub)
                 SignInError.DifferentAccount -> {
                     val other = state.otherAccount
                     val expected = state.expectedAccount
@@ -293,6 +305,8 @@ fun RedeemSheetContent(
     /** A line under the sign-in step: how the sign-in is going, or null. */
     signInNote: String? = null,
     refreshing: Boolean = false,
+    /** Why the user's hub used no reset, when it was not the provider. */
+    problem: HubResetProblem? = null,
 ) {
     val confetti = LocalDelights.current?.canBurst == true
     DelightsHost(refreshShimmer = false, resetConfetti = confetti, modifier = modifier) {
@@ -317,6 +331,7 @@ fun RedeemSheetContent(
                 signInNote,
                 display,
                 refreshing,
+                problem,
             )
         }
         ConfettiOnSuccess(step, summary, refreshing)
@@ -470,6 +485,7 @@ private fun Steps(
     signInNote: String?,
     display: QuotaDisplay,
     refreshing: Boolean,
+    problem: HubResetProblem?,
 ) {
     val animate = animationsEnabled()
     val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
@@ -497,7 +513,11 @@ private fun Steps(
             is RedeemStep.Resetting -> Working(stringResource(R.string.redeem_resetting))
             is RedeemStep.Checking -> Working(stringResource(R.string.redeem_checking))
             is RedeemStep.Finished ->
-                Finished(shown, provider, canAskForMore, formatter, actions, refreshing)
+                if (problem == null) {
+                    Finished(shown, provider, canAskForMore, formatter, actions, refreshing)
+                } else {
+                    HubUsedNothing(problem, actions)
+                }
             RedeemStep.Asking -> Working(stringResource(R.string.redeem_asking, provider))
             is RedeemStep.Answered -> Answered(shown.answer, provider, formatter, actions)
             RedeemStep.SignInRequired -> SignIn(summary, signInNote, actions)

@@ -43,7 +43,7 @@ internal class Home(
                 accounts.isEmpty() -> "Add your first account"
                 expired.size == 1 -> "${expired.single().name} needs a new sign-in"
                 expired.isNotEmpty() -> "${count(expired.size)} accounts need a new sign-in"
-                devices.all.isEmpty() -> "Connect your first Mac"
+                devices.all.isEmpty() -> "Connect your first device"
                 devices.all.none { it.number == null } -> "A device is waiting"
                 failed == 1 -> "One account has old numbers"
                 failed > 1 -> "${count(failed)} accounts have old numbers"

@@ -20,6 +20,10 @@ import dev.sebastiano.headroom.appdata.InMemoryAlertPreferences
 import dev.sebastiano.headroom.appdata.RepositoryUsageHistory
 import dev.sebastiano.headroom.designsystem.IndicatorStyle
 import dev.sebastiano.headroom.designsystem.IndicatorStyleKey
+import dev.sebastiano.headroom.hub.client.HubController
+import dev.sebastiano.headroom.hub.client.HubMemory
+import dev.sebastiano.headroom.hub.protocol.HubAddress
+import dev.sebastiano.headroom.hub.protocol.PairingLink
 import dev.sebastiano.headroom.island.ResetIslandAccess
 import dev.sebastiano.headroom.model.AccountState
 import dev.sebastiano.headroom.model.FakeQuotaRepository
@@ -78,6 +82,7 @@ fun testGraph(
     prototypes: PrototypeTools? = null,
     zCodeSignIn: ServiceSignIn? = null,
     cursorSignIn: ServiceSignIn? = null,
+    hub: HubController? = testHub(scope),
 ): AppGraph {
     val clock = { FIXED_NOW }
     val repository =
@@ -120,8 +125,27 @@ fun testGraph(
             ),
         zCodeSignIn = zCodeSignIn,
         cursorSignIn = cursorSignIn,
+        hub = hub,
     )
 }
+
+/** No hub yet, and no network to reach one. A link still leads to the question before that. */
+fun testHub(scope: CoroutineScope = CoroutineScope(Dispatchers.Unconfined)): HubController =
+    HubController({ _, _ -> error("Tests have no network") }, NothingSaved, scope)
+
+private object NothingSaved : HubMemory {
+    override fun load(): String? = null
+
+    override fun save(text: String): Boolean = true
+
+    override fun clear(): Boolean = true
+}
+
+/** A pairing link of a hub that does not exist. */
+val TEST_PAIRING_LINK: String =
+    PairingLink("test-hub", listOf(HubAddress("192.0.2.7", 8750)), TEST_CODE, "ab".repeat(32)).text
+
+private const val TEST_CODE = "0123456789abcdef0123456789abcdef"
 
 /** A reset island whose service state a test can change, and that records what was shown. */
 class FakeResetIslandAccess(

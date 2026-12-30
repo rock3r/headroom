@@ -269,6 +269,19 @@ public data class ResetSettling(
  * only supplies its pools and its copy.
  */
 public interface ResetProvider {
+    /**
+     * What one opening of the redeem sheet uses the resets of [account] with. It opens with the
+     * resets that are [shown], so a provider can refuse to use one once they have changed.
+     *
+     * A class that is a ResetProvider `by` another one must override this, or the sheet goes past
+     * it.
+     */
+    public fun forSheet(account: Account, shown: ResetAvailability): ResetProvider = this
+
+    /** Why the last [redeem] of a sheet used nothing, when it was the hub and not the provider. */
+    public val problem: HubResetProblem?
+        get() = null
+
     /** The resets [account] can use, or null when its provider has no resets at all. */
     public suspend fun availability(account: Account): ResetAvailability?
 
@@ -314,6 +327,15 @@ public interface ResetProvider {
 
     /** Asks the provider for another reset. Only runs when the user asks; it is never polled. */
     public suspend fun askForMore(account: Account): AskOutcome = AskOutcome.Unsupported
+}
+
+/** Why the hub used no reset, when that has nothing to do with the provider. */
+public enum class HubResetProblem(public val id: String) {
+    /** It cannot be found. */
+    Away("hubAway"),
+
+    /** The resets are not those that the user saw. */
+    Changed("changed"),
 }
 
 /** How the app reads usage again after a reset works. The same for every provider. */

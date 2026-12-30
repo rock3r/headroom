@@ -56,6 +56,28 @@ class ServiceSignInTest {
         }
 
     @Test
+    fun `a refused sign-in opens no page and says why`() =
+        runTest(UnconfinedTestDispatcher()) {
+            var pages = 0
+            val signIn =
+                ServiceSignIn(
+                    start = {
+                        pages++
+                        FakeSession()
+                    },
+                    save = { _, _ -> },
+                    scope = backgroundScope,
+                    refusal = { SignInError.OnHub },
+                )
+
+            signIn.prepare("z1")
+            signIn.start("z1")
+
+            assertEquals(ServiceSignInState.Failed("z1", SignInError.OnHub), signIn.state.value)
+            assertEquals(0, pages)
+        }
+
+    @Test
     fun `asking again for the page the sign-in waits on opens it again`() =
         runTest(UnconfinedTestDispatcher()) {
             val session = FakeSession()

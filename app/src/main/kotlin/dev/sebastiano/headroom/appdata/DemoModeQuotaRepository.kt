@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -28,14 +28,16 @@ class DemoModeQuotaRepository(
     private val demo: QuotaRepository,
     scope: CoroutineScope,
     private val simulatedLatency: Duration = DEFAULT_LATENCY_MILLIS.milliseconds,
+    /** Whether the user has a hub. Its accounts are the real ones, also when it has none yet. */
+    private val hasHub: () -> Boolean = { false },
+    hubChanges: Flow<Boolean> = flowOf(false),
 ) : QuotaRepository {
     val isDemo: StateFlow<Boolean> =
-        real.accounts
-            .map { it.isEmpty() }
-            .stateIn(scope, SharingStarted.Eagerly, real.accounts.value.isEmpty())
+        combine(real.accounts, hubChanges) { accounts, _ -> isDemo(accounts) }
+            .stateIn(scope, SharingStarted.Eagerly, isDemo(real.accounts.value))
 
     override val accounts: StateFlow<List<AccountState>> =
-        combine(real.accounts, demo.accounts, ::pick)
+        combine(real.accounts, demo.accounts, hubChanges) { real, demo, _ -> pick(real, demo) }
             .stateIn(scope, SharingStarted.Eagerly, pick(real.accounts.value, demo.accounts.value))
 
     private val loaded = MutableStateFlow(false)
@@ -57,7 +59,7 @@ class DemoModeQuotaRepository(
     }
 
     override suspend fun refresh(accountId: String?) {
-        if (real.accounts.value.isEmpty()) {
+        if (isDemo(real.accounts.value)) {
             delay(simulatedLatency.inWholeMilliseconds)
             demo.refresh(accountId)
         } else {
@@ -72,7 +74,10 @@ class DemoModeQuotaRepository(
             demo.history(accountId, windowId)
         }
 
-    private fun pick(real: List<AccountState>, demo: List<AccountState>) = real.ifEmpty { demo }
+    private fun isDemo(real: List<AccountState>) = real.isEmpty() && !hasHub()
+
+    private fun pick(real: List<AccountState>, demo: List<AccountState>) =
+        if (isDemo(real)) demo else real
 
     private companion object {
         const val DEFAULT_LATENCY_MILLIS = 900L

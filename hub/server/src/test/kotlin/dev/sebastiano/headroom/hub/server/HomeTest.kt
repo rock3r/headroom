@@ -25,7 +25,7 @@ class HomeTest {
         assertEquals("Add your first account", verdict(devices = listOf(mac)))
         assertEquals("Claude needs a new sign-in", verdict(fine, expired))
         assertEquals("Two accounts need a new sign-in", verdict(expired, expired))
-        assertEquals("Connect your first Mac", verdict(offline, devices = emptyList()))
+        assertEquals("Connect your first device", verdict(offline, devices = emptyList()))
         assertEquals("A device is waiting", verdict(fine, devices = listOf(waiting)))
         assertEquals("One account has old numbers", verdict(fine, offline))
         assertEquals("The hub reads your quotas", verdict(fine, new))

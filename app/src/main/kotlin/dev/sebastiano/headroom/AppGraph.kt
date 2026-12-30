@@ -24,6 +24,8 @@ import dev.sebastiano.headroom.appdata.UsageHistory
 import dev.sebastiano.headroom.auth.TokenSet
 import dev.sebastiano.headroom.data.DataGraph
 import dev.sebastiano.headroom.data.reset.AndroidResetLog
+import dev.sebastiano.headroom.hub.HubSignInGuard
+import dev.sebastiano.headroom.hub.client.HubController
 import dev.sebastiano.headroom.island.ResetIslandAccess
 import dev.sebastiano.headroom.model.AlertPreferences
 import dev.sebastiano.headroom.model.FakeQuotaRepository
@@ -42,6 +44,7 @@ import dev.sebastiano.headroom.signin.FakeSignInController
 import dev.sebastiano.headroom.signin.RealSignInController
 import dev.sebastiano.headroom.signin.ServiceSignIn
 import dev.sebastiano.headroom.signin.SignInController
+import dev.sebastiano.headroom.signin.SignInError
 import dev.sebastiano.headroom.tile.StatusBarTileAdder
 import dev.sebastiano.headroom.tile.TileAdder
 import dev.sebastiano.headroom.tile.TileSettings
@@ -65,6 +68,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
 /**
@@ -133,6 +137,8 @@ class AppGraph(
     val promptDismissals: PromptDismissals = PromptDismissals.None,
     /** The resets used and expired, for the Stats tab; redeems in Headroom are recorded here. */
     val resetEvents: ResetEventLog = ResetEventLog.None,
+    /** Connects to the user's own hub; null without the data layer. */
+    val hub: HubController? = null,
 ) {
     /** The resets of every account, read through the reset provider. */
     val resets: ResetCenter =
@@ -236,6 +242,8 @@ class AppGraph(
                     demo = demoAccounts,
                     scope = scope,
                     simulatedLatency = demoLatency,
+                    hasHub = { data?.hub?.accounts?.isOn == true },
+                    hubChanges = data?.hub?.accounts?.isOnFlow ?: flowOf(false),
                 )
             // The app's task is under the browser tab, so this start is allowed; MainActivity is
             // singleTask, so it clears the tab above it.
@@ -252,15 +260,17 @@ class AppGraph(
                 if (data == null || steps == null) {
                     FakeSignInController()
                 } else {
-                    RealSignInController(
-                        steps,
-                        scope,
-                        completeAgain = { accountId, tokens ->
-                            data.signInManager.reauthenticate(accountId, tokens)
-                        },
-                    ) { tokens ->
-                        data.signInManager.complete(tokens)
-                    }
+                    val own =
+                        RealSignInController(
+                            steps,
+                            scope,
+                            completeAgain = { accountId, tokens ->
+                                data.signInManager.reauthenticate(accountId, tokens)
+                            },
+                        ) { tokens ->
+                            data.signInManager.complete(tokens)
+                        }
+                    HubSignInGuard(own, scope, hasHub = { data.hub.accounts.isOn })
                 }
             val settings = data?.settings ?: InMemorySettingsRepository()
             val (zCodeSignIn, cursorSignIn) = secondSignIns(data, steps, scope, bringAppToFront)
@@ -287,7 +297,7 @@ class AppGraph(
                     ),
                 tickInterval = tickInterval,
                 renameAccount = { id, name -> data?.repository?.renameAccount(id, name) },
-                removeAccount = { id -> data?.signInManager?.signOut(id) },
+                removeAccount = { id -> data?.removeAccount(id) },
                 reorderAccounts = { ids -> data?.repository?.reorderAccounts(ids) },
                 settings = settings,
                 appVersion = versionName(context),
@@ -318,6 +328,7 @@ class AppGraph(
                 zCodeSignIn = zCodeSignIn,
                 cursorSignIn = cursorSignIn,
                 promptDismissals = data?.promptDismissals ?: PromptDismissals.None,
+                hub = data?.hub?.link?.controller,
             )
         }
 
@@ -333,6 +344,8 @@ class AppGraph(
             bringAppToFront: () -> Unit,
         ): Pair<ServiceSignIn?, ServiceSignIn?> {
             if (data == null || steps == null) return null to null
+            // A sign-in here is of no use to the hub, which has its own.
+            val refusal = { SignInError.OnHub.takeIf { data.hub.accounts.isOn } }
             val zCode =
                 serviceSignIn(
                     "ZCode",
@@ -340,6 +353,7 @@ class AppGraph(
                     data.signInManager::signInToZCode,
                     scope,
                     bringAppToFront,
+                    refusal,
                 )
             val cursor =
                 serviceSignIn(
@@ -348,6 +362,7 @@ class AppGraph(
                     data.signInManager::signInToCursor,
                     scope,
                     bringAppToFront,
+                    refusal,
                 )
             return zCode to cursor
         }
@@ -362,6 +377,7 @@ class AppGraph(
             save: suspend (accountId: String, tokens: TokenSet) -> Unit,
             scope: CoroutineScope,
             bringAppToFront: () -> Unit,
+            refusal: () -> SignInError?,
         ): ServiceSignIn =
             ServiceSignIn(
                 label = label,
@@ -369,6 +385,7 @@ class AppGraph(
                 save = save,
                 scope = scope,
                 returnToApp = bringAppToFront,
+                refusal = refusal,
                 log = AndroidResetLog::debug,
             )
 

@@ -23,11 +23,14 @@ dependencies {
     implementation(libs.ktor.network.tls.certificates)
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.sqlite.bundled)
+    implementation(libs.qrcodegen)
     runtimeOnly(libs.slf4j.simple)
     ksp(libs.androidx.room.compiler)
     // The app's side, for a pairing over a real connection.
     testImplementation(projects.hub.client)
     testImplementation(projects.hub.launcher)
+    // Reads the QR code as a phone does.
+    testImplementation(libs.zxing.core)
 }
 
 // The hub is released together with the apps, so it has the version of the Android app.

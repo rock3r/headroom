@@ -294,6 +294,7 @@ h3 { margin: 0; font-size: 1rem; line-height: 1.4; font-weight: 680; font-variat
 .ways section { margin: 0; display: grid; gap: .5rem; align-content: start; justify-items: start; }
 .ways section > h2 { margin: 0; }
 .ways section > div { width: 100%; margin-top: .5rem; }
+.qr { display: block; width: 100%; max-width: 15rem; margin-top: .75rem; border-radius: 1.25rem; background: #fff; fill: #171b22; }
 .ways p { color: var(--quiet); }
 .ways .button { margin-top: .75rem; }
 .status { display: grid; justify-items: start; gap: .25rem; margin-top: 2.5rem; padding: 1.25rem; border-radius: 1.5rem; background: var(--container); }
@@ -342,7 +343,9 @@ h1 + .rows { margin-top: 2rem; }
   h1 { font-size: 2.25rem; }
   header { padding-inline: 2rem; }
   main { padding: 2.5rem 2rem 5rem; }
-  .ways { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4rem; }
+  .ways { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto 1fr; gap: 3rem 4rem; }
+  /* The code is as tall as the two other ways together. */
+  .ways section:has(.qr) { grid-row: span 2; }
   .devices li { padding: 1.125rem 1.5rem; }
   .rows > div { display: grid; grid-template-columns: 14rem 1fr; gap: 1.5rem; padding: 1.125rem 1.5rem; }
 }

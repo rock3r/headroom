@@ -1,4 +1,4 @@
-package dev.sebastiano.headroom.shared
+package dev.sebastiano.headroom.hub.accounts
 
 import dev.sebastiano.headroom.hub.client.HubAnswer
 import dev.sebastiano.headroom.hub.client.HubLive
@@ -16,6 +16,7 @@ import dev.sebastiano.headroom.hub.protocol.ResetRefusalReason
 import dev.sebastiano.headroom.hub.protocol.UseReset
 import dev.sebastiano.headroom.model.Account
 import dev.sebastiano.headroom.model.AskOutcome
+import dev.sebastiano.headroom.model.HubResetProblem
 import dev.sebastiano.headroom.model.QuotaErrorKind
 import dev.sebastiano.headroom.model.RedeemOutcome
 import dev.sebastiano.headroom.model.ResetAttempt
@@ -32,22 +33,21 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** Why the hub used no reset, when that has nothing to do with the provider. */
-internal enum class HubResetProblem(val id: String) {
-    /** It cannot be found. */
-    Away("hubAway"),
-
-    /** The resets are not those that the user saw. */
-    Changed("changed"),
-}
-
 /**
  * Uses a reset of one account through the hub, for one opening of the redeem sheet. The hub keeps
  * the attempts, so a sheet on another device, or after a restart, shows the same one. It takes a
  * request only with the ticket that goes with the numbers that the user saw.
+ *
+ * @param shown the resets in the sheet, when these are not the newest ones. If they differ, the
+ *   sheet can use none of them.
  */
-internal class HubResets(private val live: HubLive, private val accountId: String) : ResetProvider {
-    private var seen: List<LiveResetPool> = pools
+public class HubResets(
+    private val live: HubLive,
+    private val accountId: String,
+    shown: ResetAvailability? = null,
+) : ResetProvider {
+    private var seen: List<LiveResetPool> =
+        if (shown == null || shown == newest) pools else emptyList()
 
     /** A request that may have arrived, although no answer came. */
     private var unanswered: HubResetRequest.Use? = null
@@ -58,13 +58,12 @@ internal class HubResets(private val live: HubLive, private val accountId: Strin
     /** The attempt to give up on when the user confirms another one. */
     private var givenUp: String? = null
 
-    /** Why the last [redeem] used nothing, when it was not the provider. */
-    var problem: HubResetProblem? = null
+    override var problem: HubResetProblem? = null
         private set
 
     override suspend fun availability(account: Account): ResetAvailability? {
         seen = pools
-        return hubAccount?.toState()?.snapshot?.resets
+        return newest
     }
 
     override suspend fun redeem(
@@ -151,6 +150,9 @@ internal class HubResets(private val live: HubLive, private val accountId: Strin
 
     private val hubAccount: LiveAccount?
         get() = live.view.value?.state?.accounts?.find { it.id == accountId }
+
+    private val newest: ResetAvailability?
+        get() = hubAccount?.toState()?.snapshot?.resets
 
     private val pools: List<LiveResetPool>
         get() = hubAccount?.quota?.resets?.pools.orEmpty()

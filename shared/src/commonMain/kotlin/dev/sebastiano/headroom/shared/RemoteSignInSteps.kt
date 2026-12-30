@@ -3,6 +3,7 @@ package dev.sebastiano.headroom.shared
 import dev.sebastiano.headroom.auth.AuthMethod
 import dev.sebastiano.headroom.auth.AuthMethods
 import dev.sebastiano.headroom.auth.BrowserReceiver
+import dev.sebastiano.headroom.hub.accounts.LinkedServiceOnHub
 import dev.sebastiano.headroom.model.Provider
 import dev.sebastiano.headroom.signin.AuthSignInSteps
 

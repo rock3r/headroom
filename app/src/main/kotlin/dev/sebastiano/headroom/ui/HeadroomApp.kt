@@ -55,6 +55,7 @@ import dev.sebastiano.headroom.ui.components.rememberResetFormatter
 import dev.sebastiano.headroom.ui.delights.HomeDelights
 import dev.sebastiano.headroom.ui.home.HomeUiState
 import dev.sebastiano.headroom.ui.home.HomeViewModel
+import dev.sebastiano.headroom.ui.hub.HubPage
 import dev.sebastiano.headroom.ui.settings.LicencesScreen
 import dev.sebastiano.headroom.ui.settings.ResetIslandUi
 import dev.sebastiano.headroom.ui.settings.SettingsAccounts
@@ -62,7 +63,7 @@ import dev.sebastiano.headroom.ui.settings.SettingsActions
 import dev.sebastiano.headroom.ui.settings.SettingsScreen
 import dev.sebastiano.headroom.ui.settings.SettingsUiState
 import dev.sebastiano.headroom.ui.settings.SettingsViewModel
-import dev.sebastiano.headroom.ui.stats.StatsScreen
+import dev.sebastiano.headroom.ui.stats.StatsTab
 import dev.sebastiano.headroom.ui.stats.StatsViewModel
 import dev.sebastiano.headroom.widgets.WidgetStyle
 import kotlin.coroutines.cancellation.CancellationException
@@ -81,6 +82,8 @@ fun HeadroomApp(
     onConsumeOpenAccount: () -> Unit = {},
     openTileSettingsRequest: Long? = null,
     onConsumeOpenTileSettings: () -> Unit = {},
+    openHubRequest: Long? = null,
+    onConsumeOpenHub: () -> Unit = {},
     homeViewModel: HomeViewModel = viewModel(factory = graph.homeViewModelFactory),
     accountsViewModel: AccountsViewModel = viewModel(factory = graph.accountsViewModelFactory),
     settingsViewModel: SettingsViewModel = viewModel(factory = graph.settingsViewModelFactory),
@@ -122,6 +125,7 @@ fun HeadroomApp(
     }
     val tileScroll =
         rememberTileScroll(openTileSettingsRequest, onConsumeOpenTileSettings, requests, openPage)
+    OpenHubPage(openHubRequest, onConsumeOpenHub, requests, openPage)
     val settingsActions = rememberSettingsActions(settingsViewModel, addWidget, graph, openPage)
     val accountsActions =
         accountsActions(accountsViewModel) {
@@ -146,6 +150,7 @@ fun HeadroomApp(
                 Page.Prototypes ->
                     PrototypesPage(graph, home, formatter, onBack = { page = Page.Settings })
                 Page.Licences -> LicencesScreen(onBack = { page = Page.Settings })
+                Page.Hub -> HubPage(graph.hub, graph.clock, onBack = { page = Page.Settings })
                 Page.Home ->
                     HomeScaffold(
                         home = home,
@@ -177,11 +182,7 @@ fun HeadroomApp(
                         resets = resets,
                         resetHandlers = sheet.handlers(),
                         cursor = cursorConnect,
-                        stats = { bottomPadding ->
-                            // Collected only while the tab shows: no stats work off screen.
-                            val stats by statsViewModel.state.collectAsStateWithLifecycle()
-                            StatsScreen(stats, formatter, bottomPadding = bottomPadding)
-                        },
+                        stats = { StatsTab(statsViewModel.state, formatter, it) },
                     )
             }
         }
@@ -225,6 +226,7 @@ private fun SettingsPage(
         tileStatus = tileStatus,
         tileSubtitle = tileSubtitle ?: TileSubtitleMode.NextReset,
         debugEntry = debugEntry,
+        hub = graph.hub?.state?.collectAsStateWithLifecycle()?.value,
         scrollToTile = tileScroll.pending,
         onScrollToTileFinish = { tileScroll.pending = false },
     )
@@ -262,6 +264,29 @@ private fun rememberTileScroll(
         scroll.pending = true
     }
     return scroll
+}
+
+/**
+ * Shows the Hub page for a pairing link that the user opened, by [request] serial. As with a long
+ * press on the tile, a reset in progress stays on top, and this wins over an earlier widget tap.
+ */
+@Composable
+private fun OpenHubPage(
+    request: Long?,
+    onConsume: () -> Unit,
+    pending: PendingRequest,
+    onOpenPage: (Page) -> Unit,
+) {
+    var handled by remember { mutableStateOf<Long?>(null) }
+    SideEffect {
+        if (request == null || request == handled) return@SideEffect
+        handled = request
+        pending.drop()
+        onConsume()
+        if (pending.busy) return@SideEffect
+        pending.dismissSheet()
+        onOpenPage(Page.Hub)
+    }
 }
 
 private const val ENTER_SCALE = 0.96f
@@ -466,6 +491,7 @@ internal fun settingsActions(
         onSyncFrequencyChange = viewModel::setSyncFrequency,
         onOpenLicences = { onNavigate(Page.Licences) },
         onOpenAccounts = { onNavigate(Page.Accounts) },
+        onOpenHub = { onNavigate(Page.Hub) },
         onThemeChange = viewModel::setTheme,
         onMotionChange = viewModel::setMotion,
         onPaletteChange = viewModel::setPalette,
@@ -547,6 +573,7 @@ internal enum class Page {
     Accounts,
     Settings,
     Licences,
+    Hub,
     /** Debug builds only: the reset prototypes. */
     Prototypes;
 
@@ -557,6 +584,7 @@ internal enum class Page {
                 Accounts,
                 Settings -> Home
                 Licences,
+                Hub,
                 Prototypes -> Settings
             }
 }

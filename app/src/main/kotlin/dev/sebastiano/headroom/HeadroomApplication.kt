@@ -73,6 +73,7 @@ open class HeadroomApplication :
         DataGraph(
             this,
             appScope,
+            isVisible = foreground.isVisible,
             resetIsland =
                 AppResetIsland(
                     hub = islandHub,

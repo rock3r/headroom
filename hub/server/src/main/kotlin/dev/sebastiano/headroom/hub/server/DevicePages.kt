@@ -27,7 +27,7 @@ import kotlinx.html.ul
 internal fun FlowContent.devicesSection(list: DeviceList, isNext: Boolean) = section {
     if (list.all.isEmpty() && list.open == null) {
         h2 { +"Devices" }
-        p { +"Connect a Mac, and Headroom there can use this hub." }
+        p { +"Connect a Mac or an Android phone, and Headroom there can use this hub." }
         addDeviceForm("Add device", if (isNext) "primary" else "secondary")
     } else {
         div("heading") {
@@ -92,26 +92,31 @@ private fun FlowContent.addDeviceForm(text: String, look: String) =
         button(type = ButtonType.submit, classes = look) { +text }
     }
 
-/** @param warnAbout the host that this browser uses, when an app on a Mac cannot use it. */
+/** @param warnAbout the host that this browser uses, when an app cannot use it. */
 internal fun HTML.linkPage(open: Invitation.Open, link: String, warnAbout: String?) =
     page("Add a device", signedIn = true) {
         h1 { +"Add a device" }
         if (warnAbout != null) {
             div("notice calm") {
-                +"Headroom on a Mac cannot use the address $warnAbout. If it does not find the "
+                +"Headroom cannot use the address $warnAbout. If it does not find the "
                 +"hub, open this dashboard with the hub's IP address, and add the device there."
             }
         }
         div("ways") {
             section {
-                h2 { +"This Mac" }
+                h2 { +"This device" }
                 p { +"Headroom opens and asks if you want to connect." }
                 a(href = link, classes = "button primary") { +"Open in Headroom" }
                 p("hint") {
                     +"If nothing opens, "
                     a(href = RELEASES, target = "_blank") { +"install Headroom" }
-                    +" on this Mac first."
+                    +" on it first."
                 }
+            }
+            section {
+                h2 { +"An Android phone" }
+                p { +"In Headroom on the phone, open Settings, then Headroom Hub. Scan this code." }
+                qrCode(link, "QR code with the pairing link")
             }
             section {
                 h2 { +"Another Mac" }
@@ -122,7 +127,7 @@ internal fun HTML.linkPage(open: Invitation.Open, link: String, warnAbout: Strin
         div("status") {
             watch("${DashboardDevices.ADD}/state", open.key, "Waiting for Headroom")
             p("hint") {
-                +"The link works once. You have "
+                +"The link and the code are the same, and work once. You have "
                 minutes(open.left)
                 +". Do not send it to other people."
             }

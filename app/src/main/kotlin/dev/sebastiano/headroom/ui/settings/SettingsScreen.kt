@@ -51,6 +51,7 @@ import dev.sebastiano.headroom.R
 import dev.sebastiano.headroom.designsystem.HeadroomIcons
 import dev.sebastiano.headroom.designsystem.ProviderAvatar
 import dev.sebastiano.headroom.designsystem.animationsEnabled
+import dev.sebastiano.headroom.hub.client.HubState
 import dev.sebastiano.headroom.island.IslandMode
 import dev.sebastiano.headroom.island.resetIslandStatus
 import dev.sebastiano.headroom.island.resolveIslandMode
@@ -104,6 +105,7 @@ data class SettingsActions(
     val onSyncFrequencyChange: (SyncFrequency) -> Unit,
     val onOpenLicences: () -> Unit,
     val onOpenAccounts: () -> Unit,
+    val onOpenHub: () -> Unit = {},
     val onThemeChange: (ThemeMode) -> Unit = {},
     val onMotionChange: (MotionPreference) -> Unit = {},
     val onPaletteChange: (ThemePalette) -> Unit = {},
@@ -164,6 +166,8 @@ fun SettingsScreen(
     tileSubtitle: TileSubtitleMode = TileSubtitleMode.NextReset,
     /** Debug builds' row that opens the prototypes page; null in release builds. */
     debugEntry: (@Composable (Modifier) -> Unit)? = null,
+    /** Where the app stands with the user's hub; null without the data layer. */
+    hub: HubState? = null,
     /** True to scroll to the Quick Settings tile's rows, after a long press on the tile. */
     scrollToTile: Boolean = false,
     /** Called once the list has scrolled to the tile's rows. */
@@ -201,6 +205,7 @@ fun SettingsScreen(
                 tileStatus = tileStatus,
                 tileSubtitle = tileSubtitle,
                 debugEntry = debugEntry,
+                hub = hub,
             )
         }
         if (showIslandSetup) {
@@ -238,12 +243,21 @@ private fun LazyListScope.settingsRows(
     tileStatus: TileAddResult?,
     tileSubtitle: TileSubtitleMode,
     debugEntry: (@Composable (Modifier) -> Unit)?,
+    hub: HubState?,
 ) {
     val block = width.padding(top = BLOCK_GAP)
     tracedItem("Settings: SectionLabel accounts") {
         SectionLabel(stringResource(R.string.settings_accounts), block)
     }
-    tracedItem("Settings: AccountsRow") { AccountsRow(accounts, actions.onOpenAccounts, block) }
+    val accountRows = if (hub == null) 1 else 2
+    tracedItem("Settings: AccountsRow") {
+        AccountsRow(accounts, actions.onOpenAccounts, block, count = accountRows)
+    }
+    if (hub != null) {
+        tracedItem("Settings: HubRow") {
+            HubRow(hub, actions.onOpenHub, width, index = 1, count = accountRows)
+        }
+    }
     tracedItem("Settings: SectionLabel display") {
         SectionLabel(stringResource(R.string.settings_display), block)
     }
@@ -633,17 +647,19 @@ private fun AccountsRow(
     accounts: SettingsAccounts,
     onOpenAccounts: () -> Unit,
     modifier: Modifier = Modifier,
+    count: Int = 1,
 ) {
-    val count = accounts.providers.size
-    val none = accounts.isDemo || count == 0
+    val accountCount = accounts.providers.size
+    val none = accounts.isDemo || accountCount == 0
     SettingsRow(
         headline = stringResource(R.string.settings_accounts_row),
         action = RowAction.Click(onOpenAccounts),
         index = 0,
-        count = 1,
+        count = count,
         supporting =
             if (none) stringResource(R.string.settings_accounts_none)
-            else pluralStringResource(R.plurals.settings_accounts_count, count, count),
+            else
+                pluralStringResource(R.plurals.settings_accounts_count, accountCount, accountCount),
         leading =
             if (none) null
             else {

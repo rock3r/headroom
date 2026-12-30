@@ -37,6 +37,8 @@ class MainActivity : ComponentActivity() {
     private val openAccount = MutableStateFlow<OpenAccountRequest?>(null)
     /** A long press on the Quick Settings tile, until the UI has opened the tile's settings. */
     private val openTileSettings = MutableStateFlow<Long?>(null)
+    /** A pairing link from a hub, until the UI has opened the Hub page. */
+    private val openHub = MutableStateFlow<Long?>(null)
     private var requests = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -55,6 +57,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val request by openAccount.collectAsStateWithLifecycle()
             val tileSettingsRequest by openTileSettings.collectAsStateWithLifecycle()
+            val hubRequest by openHub.collectAsStateWithLifecycle()
             val appearance by settings.collectAsStateWithLifecycle()
             // Nothing is drawn until the stored appearance is read, so the first frame already
             // has the chosen theme and colours.
@@ -73,6 +76,8 @@ class MainActivity : ComponentActivity() {
                                 onConsumeOpenAccount = { openAccount.value = null },
                                 openTileSettingsRequest = tileSettingsRequest,
                                 onConsumeOpenTileSettings = { openTileSettings.value = null },
+                                openHubRequest = hubRequest,
+                                onConsumeOpenHub = { openHub.value = null },
                             )
                         }
                     }
@@ -112,14 +117,34 @@ class MainActivity : ComponentActivity() {
      * Acts on [intent]. The newest request wins: a long press clears an account request, and back.
      */
     private fun handleRequest(intent: Intent?) {
+        if (openHubLink(intent)) return
         if (intent?.action == TileService.ACTION_QS_TILE_PREFERENCES) {
             openAccount.value = null
+            openHub.value = null
             openTileSettings.value = requests++
             return
         }
         val request = accountRequest(intent) ?: return
         openTileSettings.value = null
+        openHub.value = null
         openAccount.value = request
+    }
+
+    /**
+     * Hands over a pairing link. Any web page can open one, so the Hub page asks the user before
+     * the app contacts the hub. Android repeats the last link when the app opens from the recent
+     * apps, and the link works only once.
+     */
+    private fun openHubLink(intent: Intent?): Boolean {
+        val link = intent?.data?.takeIf { it.scheme == "headroom" && it.host == "hub" }
+        if (intent?.action != Intent.ACTION_VIEW || link == null) return false
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return true
+        val hub = (application as HeadroomApplication).graph.hub ?: return true
+        hub.open(link.toString())
+        openAccount.value = null
+        openTileSettings.value = null
+        openHub.value = requests++
+        return true
     }
 
     private fun accountRequest(intent: Intent?): OpenAccountRequest? {

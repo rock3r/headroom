@@ -3,6 +3,7 @@ package dev.sebastiano.headroom.shared
 import dev.sebastiano.headroom.auth.AuthException
 import dev.sebastiano.headroom.auth.BrowserReceiver
 import dev.sebastiano.headroom.auth.BrowserReturn
+import dev.sebastiano.headroom.hub.accounts.LinkedServiceOnHub
 import dev.sebastiano.headroom.hub.client.HubAnswer
 import dev.sebastiano.headroom.hub.client.HubSignInRequest
 import dev.sebastiano.headroom.hub.protocol.SignInAccount
