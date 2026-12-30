@@ -579,7 +579,7 @@
     <string name="hub_offline_title">This device has no network</string>
     <string name="hub_offline_body">Connect it to the network of your hub, then try again.</string>
     <string name="hub_not_allowed_title">Android does not let Headroom reach your hub</string>
-    <string name="hub_not_allowed_body">In the app settings, open Permissions. Then allow access to devices on your local network.</string>
+    <string name="hub_not_allowed_body">In the app settings, open Permissions. Then allow Nearby devices.</string>
     <string name="hub_unreachable_title">The hub does not answer</string>
     <string name="hub_unreachable_body">Check that it is on, that this device is in the same network, and that no firewall blocks it.</string>
     <string name="redeem_hub_away_title">Your hub does not answer</string>

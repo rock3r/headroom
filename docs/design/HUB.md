@@ -495,7 +495,7 @@ The Android app shares the pairing, the live state and the resets with the Mac a
 
 - The dashboard's page for a new device shows the pairing link as a QR code too. The user scans it in **Settings**, then **Headroom Hub**. The scanner is the one of Google Play services, so Headroom needs no access to the camera. Without Play services, the user pastes the link.
 - A tap on **Open in Headroom** in the phone's own browser opens the app with the link. Any web page can open such a link. So the app shows the address and asks before it contacts the hub, and the number from the dashboard still has to follow.
-- Android 17 asks the user before an app may use the local network. Headroom asks for this permission when the user selects **Connect**, not earlier. After a no, the app still tries, because not every address needs the permission. If the hub does not answer then, the app names the permission and opens the right settings.
+- Android 17 asks the user before an app may use the local network. Its question speaks of "nearby devices". Headroom asks for this permission when the user selects **Connect**, not earlier. After a no, the app still tries, because not every address needs the permission. If the hub does not answer then, the app names the permission and opens the right settings.
 
 ### Connection and battery
 

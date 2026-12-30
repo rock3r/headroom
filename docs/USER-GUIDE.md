@@ -147,7 +147,7 @@ On an Android phone:
 
 1. In the hub's dashboard, add a device. The page shows a QR code.
 2. In Headroom on the phone, open **Settings**, then **Headroom Hub**, and scan the code.
-3. Check the address and select **Connect**. Android 17 asks if Headroom may reach devices on your local network. Allow it.
+3. Check the address and select **Connect**. Android 17 asks if Headroom may find and connect to nearby devices. Allow it, because your hub is one of them.
 4. Type the number that the dashboard shows.
 
 While the phone has a hub, you cannot sign in to accounts on the phone. Use the Mac app for that. The phone's own accounts stay on the phone, and come back when you leave the hub.
