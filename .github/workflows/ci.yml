@@ -129,6 +129,7 @@ jobs:
         uses: ./.github/actions/setup-ci
         with:
           gradle-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+          cache-from-job: unit-tests
 
       - name: Package the hub twice
         run: |
@@ -227,6 +228,7 @@ jobs:
         uses: ./.github/actions/setup-ci
         with:
           gradle-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+          cache-from-job: ios-tests
 
       - name: Install XcodeGen
         run: brew install xcodegen
@@ -257,6 +259,7 @@ jobs:
         uses: ./.github/actions/setup-ci
         with:
           gradle-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+          cache-from-job: ios-tests
 
       - name: Install XcodeGen
         run: brew install xcodegen
