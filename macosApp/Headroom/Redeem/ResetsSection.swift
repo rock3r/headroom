@@ -44,7 +44,7 @@ struct ResetsSection: View {
                 .accessibilityAddTraits(.isHeader)
             Spacer()
             if resets.showsSummary, !resets.holdsNone, !isInFlow {
-                Text(resets.queued > 0 ? "\(resets.availableNow) ready, \(resets.queued) queued" : "\(resets.availableNow) ready")
+                Text(SpareResetTexts.summary(resets))
                     .font(.system(size: 11).monospacedDigit())
                     .foregroundStyle(.quietInk)
                     .help(countDescription(resets))
@@ -124,7 +124,6 @@ private struct ResetsSummary: View {
                 if model.isHeld(account) {
                     ResetDetail(Text("A hub may still use these resets, so Headroom does not. To change that, open Hub in Settings."))
                 }
-                if model.isUnchecked(account) { UncheckedResets(account: account) }
             }
             if let failure = model.automaticFailures[account.id] { ResetDetail(Text(failure)) }
             if let used = model.automaticResets[account.id], used.timeIntervalSinceNow > -7 * 86_400 {
@@ -195,21 +194,6 @@ private struct ResetsSummary: View {
     }
 }
 
-/// This account came from a device, which may have used a reset that the hub does not know.
-private struct UncheckedResets: View {
-    let account: AccountUi
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ResetDetail(Text("Your hub does not use these resets by itself yet, because another device may have used one of them. Is this list right?"))
-            Button("The List Is Right") { model.headroom.hub.confirmResets(accountId: account.id) }
-                .buttonStyle(CardButtonStyle())
-                .accessibilityLabel("The list of spare resets for \(account.title) is right")
-        }
-    }
-}
-
 private extension ResetPoolUi {
     var isQueued: Bool { status == "queued" }
 }
@@ -245,10 +229,12 @@ private struct Hairline: View {
 
 /// One pool of spare resets. What it refills is on the left and when it expires on the right, so both
 /// can be read down the list. The provider's own name for it, which can be long, is below.
-private struct ResetPoolLine: View {
+struct ResetPoolLine: View {
     let pool: ResetPoolUi
     /// How many minutes before it expires Headroom uses the first one, if it does.
     let usedBefore: Int?
+    /// Off where a heading says it for all of them.
+    var showsQueued = false
 
     var body: some View {
         let title = SpareResetTexts.title(pool)
@@ -275,7 +261,7 @@ private struct ResetPoolLine: View {
 
     /// Why it cannot be used now. The queued ones have a heading for that.
     private var status: LocalizedStringKey? {
-        if !pool.isQueued, let status = RedeemTexts.status(pool.status) { return status }
+        if showsQueued || !pool.isQueued, let status = RedeemTexts.status(pool.status) { return status }
         return pool.available == 0 ? "None available" : nil
     }
 }

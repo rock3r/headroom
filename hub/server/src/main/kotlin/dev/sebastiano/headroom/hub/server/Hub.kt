@@ -158,7 +158,8 @@ private constructor(
                 val devices = DashboardDevices(about, guard, pairing, config::linkHosts)
                 val links = LinkLog(config)
                 val reset = PasswordReset(config.dataFolder, access, guard, links)
-                val accountPages = DashboardAccounts(access, guard, accounts, signIns)
+                val accountPages =
+                    DashboardAccounts(access, guard, accounts, signIns, clock.asClock())
                 val parts =
                     listOf(
                         accountPages::install,

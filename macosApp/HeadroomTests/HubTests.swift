@@ -53,6 +53,15 @@ struct HubTests {
         }
     }
 
+    @Test func onlyMovedAccountsAskForACheck() {
+        let accounts = Fixtures.typical()
+        #expect(Fixtures.model(accounts).uncheckedAccounts.isEmpty)
+        let model = Fixtures.onHub(accounts, unchecked: [accounts[1].id, "not in this list"])
+        #expect(model.uncheckedAccounts.map(\.id) == [accounts[1].id])
+        #expect(HubResetsCheck.ordered([accounts[0], accounts[1]]).map(\.id) == [accounts[1].id, accounts[0].id])
+        #expect(SpareResetTexts.summary(Fixtures.launchResets()) == "1 ready, 3 queued")
+    }
+
     @Test func aHubThatIsFineIsNoTrouble() {
         for health in [HubHealth.fine, .unknown] {
             #expect(HubTrouble.health(health, hubVersion: "1.0.0", obstacle: nil, canUpdate: true) == nil)

@@ -75,7 +75,15 @@ internal data class HubAccount(
     val wasInterrupted: Boolean = false,
     val needsCheck: Boolean = false,
     val resets: AccountResets = AccountResets(),
-)
+) {
+    /** The user can only check resets that the hub has read. Before that, none looks like zero. */
+    val canCheckResets: Boolean
+        get() {
+            val snapshot = state.snapshot ?: return false
+            val isKnown = !snapshot.resetsReadFailed && snapshot.resets?.requiresSignIn != true
+            return needsCheck && isKnown
+        }
+}
 
 /** The accounts of the hub: their sign-ins, their numbers, and the scheduler that syncs them. */
 internal class HubAccounts(

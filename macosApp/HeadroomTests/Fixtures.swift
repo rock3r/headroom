@@ -326,7 +326,7 @@ enum Fixtures {
             resetScene("reset-confirm-in-doubt", RedeemUiConfirm(pool: resets(2).pools[0], canGoBack: false, keepsWeeklyDay: false, mayHaveUsedOne: false, usedAtEpochSeconds: KotlinLong(longLong: Int64(now.timeIntervalSince1970) - 600))),
             resetScene("reset-changed", RedeemUiFinished(outcome: "changed", resetsLeft: nil, retryAfterEpochSeconds: nil, canTryAgain: true, canCheckAgain: false, canUseAnother: false)),
             resetScene("reset-hub-away", RedeemUiFinished(outcome: "hubAway", resetsLeft: nil, retryAfterEpochSeconds: nil, canTryAgain: true, canCheckAgain: false, canUseAnother: false)),
-            Scene(name: "hub-resets-unchecked", model: onHub(typical, unchecked: [typical[1].id]), configure: { $0.toggle(typical[1].id) }),
+            Scene(name: "hub-resets-unchecked", model: onHub(typical, unchecked: [typical[0].id, typical[1].id])),
             Scene(name: "resets-held", model: { let model = model(typical); model.hubMove = move(lost: [typical[1].providerName]); return model }(), configure: { $0.toggle(typical[1].id) }),
             Scene(name: "hub-move-stuck", model: { let model = onHub(typical); model.hubMove = move(.asking, problem: .unreachable); return model }()),
             Scene(name: "hub-uses-resets", model: onHub(typical, useResets: 30), configure: { $0.toggle(typical[1].id) }),

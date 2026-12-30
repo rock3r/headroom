@@ -110,6 +110,10 @@ code { font: 500 .9375rem/1.6 ui-monospace, "SF Mono", "Cascadia Mono", Menlo, m
 .notice.good { background: var(--secondary); color: var(--on-secondary); }
 .notice.calm { background: var(--container); color: var(--text); }
 .notice { overflow-wrap: anywhere; }
+/* Something that the user must do, with the button that starts it. */
+.notice.task { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .875rem 1.25rem; background: var(--secondary); color: var(--on-secondary); }
+.notice.task > div { flex: 1 1 14rem; min-width: 0; }
+.notice.task p { margin: 0; }
 
 form { display: grid; gap: 1rem; }
 label { display: block; font-weight: 620; font-variation-settings: "ROND" 50; }

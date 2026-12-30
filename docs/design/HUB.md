@@ -447,6 +447,7 @@ The export must be complete, or it stops with the reason. A locked Keychain or a
 - For each account: sign-in, ZCode and Cursor sign-ins, history, reset events, open attempts with their targets, and the list of resets that automatic use has handled.
 - Today's app keeps some parts of an attempt only in memory, so nobody can tell if an old attempt is missing. Step 2 of the [order of work](#order-of-work) saves complete attempts, but that proves nothing about the time before it.
 - So each account that existed before step 2 is marked `needs check`. Only the user can clear the mark, after the app has shown the account's resets. A moved account with this mark gets no automatic use on the hub. Automatic use in the app itself works as before, because a missing old attempt is no worse there than today.
+- The dashboard and the app show one notice for all accounts with this mark. It leads to one list of their resets, with one answer for all. An account without resets is in the list too. An account only counts once the hub has read its resets, because before that an unread account looks like one without resets.
 
 ### Accounts that the hub already has
 

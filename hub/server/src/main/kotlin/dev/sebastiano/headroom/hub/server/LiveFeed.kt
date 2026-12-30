@@ -94,7 +94,7 @@ internal class LiveFeed(
                 if (!canUseResets) remove(LiveCapability.USE_RESET)
                 val canAsk = state.snapshot?.resets?.canAskForMore == true
                 if (!canUseResets || !canAsk) remove(LiveCapability.ASK_FOR_RESET)
-                if (!needsCheck) remove(LiveCapability.CONFIRM_RESETS)
+                if (!canCheckResets) remove(LiveCapability.CONFIRM_RESETS)
                 LinkedService.of(state.account.provider)?.let { add(it.capability) }
             }
 

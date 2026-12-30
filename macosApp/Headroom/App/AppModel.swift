@@ -147,6 +147,12 @@ final class AppModel {
     /// The user must look at the resets of this account before the hub uses them by itself.
     func isUnchecked(_ account: AccountUi) -> Bool { hubLive?.uncheckedAccounts.contains(account.id) == true }
 
+    /// The accounts that were moved to the hub, and whose resets the user has not looked at yet.
+    var uncheckedAccounts: [AccountUi] { accounts.filter(isUnchecked) }
+
+    /// The user has looked at the resets of these accounts, and only of these.
+    func confirmResets(_ accounts: [AccountUi]) { accounts.forEach { headroom.hub.confirmResets(accountId: $0.id) } }
+
     func provider(id: String) -> ProviderUi? { providers.first { $0.id == id } }
 
     func account(id: String) -> AccountUi? { accounts.first { $0.id == id } }

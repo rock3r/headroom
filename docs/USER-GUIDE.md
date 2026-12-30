@@ -144,6 +144,7 @@ Only the Mac app can connect to a hub, in a version newer than 1.7.0.
 4. Select **Allow** if macOS asks about devices on your local network.
 
 You can move the accounts of your Mac to the hub. They then leave the Mac, and the hub is the only one that uses their sign-ins and resets.
+After a move, the hub and the Mac ask you once to check the spare resets of these accounts. Select **Check now** and confirm the list. Until then, the hub uses none of them by itself.
 If a phone or another Mac has the same accounts without the hub, turn off automatic resets there before you turn them on in the hub. Otherwise both can use a reset.
 
 ## Stats and history
