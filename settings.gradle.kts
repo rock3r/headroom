@@ -2,6 +2,11 @@ pluginManagement {
     includeBuild("build-logic")
     repositories {
         google()
+        // Google's copy of Maven Central comes first: Central refuses busy CI machines with a 429,
+        // and Gradle then fails instead of trying the next repository. Central has what is missing.
+        maven("https://maven-central.storage-download.googleapis.com/maven2/") {
+            name = "MavenCentralMirror"
+        }
         mavenCentral()
         gradlePluginPortal()
     }
@@ -11,6 +16,10 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
         google()
+        // The mirror comes first, as above.
+        maven("https://maven-central.storage-download.googleapis.com/maven2/") {
+            name = "MavenCentralMirror"
+        }
         mavenCentral()
         exclusiveContent {
             forRepository { maven("https://c5inco.github.io/torph-compose/maven") }
