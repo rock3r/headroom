@@ -44,6 +44,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
@@ -75,6 +76,10 @@ internal class HeadroomParts(
     val openHub: (CoroutineScope) -> HubLink = { scope ->
         HubLink(NetworkHubConnector(), ForgetfulHubMemory(), ForgetfulHubState(), scope)
     },
+    /** What [openHub] gives to the [HubLink], so that the app can stop to follow the hub. */
+    val follows: MutableStateFlow<Boolean> = MutableStateFlow(true),
+    /** See [MoverParts]. */
+    val onNewIds: suspend (Map<String, String>) -> Unit = {},
     val onClose: () -> Unit = {},
 )
 
@@ -172,7 +177,7 @@ internal constructor(parts: HeadroomParts, private val scope: CoroutineScope) {
     public val horizon: HeadroomHorizon = HeadroomHorizon(sources, scope, clock)
 
     /** The user's own hub. While there is one, it has the accounts, and this app shows them. */
-    public val hub: HeadroomHub = HeadroomHub(hubLink, scope, moveKeeper)
+    public val hub: HeadroomHub = HeadroomHub(hubLink, scope, moveKeeper, parts.follows)
 
     /** Gives the accounts of this app to the hub. */
     public val moves: HeadroomMoves =
@@ -185,6 +190,7 @@ internal constructor(parts: HeadroomParts, private val scope: CoroutineScope) {
                     parts.alerts,
                     clock,
                     parts.compute,
+                    parts.onNewIds,
                     signOut = signInManager::signOut,
                 ),
                 hubLink.live,
@@ -215,10 +221,10 @@ internal constructor(parts: HeadroomParts, private val scope: CoroutineScope) {
     /**
      * Syncs every account and returns when it is done, for a background refresh. Unlike [refresh],
      * it leaves the demo accounts alone, as the Android app's background refresh does. A hub syncs
-     * by itself, so this asks nothing of it.
+     * by itself, so this only reads what it has, if the app does not follow it now.
      */
     public suspend fun refreshAll() {
-        if (!sources.isHub) sources.real.refresh(accountId = null)
+        if (sources.isHub) hubLink.live.catchUp() else sources.real.refresh(accountId = null)
     }
 
     /** Stops everything this instance started. */

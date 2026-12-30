@@ -26,7 +26,8 @@ enum Texts {
         case "hub": "Your hub did not answer. Check that it is running and try again."
         case "hubNetwork": "Your hub could not reach the provider. Check the connection of your hub and try again."
         case "unsafePage": "Your hub sent a page that does not belong to the provider. Headroom did not open it."
-        case "notSaved": "Your hub could not save the account. Check the disk of its computer."
+        case "notSaved": "Your hub could not save the account. Check the disk of its computer, then try again."
+        case "notRead": "You are signed in, but your hub has not sent the new limits yet. Try again."
         default: "Something went wrong. Try again."
         }
     }
@@ -113,6 +114,8 @@ enum Texts {
             return String(localized: "\(short) says this key has expired. Create a new one in \(console).")
         case "unauthorized":
             return String(localized: "\(providerName) rejected this API key. Check that you copied all of it.")
+        case "noQuota":
+            return String(localized: "\(providerName) accepts this key, but gives no limits for it. Use a key of a plan that has limits.")
         default:
             return String(localized: "This key does not look right. Check that you copied all of it.")
         }

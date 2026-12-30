@@ -24,25 +24,4 @@ enum SpareResetTexts {
             ? String(localized: "\(resets.availableNow) ready, \(resets.queued) queued")
             : String(localized: "\(resets.availableNow) ready")
     }
-
-    static func outcomeTitle(_ id: String) -> LocalizedStringKey {
-        switch id {
-        case "hubAway": "Your hub does not answer"
-        case "changed": "Your spare resets have changed"
-        default: RedeemTexts.outcomeTitle(id)
-        }
-    }
-
-    /// The hub does not let this Mac renew its sign-in to ZCode.
-    static var zCodeOnHub: LocalizedStringKey {
-        "ZCode no longer accepts the sign-in on your hub. No spare reset was used. Sign in to ZCode again in the dashboard of your hub."
-    }
-
-    static func outcomeBody(_ finished: RedeemUiFinished, provider: String) -> LocalizedStringKey {
-        switch finished.outcome {
-        case "hubAway": "No spare reset was used, so you can try again."
-        case "changed": "No spare reset was used. Look at the new numbers before you decide again."
-        default: RedeemTexts.outcomeBody(finished, provider: provider)
-        }
-    }
 }

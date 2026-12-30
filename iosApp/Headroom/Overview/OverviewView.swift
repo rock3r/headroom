@@ -13,7 +13,7 @@ struct OverviewView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     enum Sheet: Identifiable {
-        case settings, add, banner, empty
+        case settings, hub, add, banner, empty
         var id: Self { self }
     }
 
@@ -55,6 +55,7 @@ struct OverviewView: View {
             Group {
                 switch source {
                 case .settings: SettingsView()
+                case .hub: SettingsView(opensHub: true)
                 case .add, .banner, .empty: SignInView(mode: .add)
                 }
             }
@@ -69,7 +70,7 @@ struct OverviewView: View {
         Group {
             if let overview = model.overview {
                 OverviewList(overview: overview, selected: selected?.accountId, onOpen: onOpen,
-                             transitions: transitions, onAdd: { sheet = $0 }) {
+                             transitions: transitions, onAdd: { sheet = $0 }, onOpenHub: { sheet = .hub }) {
                     signingInAgain = $0
                 }
             } else {
@@ -110,6 +111,8 @@ struct OverviewView: View {
             // the account to show up in the overview.
             guard let account = model.account(id: accountId) else { return }
             signingInAgain = account
+        case .hub:
+            sheet = .hub
         case nil, .resetsTab, .statsTab:
             return
         }

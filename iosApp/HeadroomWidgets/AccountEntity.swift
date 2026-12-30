@@ -16,8 +16,10 @@ struct AccountEntity: AppEntity {
 struct AccountQuery: EntityQuery {
     func entities(for identifiers: [AccountEntity.ID]) async throws -> [AccountEntity] {
         let accounts = WidgetSnapshot.load().accounts
+        let moved = MovedAccounts.load()
         return identifiers.compactMap { id in
-            accounts.first { $0.id == id }.map { AccountEntity(id: $0.id, name: $0.name) }
+            // The widget knows a moved account by its old ID, so the answer has that one too.
+            accounts.first { $0.id == moved.current(id) }.map { AccountEntity(id: id, name: $0.name) }
         }
     }
 

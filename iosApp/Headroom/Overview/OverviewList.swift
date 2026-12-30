@@ -10,6 +10,7 @@ struct OverviewList: View {
     var onOpen: ((AccountLink) -> Void)?
     let transitions: Namespace.ID
     let onAdd: (OverviewView.Sheet) -> Void
+    let onOpenHub: () -> Void
     let onSignIn: (AccountUi) -> Void
     @Environment(AppModel.self) private var model
     @Environment(\.quotaPalette) private var palette
@@ -32,6 +33,7 @@ struct OverviewList: View {
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
+                HubBanners(onOpenHub: onOpenHub)
                 if overview.isDemo {
                     DemoBanner { onAdd(.banner) }
                         .matchedTransitionSource(id: OverviewView.Sheet.banner, in: transitions) {
@@ -42,7 +44,13 @@ struct OverviewList: View {
                     NextResetCard(next: next, canToggleAlert: !overview.isDemo)
                         .delightAnchor(DelightAnchors.nextReset)
                 }
-                if overview.accounts.isEmpty {
+                if overview.accounts.isEmpty, model.hubLive?.hasState == false {
+                    ContentUnavailableView {
+                        Label("Waiting for your hub", systemImage: "server.rack")
+                    } description: {
+                        Text("Headroom shows your accounts when your hub answers.")
+                    }
+                } else if overview.accounts.isEmpty {
                     ContentUnavailableView {
                         Label("No accounts yet", systemImage: "person.crop.circle.badge.plus")
                     } description: {

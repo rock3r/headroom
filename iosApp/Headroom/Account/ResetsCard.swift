@@ -9,11 +9,18 @@ struct ResetsCard: View {
     let resets: AccountResetsUi
     /// False for a demo account, or one whose sign-in expired.
     let canAct: Bool
+    /// A hub that nobody can ask may still use these resets.
+    var isHeld = false
     let onUse: () -> Void
     let onAsk: () -> Void
 
     var body: some View {
         Section {
+            if isHeld, !resets.holdsNone {
+                Text("A hub may still use these resets, so Headroom does not. To change that, open Headroom Hub in Settings.")
+                    .alloFont(.footnote)
+                    .foregroundStyle(.secondary)
+            }
             if let reason = resets.ineligibleReason {
                 Text(reason)
                     .foregroundStyle(.secondary)

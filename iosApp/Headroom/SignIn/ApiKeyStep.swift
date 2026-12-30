@@ -7,6 +7,7 @@ struct ApiKeyStep: View {
     let showsProviderName: Bool
     let keyRejected: Bool
     var rejection: String? = nil
+    var isHub = false
     let onSubmit: (String) -> Void
     @State private var key = ""
 
@@ -26,7 +27,9 @@ struct ApiKeyStep: View {
                         .alloFont(.footnote)
                         .foregroundStyle(.red)
                 } else {
-                    Text("Paste your API key. Headroom keeps it in the Keychain on this device only.")
+                    Text(isHub
+                        ? "Paste your API key. Headroom sends it to your hub, and does not keep it on this device."
+                        : "Paste your API key. Headroom keeps it in the Keychain on this device only.")
                         .alloFont(.footnote)
                 }
             }

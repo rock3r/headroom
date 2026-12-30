@@ -21,6 +21,11 @@
 			</array>
 		</dict>
 	</array>
+	<!-- The user's own hub, which is on their network. -->
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Headroom connects to your own Headroom Hub.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Headroom scans the code that your Headroom Hub shows, to connect to it.</string>
 	<!-- The reset Live Activity. -->
 	<key>NSSupportsLiveActivities</key>
 	<true/>

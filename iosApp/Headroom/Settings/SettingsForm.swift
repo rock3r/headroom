@@ -20,6 +20,13 @@ struct SettingsForm: View {
             }
             .listRowBackground(palette.hero)
             Section {
+                NavigationLink {
+                    HubView()
+                } label: {
+                    HubRow()
+                }
+            }
+            Section {
                 Picker("Show quotas as", selection: binding(settings.quotaDisplay) { settingsApi.setQuotaDisplay(id: $0) }) {
                     Text("Used").tag("used")
                     Text("Left").tag("left")
@@ -69,7 +76,9 @@ struct SettingsForm: View {
             } header: {
                 Text("Background updates")
             } footer: {
-                Text("iOS decides when background updates run, no sooner than this. Reset alerts do not depend on this.")
+                Text(model.isHub
+                    ? "Your hub refreshes the limits, so this is the same for all your devices. iOS decides when this device asks your hub for them."
+                    : "iOS decides when background updates run, no sooner than this. Reset alerts do not depend on this.")
                     .alloFont(.footnote)
             }
             Section("Usage history") {

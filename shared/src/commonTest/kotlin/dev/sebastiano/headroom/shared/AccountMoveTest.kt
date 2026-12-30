@@ -84,6 +84,7 @@ class AccountMoveTest {
     private val resets = CountingResetProvider { now }
     private val disk = TestMoveStore()
     private val memory: HubMemory = ForgetfulHubMemory()
+    private val newIds = mutableMapOf<String, String>()
 
     @Test
     fun `the accounts are the hub's and the app keeps nothing of them`() = runTest {
@@ -107,6 +108,7 @@ class AccountMoveTest {
         assertEquals(HubMoveStep.None, ui.step)
         assertEquals(listOf("hub-mine"), ui.moved.map { it.hubId })
         assertNull(ui.problem)
+        assertEquals(mapOf("mine" to "hub-mine"), newIds)
     }
 
     @Test
@@ -560,6 +562,7 @@ class AccountMoveTest {
                 compute = StandardTestDispatcher(testScheduler),
                 records = records,
                 moveStore = disk,
+                onNewIds = { newIds += it },
                 openHub = { HubLink(hub, memory, ForgetfulHubState(), it) },
             ),
             scope,

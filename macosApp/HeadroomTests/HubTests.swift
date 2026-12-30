@@ -99,11 +99,11 @@ struct HubTests {
         #expect(!SignInWindow.hasAnswer(none, cursor: ServiceSignInUiStarting.shared))
     }
 
-    @Test func theNumberLooksAsInTheDashboard() {
-        #expect(HubDigits.shown("742", count: 6) == "742")
-        #expect(HubDigits.shown("7422", count: 6) == "742 2")
-        #expect(HubDigits.shown("742 208", count: 6) == "742 208")
-        #expect(HubDigits.shown("742-2089", count: 6) == "742 208")
+    @Test func theNumberStaysAsTheUserTypesIt() {
+        #expect(HubDigits.kept("742", count: 6) == "742")
+        #expect(HubDigits.kept("7422", count: 6) == "7422")
+        #expect(HubDigits.kept("742 208", count: 6) == "742 208")
+        #expect(HubDigits.kept("742-2089", count: 6) == "742208")
         #expect(HubDigits.only("742 208") == "742208")
     }
 

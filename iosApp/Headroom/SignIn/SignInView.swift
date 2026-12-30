@@ -16,7 +16,13 @@ struct SignInView: View {
 
     var body: some View {
         NavigationStack {
-            SignInStepView(mode: mode, onReopen: reopenBrowser, onDone: close)
+            Group {
+                if model.signsInHere {
+                    SignInStepView(mode: mode, onReopen: reopenBrowser, onDone: close)
+                } else {
+                    SignInElsewhere(dashboard: model.hubDashboard)
+                }
+            }
                 .navigationTitle(title)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -48,7 +54,7 @@ struct SignInView: View {
     }
 
     private func startSigningInAgain() {
-        if case let .again(accountId, providerId) = mode {
+        if model.signsInHere, case let .again(accountId, providerId) = mode {
             model.headroom.signIn.start(providerId: providerId, accountId: accountId)
         }
     }

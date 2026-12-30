@@ -25,7 +25,9 @@ struct AccountActions: View {
                 .confirmationDialog("Remove \(account.title)?", isPresented: $confirmingRemove, titleVisibility: .visible) {
                     Button("Remove", role: .destructive, action: remove)
                 } message: {
-                    Text("Headroom deletes its sign-in and its usage history from this device. You cannot undo this. Your subscription does not change.")
+                    Text(model.isHub
+                        ? "Your hub deletes its sign-in and its usage history, for all your devices. You cannot undo this. Your subscription does not change."
+                        : "Headroom deletes its sign-in and its usage history from this device. You cannot undo this. Your subscription does not change.")
                 }
         }
     }

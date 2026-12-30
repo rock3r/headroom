@@ -9,7 +9,11 @@ struct HeadroomApp: App {
 
     init() {
         Allo.configureControls()
+        #if DEBUG
+        let model = SampleHeadroom.hubMoment.map(SampleHeadroom.model) ?? AppModel.live()
+        #else
         let model = AppModel.live()
+        #endif
         _model = State(initialValue: model)
         _services = State(initialValue: AppServices(model: model))
         #if DEBUG
@@ -51,6 +55,8 @@ struct HeadroomApp: App {
         .onChange(of: scenePhase) { _, phase in
             switch phase {
             case .active:
+                // The network can be another one than before.
+                model.headroom.hub.wake()
                 // Coming back to the app shows fresh numbers, as on Android.
                 model.refresh()
             case .background:
@@ -58,6 +64,10 @@ struct HeadroomApp: App {
             default:
                 break
             }
+        }
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            // iOS cuts connections in the background, so there Headroom asks the hub only once a sync.
+            model.headroom.hub.isFollowed = phase != .background
         }
         .backgroundTask(.appRefresh(BackgroundRefresh.identifier)) {
             await model.refreshAll()

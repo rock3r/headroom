@@ -59,12 +59,19 @@ struct SignInStepView: View {
                 showsProviderName: headerProvider == nil,
                 keyRejected: apiKey.keyRejected,
                 rejection: apiKey.rejection,
+                isHub: model.isHub,
                 onSubmit: { model.headroom.signIn.submitApiKey(key: $0) }
             )
         case let starting as SignInUiStarting:
             WaitingStep(title: "Getting the sign-in ready", detail: headerProvider == nil ? Text(starting.providerName) : nil)
         case let finishing as SignInUiFinishing:
-            WaitingStep(title: "Finishing sign-in", detail: Text("Getting your \(finishing.providerName) limits…"))
+            WaitingStep(title: "Finishing sign-in", detail: model.isHub
+                ? Text("Signed in. Your hub is getting the new limits.")
+                : Text("Getting your \(finishing.providerName) limits…"))
+        case let same as SignInUiSameAccount:
+            SameAccountStep(step: same, usesApiKey: model.provider(id: same.providerId)?.signIn == "apiKey") {
+                model.headroom.signIn.answerSameAccount(accountId: $0, isSure: $1)
+            }
         case let success as SignInUiSuccess:
             SuccessStep(accountLabel: success.accountLabel, onDone: onDone)
         case let failed as SignInUiFailed:

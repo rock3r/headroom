@@ -135,31 +135,33 @@ If you cannot see the item, make sure that Headroom is in the `/Applications` fo
 
 ## Headroom Hub
 
-Headroom Hub is an optional server for your own network. It keeps the sign-ins and reads your limits, and your Macs and Android phones show the result. You do not need it to use Headroom.
-The Mac app and the Android app can connect to a hub, in a version newer than 1.7.0. The iPhone app cannot do this yet.
+Headroom Hub is an optional server for your own network. It keeps the sign-ins and reads your limits, and your Macs and phones show the result. You do not need it to use Headroom.
+The Mac, Android and iPhone apps can connect to a hub, in a version newer than 1.7.0.
 
 1. Set up a hub. The [hub's guide](../hub/README.md) explains how.
 2. In the hub's dashboard, add a device and copy the pairing link.
 3. On the Mac, open **Settings**, then **Hub**, and paste the link.
 4. Select **Allow** if macOS asks about devices on your local network.
 
-On an Android phone:
+On a phone:
 
 1. In the hub's dashboard, add a device. The page shows a QR code.
 2. In Headroom on the phone, open **Settings**, then **Headroom Hub**, and scan the code.
-3. Check the address and select **Connect**. Android 17 asks if Headroom may find and connect to nearby devices. Allow it, because your hub is one of them.
+3. Check the address and select **Connect**. The phone asks if Headroom may reach your hub. Android 17 calls this "nearby devices", and iOS calls it "your local network". Allow it.
 4. Type the number that the dashboard shows.
 
 While the phone has a hub, a sign-in on the phone adds the account to the hub, for all your devices. A device that you made read-only in the hub's dashboard cannot do this.
 The phone's own accounts wait on the phone until you move them to the hub or leave it.
 
-You can move the accounts of your Mac or your Android phone to the hub. They then leave that device, and the hub is the only one that uses their sign-ins and resets.
+You can move the accounts of your Mac or your phone to the hub. They then leave that device, and the hub is the only one that uses their sign-ins and resets.
 On the phone, open **Settings**, then **Headroom Hub**, and select **Move to hub**. Accounts that you do not choose are removed too: Headroom tells you which ones before it starts.
 A backup of the phone from before the move can still contain the old sign-ins. If you restore it, remove these accounts from the phone.
 
-After a move, the hub, the Mac and the Android app ask you once to check the spare resets of these accounts. Select **Check now** and confirm the list. Until then, the hub uses none of them by itself.
+Leave the hub before you delete Headroom from an iPhone. iOS keeps the connection, and Headroom uses it again if you install it later.
 
-When a new version of the hub is ready, you can start the update in the hub's dashboard, on the Mac or on the Android phone. In the apps, it is on the page of the hub in **Settings**.
+After a move, the hub and your apps ask you once to check the spare resets of these accounts. Select **Check now** and confirm the list. Until then, the hub uses none of them by itself.
+
+When a new version of the hub is ready, you can start the update in the hub's dashboard, on the Mac or on a phone. In the apps, it is on the page of the hub in **Settings**.
 
 If a phone or another Mac has the same accounts without the hub, turn off automatic resets there before you turn them on in the hub. Otherwise both can use a reset.
 

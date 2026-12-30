@@ -30,6 +30,14 @@ targets:
       # The parts of the iOS app that know nothing about iOS, compiled as they are.
       - path: ../iosApp/Headroom/Delights/ConfettiView.swift
         group: iOS
+      - path: ../iosApp/Headroom/Hub/HubMoveUi+State.swift
+        group: iOS
+      - path: ../iosApp/Headroom/Hub/HubObstacle.swift
+        group: iOS
+      - path: ../iosApp/Headroom/Hub/HubTexts.swift
+        group: iOS
+      - path: ../iosApp/Headroom/Hub/HubUpdateStage.swift
+        group: iOS
       - path: ../iosApp/Headroom/Provider/ProviderLogo.swift
         group: iOS
       - path: ../iosApp/Headroom/Services/NotificationScheduler.swift

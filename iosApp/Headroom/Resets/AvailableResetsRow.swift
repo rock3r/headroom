@@ -39,7 +39,7 @@ struct AvailableResetsRow: View {
                 .accessibilityHint("Open details")
                 Spacer()
                 let actions = ResetRowActions.make(
-                    canAct: canUse && !account.signInExpired,
+                    canAct: canUse && !account.signInExpired && !model.isHeld(account),
                     requiresSignIn: resets.requiresSignIn, canRedeem: resets.canRedeem,
                     canAsk: resets.canAskForMore, hasResets: resets.pools.contains { $0.available > 0 }
                 )

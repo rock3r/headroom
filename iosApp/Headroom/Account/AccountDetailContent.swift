@@ -103,7 +103,8 @@ struct AccountDetailContent: View {
                     ResetsCard(
                         account: account,
                         resets: resets,
-                        canAct: !isDemo && !account.signInExpired,
+                        canAct: !isDemo && !account.signInExpired && !model.isHeld(account),
+                        isHeld: model.isHeld(account),
                         onUse: { redeeming = Redeeming(askForMore: false) },
                         onAsk: { redeeming = Redeeming(askForMore: true) }
                     )
