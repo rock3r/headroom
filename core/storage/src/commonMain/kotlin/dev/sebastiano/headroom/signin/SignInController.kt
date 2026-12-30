@@ -26,6 +26,12 @@ public interface SignInController {
 
     public fun submitApiKey(key: String)
 
+    /**
+     * The answer at [SignInState.SameAccount]: the account that it is, or null when it is another
+     * one. When the user [isSure] of nothing, the hub uses no resets for the account.
+     */
+    public fun answerSameAccount(accountId: String?, isSure: Boolean) {}
+
     /** Starts the same provider again after a failure. */
     public fun retry()
 
@@ -76,10 +82,17 @@ public sealed interface SignInState {
      */
     public data class Finishing(val provider: Provider) : SignInState
 
+    /** Only for a hub: the provider does not say if this is one of the hub's [accounts]. */
+    public data class SameAccount(val provider: Provider, val accounts: List<KnownAccount>) :
+        SignInState
+
     public data class Success(val provider: Provider, val accountLabel: String) : SignInState
 
     public data class Failed(val provider: Provider, val error: SignInError) : SignInState
 }
+
+/** An account that the hub has. */
+public data class KnownAccount(val id: String, val name: String)
 
 /** Why an API key was not accepted on the key entry step. */
 public enum class ApiKeyRejection {
@@ -89,6 +102,8 @@ public enum class ApiKeyRejection {
     Unauthorized,
     /** The provider reports that the key has expired and must be replaced. */
     Expired,
+    /** The key works, but the provider gives no quota for it. */
+    NoQuota,
 }
 
 /** Why a sign-in stopped. The UI shows a different message for each. */
@@ -100,7 +115,17 @@ public enum class SignInError {
     Network,
     /** Signing an account in again, the user signed in to another account of the provider. */
     DifferentAccount,
-    /** The device has a hub, and the hub has the accounts. */
+    /** The hub has the accounts, and does not let this device sign in for it. */
     OnHub,
+    /** The hub does not answer. */
+    HubAway,
+    /** The hub cannot reach the provider. */
+    HubOffline,
+    /** The hub sent a page that is not the provider's. Nobody opened it. */
+    UnsafePage,
+    /** The hub could not save the account. */
+    NotSaved,
+    /** The hub has the sign-in, but sent no new numbers. To start again only reads them. */
+    NotRead,
     Unknown,
 }

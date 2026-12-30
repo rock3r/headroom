@@ -36,6 +36,7 @@ import dev.sebastiano.headroom.model.SettingsRepository
 import dev.sebastiano.headroom.model.ThemePalette
 import dev.sebastiano.headroom.model.WindowKind
 import dev.sebastiano.headroom.signin.FakeSignInController
+import dev.sebastiano.headroom.signin.KnownAccount
 import dev.sebastiano.headroom.signin.SignInController
 import dev.sebastiano.headroom.signin.SignInState
 import dev.sebastiano.headroom.ui.accounts.ACCOUNTS_TAG
@@ -538,6 +539,14 @@ class ScreenshotTest {
         launch(signIn = FakeSignInController(SignInState.Finishing(Provider.Claude)))
         rule.openAccounts()
         capture("sign-in-finishing")
+    }
+
+    @Test
+    fun signInSameAccount() {
+        val accounts = listOf(KnownAccount("a", "Work"), KnownAccount("b", "Side project"))
+        launch(signIn = FakeSignInController(SignInState.SameAccount(Provider.ZAi, accounts)))
+        rule.openAccounts()
+        capture("sign-in-same-account")
     }
 
     @Test

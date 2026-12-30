@@ -594,6 +594,7 @@ private fun SignInState.isWaitingForUser() =
         this is SignInState.Browser ||
         this is SignInState.DeviceCode ||
         this is SignInState.ApiKey ||
+        this is SignInState.SameAccount ||
         this is SignInState.Finishing
 
 /** The accounts screen's callbacks, wired to [viewModel]. Device actions are set by the caller. */
@@ -605,6 +606,7 @@ private fun accountsActions(viewModel: AccountsViewModel, onClose: () -> Unit) =
         onBack = viewModel::back,
         onSubmitCode = viewModel::submitCode,
         onSubmitApiKey = viewModel::submitApiKey,
+        onAnswerSameAccount = viewModel::answerSameAccount,
         onRetry = viewModel::retry,
         onFinish = viewModel::finish,
         onRename = viewModel::rename,

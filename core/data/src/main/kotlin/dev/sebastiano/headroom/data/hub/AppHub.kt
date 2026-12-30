@@ -5,7 +5,15 @@ import dev.sebastiano.headroom.data.account.CredentialCipher
 import dev.sebastiano.headroom.hub.accounts.FileHubState
 import dev.sebastiano.headroom.hub.accounts.HubAccounts
 import dev.sebastiano.headroom.hub.accounts.HubLink
+import dev.sebastiano.headroom.hub.accounts.HubOrOwnLinkedSignIn
+import dev.sebastiano.headroom.hub.accounts.HubOrOwnSignIn
+import dev.sebastiano.headroom.hub.accounts.HubServiceSignIn
+import dev.sebastiano.headroom.hub.accounts.HubSignIn
+import dev.sebastiano.headroom.hub.accounts.LinkedServiceOnHub
+import dev.sebastiano.headroom.hub.accounts.RemoteSignInSteps
 import dev.sebastiano.headroom.hub.client.HubConnector
+import dev.sebastiano.headroom.signin.LinkedSignIn
+import dev.sebastiano.headroom.signin.SignInController
 import java.io.File
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
@@ -41,6 +49,33 @@ internal constructor(
         )
 
     public val accounts: HubAccounts = HubAccounts(link.live, scope)
+
+    /** Signs in on the hub while there is one, and with this device's [own] sign-in without it. */
+    public fun signIn(steps: RemoteSignInSteps, own: SignInController): SignInController =
+        HubOrOwnSignIn(HubSignIn(steps, scope, link.live::signIn), own, scope) {
+            accounts.signInPlace
+        }
+
+    /** The same for the second sign-in to [service] that an account's data needs. */
+    public fun signInTo(
+        service: LinkedServiceOnHub,
+        steps: RemoteSignInSteps,
+        own: LinkedSignIn,
+    ): LinkedSignIn =
+        HubOrOwnLinkedSignIn(
+            HubServiceSignIn(
+                service,
+                isPage = { steps.isPageOf(service, it) },
+                scope,
+                read = accounts::synced,
+                returnToApp = steps::bringAppToFront,
+                hub = link.live::signIn,
+            ),
+            own,
+            scope,
+        ) {
+            accounts.signInPlace
+        }
 }
 
 /** Stays true for a moment, because Android hides an app briefly when the screen turns. */

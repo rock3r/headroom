@@ -9,6 +9,7 @@ import dev.sebastiano.headroom.ui.accounts.AccountsStep
 import dev.sebastiano.headroom.ui.accounts.AccountsViewModel
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.time.Instant
@@ -116,6 +117,25 @@ class AccountsViewModelTest {
             runCurrent()
 
             assertEquals(emptyList(), orders)
+        }
+
+    @Test
+    fun `it says that the hub keeps the accounts, also without any`() =
+        runTest(main.dispatcher) {
+            val isOnHub = MutableStateFlow(true)
+            val onHub =
+                AccountsViewModel(
+                    repository = FakeQuotaRepository({ now }, initial = emptyList()),
+                    signInController = signIn,
+                    isDemo = MutableStateFlow(false),
+                    isOnHub = isOnHub,
+                )
+            backgroundScope.launch { onHub.state.collect {} }
+            runCurrent()
+            assertTrue(onHub.state.value.isOnHub)
+            isOnHub.value = false
+            runCurrent()
+            assertFalse(onHub.state.value.isOnHub)
         }
 
     @Test

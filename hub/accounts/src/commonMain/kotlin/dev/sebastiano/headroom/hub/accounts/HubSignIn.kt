@@ -1,4 +1,4 @@
-package dev.sebastiano.headroom.shared
+package dev.sebastiano.headroom.hub.accounts
 
 import dev.sebastiano.headroom.auth.AuthException
 import dev.sebastiano.headroom.auth.BrowserReceiver
@@ -11,6 +11,11 @@ import dev.sebastiano.headroom.hub.protocol.SignInProgress
 import dev.sebastiano.headroom.hub.protocol.SignInRequest
 import dev.sebastiano.headroom.hub.protocol.SignInStage
 import dev.sebastiano.headroom.model.Provider
+import dev.sebastiano.headroom.signin.ApiKeyRejection
+import dev.sebastiano.headroom.signin.KnownAccount
+import dev.sebastiano.headroom.signin.SignInController
+import dev.sebastiano.headroom.signin.SignInError
+import dev.sebastiano.headroom.signin.SignInState
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -33,53 +38,62 @@ import kotlinx.coroutines.sync.withLock
  *
  * @param hub sends one request to the hub.
  */
-internal class HubSignIn(
+public class HubSignIn(
     private val steps: RemoteSignInSteps,
     private val scope: CoroutineScope,
     private val hub: suspend (HubSignInRequest) -> HubAnswer<SignInProgress?>,
-) {
-    private val mutableState = MutableStateFlow<SignInUi>(SignInUi.Idle)
-    val state: StateFlow<SignInUi> = mutableState.asStateFlow()
+) : SignInController {
+    private val mutableState = MutableStateFlow<SignInState>(SignInState.Idle)
+    override val state: StateFlow<SignInState> = mutableState.asStateFlow()
 
     private var attempt: Attempt? = null
 
     /** Some providers have one fixed port, and a stopped sign-in needs a moment to free it. */
     private val oneAtATime = Mutex()
 
-    fun start(provider: Provider, accountId: String?) {
+    override fun start(provider: Provider, accountId: String?) {
         stop()
         val new = Attempt(provider, accountId)
         attempt = new
-        mutableState.value = SignInUi.Starting(provider.id, provider.displayName)
+        mutableState.value = SignInState.Starting(provider)
         new.job = scope.launch {
             try {
                 oneAtATime.withLock { new.run() }
             } catch (stopped: Stopped) {
                 new.fail(stopped.error)
             } catch (_: AuthException) {
-                new.fail("unknown")
+                new.fail(SignInError.Unknown)
             }
         }
     }
 
-    /** A text from the page, or an API key. */
-    fun submit(text: String) {
-        val isAsked = state.value is SignInUi.Browser || state.value is SignInUi.ApiKey
+    override fun submitCode(code: String) {
+        submit(code)
+    }
+
+    override fun submitApiKey(key: String) {
+        submit(key)
+    }
+
+    private fun submit(text: String) {
+        val isAsked = state.value is SignInState.Browser || state.value is SignInState.ApiKey
         if (isAsked) attempt?.texts?.trySend(text.trim())
     }
 
-    fun choose(choice: SignInChoice) {
-        if (state.value is SignInUi.SameAccount) attempt?.choices?.trySend(choice)
+    override fun answerSameAccount(accountId: String?, isSure: Boolean) {
+        if (state.value is SignInState.SameAccount) {
+            attempt?.choices?.trySend(SignInChoice(accountId, isSure))
+        }
     }
 
-    fun retry() {
+    override fun retry() {
         attempt?.let { start(it.provider, it.accountId) }
     }
 
-    fun cancel() {
+    override fun cancel() {
         stop()
         attempt = null
-        mutableState.value = SignInUi.Idle
+        mutableState.value = SignInState.Idle
     }
 
     private fun stop() {
@@ -100,7 +114,8 @@ internal class HubSignIn(
             try {
                 val request = SignInRequest(provider.id, accountId, receiver?.port)
                 val answer =
-                    hub(HubSignInRequest.Start(request)).orStop() ?: throw Stopped("unknown")
+                    hub(HubSignInRequest.Start(request)).orStop()
+                        ?: throw Stopped(SignInError.Unknown)
                 id = answer.id
                 follow(answer, receiver)
             } finally {
@@ -113,7 +128,8 @@ internal class HubSignIn(
             while (true) {
                 now =
                     when (now.stage) {
-                        SignInStage.Browser -> browse(now, receiver ?: throw Stopped("unknown"))
+                        SignInStage.Browser ->
+                            browse(now, receiver ?: throw Stopped(SignInError.Unknown))
                         SignInStage.Code -> waitForCode(now)
                         SignInStage.Key -> askForKey(now)
                         SignInStage.Working -> {
@@ -136,21 +152,20 @@ internal class HubSignIn(
         ): SignInProgress = coroutineScope {
             val url = now.url.orEmpty()
             val state = now.state.orEmpty()
-            if (!receiver.accepts(url, state)) throw Stopped("unsafePage")
+            if (!receiver.accepts(url, state)) throw Stopped(SignInError.UnsafePage)
             val back = async {
                 try {
                     receiver.awaitReturn(state)
                 } catch (_: AuthException.TimedOut) {
-                    throw Stopped("expired")
+                    throw Stopped(SignInError.Expired)
                 } catch (_: AuthException.SignInFailed) {
-                    throw Stopped("denied")
+                    throw Stopped(SignInError.Denied)
                 }
             }
             var isWrong = false
             var next: SignInProgress? = null
             while (next == null) {
-                mutableState.value =
-                    SignInUi.Browser(provider.id, provider.displayName, url, isWrong)
+                mutableState.value = SignInState.Browser(provider, url, isWrong)
                 val arrival =
                     select<Arrival> {
                         back.onAwait { Arrival.Back(it) }
@@ -183,15 +198,14 @@ internal class HubSignIn(
                 // The browser comes only once, so there is no other try.
                 val isRefused = answer.stage in setOf(SignInStage.Failed, SignInStage.Browser)
                 if (isRefused) browser.showFailure() else browser.sendToApp()
-                if (answer.stage == SignInStage.Browser) throw Stopped("unknown")
+                if (answer.stage == SignInStage.Browser) throw Stopped(SignInError.Unknown)
                 answer
             }
 
         private suspend fun waitForCode(first: SignInProgress): SignInProgress {
             val url = first.url.orEmpty()
-            if (!steps.isCodePage(provider, url)) throw Stopped("unsafePage")
-            mutableState.value =
-                SignInUi.DeviceCode(provider.id, provider.displayName, first.code.orEmpty(), url)
+            if (!steps.isCodePage(provider, url)) throw Stopped(SignInError.UnsafePage)
+            mutableState.value = SignInState.DeviceCode(provider, first.code.orEmpty(), url)
             var now = first
             while (now.stage == SignInStage.Code) {
                 delay(pause)
@@ -206,21 +220,19 @@ internal class HubSignIn(
             val rejection =
                 when (now.problem) {
                     null -> null
-                    SignInProblem.KeyRefused -> "unauthorized"
-                    SignInProblem.NoQuota -> "noQuota"
-                    else -> "malformed"
+                    SignInProblem.KeyRefused -> ApiKeyRejection.Unauthorized
+                    SignInProblem.NoQuota -> ApiKeyRejection.NoQuota
+                    else -> ApiKeyRejection.Malformed
                 }
-            mutableState.value =
-                SignInUi.ApiKey(provider.id, provider.displayName, rejection != null, rejection)
+            mutableState.value = SignInState.ApiKey(provider, rejection != null, rejection)
             return prove(now, texts.receive())
         }
 
         private suspend fun compare(now: SignInProgress): SignInProgress {
             mutableState.value =
-                SignInUi.SameAccount(
-                    provider.id,
-                    provider.displayName,
-                    now.accounts.map { SignInUi.KnownAccount(it.id, it.name) },
+                SignInState.SameAccount(
+                    provider,
+                    now.accounts.map { KnownAccount(it.id, it.name) },
                 )
             val choice = choices.receive()
             showFinishing()
@@ -236,7 +248,7 @@ internal class HubSignIn(
                 if (!canTryAgain) return answer
                 delay(pause)
             }
-            throw Stopped("hubNetwork")
+            throw Stopped(SignInError.HubOffline)
         }
 
         private suspend fun look(now: SignInProgress): SignInProgress =
@@ -252,34 +264,34 @@ internal class HubSignIn(
                     delay(pause)
                     val seen = hub(HubSignInRequest.Look(now.id))
                     if (seen !is HubAnswer.Unreachable) {
-                        val progress = seen.orStop() ?: throw Stopped("expired")
+                        val progress = seen.orStop() ?: throw Stopped(SignInError.Expired)
                         if (progress.stage != now.stage) return progress
                     }
                 }
                 val answer = hub(request)
                 if (answer !is HubAnswer.Unreachable) {
-                    return answer.orStop() ?: throw Stopped("expired")
+                    return answer.orStop() ?: throw Stopped(SignInError.Expired)
                 }
             }
-            throw Stopped("hub")
+            throw Stopped(SignInError.HubAway)
         }
 
         private fun HubAnswer<SignInProgress?>.orStop(): SignInProgress? =
-            if (this is HubAnswer.Ok) value else throw Stopped("hub")
+            if (this is HubAnswer.Ok) value else throw Stopped(SignInError.HubAway)
 
         private fun showFinishing() {
-            mutableState.value = SignInUi.Finishing(provider.id, provider.displayName)
+            mutableState.value = SignInState.Finishing(provider)
         }
 
         private fun succeed(now: SignInProgress) {
             id = null
             val name = now.accountName ?: provider.displayName
-            mutableState.value = SignInUi.Success(provider.id, provider.displayName, name)
+            mutableState.value = SignInState.Success(provider, name)
         }
 
-        fun fail(error: String) {
+        fun fail(error: SignInError) {
             endOnHub()
-            mutableState.value = SignInUi.Failed(provider.id, provider.displayName, error)
+            mutableState.value = SignInState.Failed(provider, error)
         }
 
         fun endOnHub() {
@@ -295,8 +307,7 @@ internal class HubSignIn(
         class Pasted(val text: String) : Arrival
     }
 
-    /** @property error as in [SignInUi.Failed]. */
-    private class Stopped(val error: String) : Exception(error)
+    private class Stopped(val error: SignInError) : Exception(error.name)
 
     private companion object {
         const val TRIES = 5
@@ -312,14 +323,14 @@ private suspend fun Deferred<BrowserReturn>.finish(answer: SignInProgress) {
     }
 }
 
-internal fun SignInProblem?.toError(): String =
+internal fun SignInProblem?.toError(): SignInError =
     when (this) {
-        SignInProblem.Denied -> "denied"
+        SignInProblem.Denied -> SignInError.Denied
         SignInProblem.TooLate,
-        SignInProblem.Gone -> "expired"
-        SignInProblem.OtherAccount -> "differentAccount"
-        SignInProblem.Network -> "hubNetwork"
-        SignInProblem.UnsafePage -> "unsafePage"
-        SignInProblem.NotSaved -> "notSaved"
-        else -> "unknown"
+        SignInProblem.Gone -> SignInError.Expired
+        SignInProblem.OtherAccount -> SignInError.DifferentAccount
+        SignInProblem.Network -> SignInError.HubOffline
+        SignInProblem.UnsafePage -> SignInError.UnsafePage
+        SignInProblem.NotSaved -> SignInError.NotSaved
+        else -> SignInError.Unknown
     }

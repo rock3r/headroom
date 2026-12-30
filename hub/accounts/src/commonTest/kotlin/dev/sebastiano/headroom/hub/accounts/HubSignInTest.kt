@@ -1,9 +1,8 @@
-package dev.sebastiano.headroom.shared
+package dev.sebastiano.headroom.hub.accounts
 
 import dev.sebastiano.headroom.auth.AuthException
 import dev.sebastiano.headroom.auth.BrowserReceiver
 import dev.sebastiano.headroom.auth.BrowserReturn
-import dev.sebastiano.headroom.hub.accounts.LinkedServiceOnHub
 import dev.sebastiano.headroom.hub.client.HubAnswer
 import dev.sebastiano.headroom.hub.client.HubSignInRequest
 import dev.sebastiano.headroom.hub.protocol.SignInAccount
@@ -13,6 +12,10 @@ import dev.sebastiano.headroom.hub.protocol.SignInProgress
 import dev.sebastiano.headroom.hub.protocol.SignInRequest
 import dev.sebastiano.headroom.hub.protocol.SignInStage
 import dev.sebastiano.headroom.model.Provider
+import dev.sebastiano.headroom.signin.ApiKeyRejection
+import dev.sebastiano.headroom.signin.KnownAccount
+import dev.sebastiano.headroom.signin.SignInError
+import dev.sebastiano.headroom.signin.SignInState
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -53,13 +56,13 @@ class HubSignInTest {
         signIn.start(Provider.Claude, "a")
         assertEquals("starting", signIn.step())
         runCurrent()
-        val shown = assertIs<SignInUi.Browser>(signIn.state.value)
+        val shown = assertIs<SignInState.Browser>(signIn.state.value)
         assertEquals(PAGE, shown.authorizationUrl)
         assertFalse(shown.codeRejected)
 
         steps.comeBack()
         runCurrent()
-        assertEquals(SignInUi.Success("claude", "Claude", "Work"), signIn.state.value)
+        assertEquals(SignInState.Success(Provider.Claude, "Work"), signIn.state.value)
         assertEquals("app", steps.page)
         val start = HubSignInRequest.Start(SignInRequest("claude", "a", PORT))
         assertEquals(listOf(start, HubSignInRequest.Prove("s", ADDRESS)), requests)
@@ -71,7 +74,7 @@ class HubSignInTest {
         val signIn = signIn(browser.copy(url = "https://example.com"))
         signIn.start(Provider.Claude, null)
         advanceTimeBy(1.minutes)
-        assertEquals("unsafePage", signIn.error())
+        assertEquals(SignInError.UnsafePage, signIn.error())
         assertEquals(HubSignInRequest.End("s"), requests.last())
         assertTrue(steps.isClosed)
 
@@ -79,7 +82,7 @@ class HubSignInTest {
         val other = signIn(code)
         other.start(Provider.Copilot, null)
         advanceTimeBy(1.minutes)
-        assertEquals("unsafePage", other.error())
+        assertEquals(SignInError.UnsafePage, other.error())
     }
 
     @Test
@@ -87,10 +90,10 @@ class HubSignInTest {
         val signIn = signIn(browser, browser.copy(problem = SignInProblem.WrongText), done)
         signIn.start(Provider.Claude, null)
         runCurrent()
-        signIn.submit(" nonsense ")
+        signIn.submitCode(" nonsense ")
         runCurrent()
         assertEquals(HubSignInRequest.Prove("s", "nonsense"), requests.last())
-        assertTrue(assertIs<SignInUi.Browser>(signIn.state.value).codeRejected)
+        assertTrue(assertIs<SignInState.Browser>(signIn.state.value).codeRejected)
         steps.comeBack()
         runCurrent()
         assertEquals("success", signIn.step())
@@ -103,7 +106,7 @@ class HubSignInTest {
         runCurrent()
         answers += HubAnswer.Ok(done)
         whileAsking = { steps.comeBack() }
-        signIn.submit("the right code")
+        signIn.submitCode("the right code")
         runCurrent()
         assertEquals("success", signIn.step())
         assertEquals("app", steps.page)
@@ -116,7 +119,7 @@ class HubSignInTest {
         answers += HubAnswer.Ok(null)
         signIn.start(Provider.Claude, "gone")
         runCurrent()
-        assertEquals("unknown", signIn.error())
+        assertEquals(SignInError.Unknown, signIn.error())
         assertTrue(steps.isClosed)
     }
 
@@ -129,7 +132,7 @@ class HubSignInTest {
         runCurrent()
         steps.comeBack()
         runCurrent()
-        assertEquals("differentAccount", signIn.error())
+        assertEquals(SignInError.DifferentAccount, signIn.error())
         assertEquals("failure", steps.page)
     }
 
@@ -163,14 +166,14 @@ class HubSignInTest {
         val away = signIn()
         away.start(Provider.Claude, null)
         advanceTimeBy(1.minutes)
-        assertEquals("hub", away.error())
+        assertEquals(SignInError.HubAway, away.error())
 
         val hubIsOffline = signIn(browser, *Array(9) { network })
         hubIsOffline.start(Provider.Claude, null)
         runCurrent()
         steps.comeBack()
         advanceTimeBy(1.minutes)
-        assertEquals("hubNetwork", hubIsOffline.error())
+        assertEquals(SignInError.HubOffline, hubIsOffline.error())
     }
 
     @Test
@@ -181,7 +184,7 @@ class HubSignInTest {
         val signIn = signIn(code, code, code.copy(stage = SignInStage.Working), done)
         signIn.start(Provider.Copilot, null)
         runCurrent()
-        assertEquals("A-1", assertIs<SignInUi.DeviceCode>(signIn.state.value).userCode)
+        assertEquals("A-1", assertIs<SignInState.DeviceCode>(signIn.state.value).userCode)
         assertEquals(0, steps.timesInFront)
         advanceTimeBy(1.minutes)
         assertEquals("success", signIn.step())
@@ -203,17 +206,20 @@ class HubSignInTest {
         val signIn = signIn(key, key.copy(problem = SignInProblem.KeyRefused), same, done)
         signIn.start(Provider.ZAi, null)
         runCurrent()
-        assertFalse(assertIs<SignInUi.ApiKey>(signIn.state.value).keyRejected)
-        signIn.submit("wrong")
+        assertFalse(assertIs<SignInState.ApiKey>(signIn.state.value).keyRejected)
+        signIn.submitApiKey("wrong")
         runCurrent()
-        assertEquals("unauthorized", assertIs<SignInUi.ApiKey>(signIn.state.value).rejection)
-        signIn.submit("right")
+        assertEquals(
+            ApiKeyRejection.Unauthorized,
+            assertIs<SignInState.ApiKey>(signIn.state.value).rejection,
+        )
+        signIn.submitApiKey("right")
         runCurrent()
-        val shown = assertIs<SignInUi.SameAccount>(signIn.state.value)
-        assertEquals(listOf(SignInUi.KnownAccount("a", "Work")), shown.accounts)
-        signIn.submit("not now")
+        val shown = assertIs<SignInState.SameAccount>(signIn.state.value)
+        assertEquals(listOf(KnownAccount("a", "Work")), shown.accounts)
+        signIn.submitCode("not now")
         val choice = SignInChoice(isSure = false)
-        signIn.choose(choice)
+        signIn.answerSameAccount(null, isSure = false)
         runCurrent()
         assertEquals("success", signIn.step())
         assertEquals(HubSignInRequest.Choose("s", choice), requests.last())
@@ -226,7 +232,7 @@ class HubSignInTest {
         runCurrent()
         signIn.cancel()
         runCurrent()
-        assertEquals(SignInUi.Idle, signIn.state.value)
+        assertEquals(SignInState.Idle, signIn.state.value)
         assertTrue(steps.isClosed)
         assertEquals(HubSignInRequest.End("s"), requests.last())
     }
@@ -255,7 +261,7 @@ class HubSignInTest {
         runCurrent()
         steps.comeBack()
         runCurrent()
-        assertEquals("expired", signIn.error())
+        assertEquals(SignInError.Expired, signIn.error())
         signIn.retry()
         runCurrent()
         assertEquals("browser", signIn.step())
@@ -276,7 +282,7 @@ class HubSignInTest {
 
     private fun HubSignIn.step() = state.value::class.simpleName?.lowercase()
 
-    private fun HubSignIn.error() = assertIs<SignInUi.Failed>(state.value).error
+    private fun HubSignIn.error() = assertIs<SignInState.Failed>(state.value).error
 }
 
 private const val PAGE = "https://claude.com/authorize"

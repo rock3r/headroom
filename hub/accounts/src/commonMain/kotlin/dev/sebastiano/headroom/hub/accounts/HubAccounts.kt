@@ -49,6 +49,10 @@ public class HubAccounts(private val live: HubLive, scope: CoroutineScope) : Acc
     internal val isLive: Boolean
         get() = live.view.value?.isLive == true
 
+    /** Who does a sign-in that the user starts on this device. */
+    public val signInPlace: SignInPlace
+        get() = signInPlace(live.view.value)
+
     override val accounts: StateFlow<List<AccountState>> =
         live.view
             .map(::accountsOf)

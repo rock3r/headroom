@@ -150,7 +150,8 @@ On an Android phone:
 3. Check the address and select **Connect**. Android 17 asks if Headroom may find and connect to nearby devices. Allow it, because your hub is one of them.
 4. Type the number that the dashboard shows.
 
-While the phone has a hub, you cannot sign in to accounts on the phone. Use the Mac app for that. The phone's own accounts stay on the phone, and come back when you leave the hub.
+While the phone has a hub, a sign-in on the phone adds the account to the hub, for all your devices. A device that you made read-only in the hub's dashboard cannot do this.
+The phone's own accounts stay on the phone, and come back when you leave the hub.
 
 You can move the accounts of your Mac to the hub. They then leave the Mac, and the hub is the only one that uses their sign-ins and resets.
 After a move, the hub and the Mac ask you once to check the spare resets of these accounts. Select **Check now** and confirm the list. Until then, the hub uses none of them by itself.

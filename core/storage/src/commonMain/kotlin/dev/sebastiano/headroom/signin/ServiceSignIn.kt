@@ -39,6 +39,9 @@ public sealed interface ServiceSignInState {
         val opened: Int = 1,
     ) : ServiceSignInState
 
+    /** The hub has the sign-in, and the app waits for the numbers that it brings. */
+    public data class Reading(override val accountId: String) : ServiceSignInState
+
     /** The user signed in. The tokens are stored and the account's quotas read again. */
     public data class Done(override val accountId: String) : ServiceSignInState
 
@@ -56,6 +59,23 @@ public sealed interface ServiceSignInState {
          */
         val expectedAccount: String? = null,
     ) : ServiceSignInState
+}
+
+/** A second sign-in that an account's data needs, one at a time. */
+public interface LinkedSignIn {
+    public val state: StateFlow<ServiceSignInState>
+
+    /** Readies the page of [accountId], so that [start] opens it at once. */
+    public fun prepare(accountId: String) {}
+
+    /** Forgets the page that [prepare] readied for [accountId]. */
+    public fun forgetPrepared(accountId: String) {}
+
+    /** Starts the sign-in of an account, or opens its page again. */
+    public fun start(accountId: String)
+
+    /** Stops the sign-in and forgets it. */
+    public fun cancel()
 }
 
 /**
@@ -83,9 +103,9 @@ public class ServiceSignIn(
     /** Why the user cannot sign in right now, or null. Nothing is started or readied then. */
     private val refusal: () -> SignInError? = { null },
     private val log: (String) -> Unit = {},
-) {
+) : LinkedSignIn {
     private val mutableState = MutableStateFlow<ServiceSignInState>(ServiceSignInState.Idle)
-    public val state: StateFlow<ServiceSignInState> = mutableState.asStateFlow()
+    override val state: StateFlow<ServiceSignInState> = mutableState.asStateFlow()
 
     private var job: Job? = null
 
@@ -97,7 +117,7 @@ public class ServiceSignIn(
      * once instead of waiting for the round trip that makes it. A sign-in already running for the
      * account is left alone; a failed prepare is tried again on the tap.
      */
-    public fun prepare(accountId: String) {
+    override fun prepare(accountId: String) {
         if (refusal() != null) return
         val current = mutableState.value
         val running =
@@ -115,7 +135,7 @@ public class ServiceSignIn(
      * Forgets the page [prepare] readied for [accountId], when whoever asked for it is gone. A
      * readied page expires a few minutes after it is made, so it must not be kept for later.
      */
-    public fun forgetPrepared(accountId: String) {
+    override fun forgetPrepared(accountId: String) {
         val ready = prepared
         if (ready?.first != accountId) return
         ready.second.cancel()
@@ -141,7 +161,7 @@ public class ServiceSignIn(
      * a new flow would leave the user on a page whose sign-in the app no longer watches. A sign-in
      * for another account stops.
      */
-    public fun start(accountId: String) {
+    override fun start(accountId: String) {
         refusal()?.let {
             job?.cancel()
             mutableState.value = ServiceSignInState.Failed(accountId, it)
@@ -194,7 +214,7 @@ public class ServiceSignIn(
     }
 
     /** Stops the sign-in and forgets it. */
-    public fun cancel() {
+    override fun cancel() {
         job?.cancel()
         job = null
         prepared?.second?.cancel()

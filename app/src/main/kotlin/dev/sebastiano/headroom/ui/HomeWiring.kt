@@ -12,7 +12,7 @@ import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.sebastiano.headroom.AppGraph
 import dev.sebastiano.headroom.R
-import dev.sebastiano.headroom.signin.ServiceSignIn
+import dev.sebastiano.headroom.signin.LinkedSignIn
 import dev.sebastiano.headroom.signin.ServiceSignInState
 import dev.sebastiano.headroom.signin.signInTabIntent
 import dev.sebastiano.headroom.ui.components.CursorConnect
@@ -52,7 +52,7 @@ internal fun rememberCursorConnect(
  * the app back in front of the tab, which goes away with it.
  */
 @Composable
-internal fun OpenSignInPage(signIn: ServiceSignIn?) {
+internal fun OpenSignInPage(signIn: LinkedSignIn?) {
     if (signIn == null) return
     val context = LocalContext.current
     val state by signIn.state.collectAsStateWithLifecycle()

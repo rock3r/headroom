@@ -45,6 +45,7 @@ import dev.sebastiano.headroom.signin.SignInError
 import dev.sebastiano.headroom.signin.SignInState
 import dev.sebastiano.headroom.ui.components.apiKeyConsoleName
 import dev.sebastiano.headroom.ui.components.apiKeyProviderShortName
+import dev.sebastiano.headroom.ui.components.text
 
 const val SIGN_IN_CODE_FIELD_TAG: String = "sign-in-code"
 const val SIGN_IN_KEY_FIELD_TAG: String = "sign-in-key"
@@ -53,10 +54,15 @@ const val SIGN_IN_USER_CODE_TAG: String = "sign-in-user-code"
 /**
  * Renders one sign-in step from the [SignInState] the controller publishes. With [again], the
  * sign-in is for that existing account: the title says "again", and a line says which account to
- * sign in as.
+ * sign in as. With [isOnHub], the hub keeps what the user types.
  */
 @Composable
-internal fun SignInFlow(state: SignInState, actions: AccountsActions, again: AccountRow? = null) {
+internal fun SignInFlow(
+    state: SignInState,
+    actions: AccountsActions,
+    again: AccountRow? = null,
+    isOnHub: Boolean = false,
+) {
     val provider =
         when (state) {
             is SignInState.Starting -> state.provider
@@ -64,6 +70,7 @@ internal fun SignInFlow(state: SignInState, actions: AccountsActions, again: Acc
             is SignInState.DeviceCode -> state.provider
             is SignInState.ApiKey -> state.provider
             is SignInState.Finishing -> state.provider
+            is SignInState.SameAccount -> state.provider
             is SignInState.Success -> state.provider
             is SignInState.Failed -> state.provider
             SignInState.Idle -> return
@@ -96,8 +103,9 @@ internal fun SignInFlow(state: SignInState, actions: AccountsActions, again: Acc
                     is SignInState.Starting -> Waiting(stringResource(R.string.signin_starting))
                     is SignInState.Browser -> BrowserStep(state, actions)
                     is SignInState.DeviceCode -> DeviceCodeStep(state, actions)
-                    is SignInState.ApiKey -> ApiKeyStep(state, actions)
+                    is SignInState.ApiKey -> ApiKeyStep(state, actions, isOnHub)
                     is SignInState.Finishing -> FinishingStep(state)
+                    is SignInState.SameAccount -> SameAccountStep(state, actions)
                     is SignInState.Success -> SuccessStep(state, actions)
                     is SignInState.Failed -> FailedStep(state, actions, again)
                     SignInState.Idle -> Unit
@@ -203,9 +211,12 @@ private fun DeviceCodeStep(state: SignInState.DeviceCode, actions: AccountsActio
 }
 
 @Composable
-private fun ApiKeyStep(state: SignInState.ApiKey, actions: AccountsActions) {
+private fun ApiKeyStep(state: SignInState.ApiKey, actions: AccountsActions, isOnHub: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(stringResource(R.string.signin_key_body), style = MaterialTheme.typography.bodyLarge)
+        Text(
+            stringResource(if (isOnHub) R.string.signin_key_body_hub else R.string.signin_key_body),
+            style = MaterialTheme.typography.bodyLarge,
+        )
         var key by remember { mutableStateOf("") }
         OutlinedTextField(
             value = key,
@@ -241,6 +252,8 @@ private fun apiKeyErrorText(state: SignInState.ApiKey): String =
             )
         ApiKeyRejection.Unauthorized ->
             stringResource(R.string.signin_key_unauthorized, state.provider.displayName)
+        ApiKeyRejection.NoQuota ->
+            stringResource(R.string.signin_key_no_quota, state.provider.displayName)
         ApiKeyRejection.Malformed,
         null -> stringResource(R.string.signin_key_rejected)
     }
@@ -307,16 +320,12 @@ private fun FailedStep(state: SignInState.Failed, actions: AccountsActions, agai
         Text(
             text =
                 when (state.error) {
-                    SignInError.Denied -> stringResource(R.string.signin_error_denied)
-                    SignInError.Expired -> stringResource(R.string.signin_error_expired)
-                    SignInError.Network -> stringResource(R.string.signin_error_network)
                     SignInError.DifferentAccount ->
                         stringResource(
                             R.string.signin_error_different_account,
                             again?.label ?: state.provider.displayName,
                         )
-                    SignInError.OnHub -> stringResource(R.string.signin_error_on_hub)
-                    SignInError.Unknown -> stringResource(R.string.signin_error_unknown)
+                    else -> stringResource(state.error.text())
                 },
             style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },

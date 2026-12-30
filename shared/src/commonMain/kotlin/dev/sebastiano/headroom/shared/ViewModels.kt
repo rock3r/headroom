@@ -25,6 +25,7 @@ import dev.sebastiano.headroom.model.holdsNone
 import dev.sebastiano.headroom.model.logo
 import dev.sebastiano.headroom.model.notes
 import dev.sebastiano.headroom.model.showsSummary
+import dev.sebastiano.headroom.signin.SignInError
 import dev.sebastiano.headroom.signin.SignInKind
 import dev.sebastiano.headroom.signin.SignInState
 import kotlin.time.Duration.Companion.seconds
@@ -360,6 +361,14 @@ public sealed interface SignInUi {
         SignInUi
 }
 
+/** As in [SignInUi.Failed] and [ServiceSignInUi.Failed]. */
+internal fun SignInError.uiId(): String =
+    when (this) {
+        SignInError.HubAway -> "hub"
+        SignInError.HubOffline -> "hubNetwork"
+        else -> id()
+    }
+
 /** Maps the model to what the iOS app shows. */
 internal object UiMapping {
     fun overview(
@@ -637,13 +646,19 @@ internal object UiMapping {
                 )
             is SignInState.Finishing ->
                 SignInUi.Finishing(state.provider.id, state.provider.displayName)
+            is SignInState.SameAccount ->
+                SignInUi.SameAccount(
+                    state.provider.id,
+                    state.provider.displayName,
+                    state.accounts.map { SignInUi.KnownAccount(it.id, it.name) },
+                )
             is SignInState.Success ->
                 SignInUi.Success(state.provider.id, state.provider.displayName, state.accountLabel)
             is SignInState.Failed ->
                 SignInUi.Failed(
                     state.provider.id,
                     state.provider.displayName,
-                    state.error.id(),
+                    state.error.uiId(),
                 )
         }
 

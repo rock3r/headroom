@@ -503,9 +503,16 @@ The Android app shares the pairing, the live state and the resets with the Mac a
 - In the background, the normal sync reads the hub's state once. It does not ask the hub to contact the providers.
 - The device token is encrypted with a key of the Android Keystore, in a file that no backup contains. A new phone must pair again.
 
+### Sign-ins
+
+- While the phone has a hub, a sign-in on the phone runs on the hub. The hub asks the provider and keeps the tokens. The phone opens the provider's page in its browser and sends the hub the address that the browser returns to.
+- The Mac app and the Android app use the same code for this, in `:hub:accounts`.
+- The phone sends each step in a request of its own. So a sign-in goes on while the browser covers the app, when the phone does not follow the live state.
+- Some providers do not say which account signed in. Then the app asks the user if it is one of the hub's accounts, as on the Mac.
+- A hub that does not offer `addAccount` to the device gets no sign-in. The app says so, and nothing is saved on the phone.
+
 ### Limits of the first version
 
-- **Sign-ins:** while the phone has a hub, no sign-in starts on the phone. Such an account would belong to the phone, and nobody would see it. The app says to use the Mac.
 - **Moving accounts:** the phone cannot move its own accounts to the hub yet. They wait on the phone until it leaves the hub.
 - **Resets:** the Android app never uses a reset by itself, with or without a hub. So the accounts that wait on the phone do not compete with the hub.
 

@@ -30,7 +30,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.sebastiano.headroom.R
 import dev.sebastiano.headroom.designsystem.HeadroomIcons
 import dev.sebastiano.headroom.model.CursorPrompt
-import dev.sebastiano.headroom.signin.ServiceSignIn
+import dev.sebastiano.headroom.signin.LinkedSignIn
 import dev.sebastiano.headroom.signin.ServiceSignInState
 import dev.sebastiano.headroom.signin.SignInError
 import dev.sebastiano.headroom.ui.home.AccountSummary
@@ -50,7 +50,7 @@ const val CURSOR_PROMPT_BANNER_TAG: String = "cursor-prompt-banner"
  */
 @Stable
 class CursorConnect(
-    private val signIn: ServiceSignIn?,
+    private val signIn: LinkedSignIn?,
     private val onDismiss: (accountId: String) -> Unit,
     private val onRetry: () -> Unit = {},
 ) {
@@ -95,11 +95,7 @@ fun CursorPromptRow(
     val mine = state.takeIf { it.accountId == summary.id }
     // The card's prompt is the nudge the user can dismiss; the detail banner is not. A sign-in
     // already running stays visible, so dismissing it does not hide the only sign of progress.
-    if (
-        summary.cursorPromptDismissed &&
-            mine !is ServiceSignInState.Starting &&
-            mine !is ServiceSignInState.Waiting
-    ) {
+    if (summary.cursorPromptDismissed && !mine.isRunning) {
         return
     }
     CursorPromptSurface(
@@ -158,7 +154,7 @@ private fun CursorPromptSurface(
     onDismiss: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
-    val running = state is ServiceSignInState.Starting || state is ServiceSignInState.Waiting
+    val running = state.isRunning
     val failed = state as? ServiceSignInState.Failed
     val container =
         if (prompt == CursorPrompt.ReadFailed || failed != null)
@@ -201,6 +197,8 @@ private fun CursorPromptSurface(
                 Text(
                     text =
                         when {
+                            state is ServiceSignInState.Reading ->
+                                stringResource(R.string.signin_hub_reading)
                             running -> waiting
                             // A sign-in that failed says so: the button below starts it again.
                             failed != null -> signInFailure(failed)
@@ -276,9 +274,6 @@ private fun cursorAction(prompt: CursorPrompt): Int =
 @ReadOnlyComposable
 private fun signInFailure(failed: ServiceSignInState.Failed): String =
     when (failed.error) {
-        SignInError.Denied -> stringResource(R.string.signin_error_denied)
-        SignInError.Expired -> stringResource(R.string.signin_error_expired)
-        SignInError.Network -> stringResource(R.string.signin_error_network)
         SignInError.DifferentAccount -> {
             val other = failed.otherAccount
             val expected = failed.expectedAccount
@@ -295,8 +290,7 @@ private fun signInFailure(failed: ServiceSignInState.Failed): String =
                     stringResource(R.string.redeem_sign_in_different_account, CURSOR_SERVICE_NAME)
             }
         }
-        SignInError.OnHub -> stringResource(R.string.signin_error_on_hub)
-        SignInError.Unknown -> stringResource(R.string.signin_error_unknown)
+        else -> stringResource(failed.error.text())
     }
 
 private const val CURSOR_SERVICE_NAME = "Cursor"
