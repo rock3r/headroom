@@ -257,7 +257,7 @@ class DetailTest {
             .onNodeWithTag(alertSwitchTag("demo-copilot", "premium_interactions"))
             .performScrollTo()
             .assertIsOff()
-        rule.onNodeWithText("Monthly windows are off by default").assertExists()
+        rule.onNodeWithText("Off by default for monthly limits").assertExists()
     }
 
     @Test

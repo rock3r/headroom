@@ -64,11 +64,11 @@ class AccountsTest {
         rule.onNodeWithText("Open the sign-in page").assertIsDisplayed()
         rule.onNodeWithText("Waiting for the browser").assertIsDisplayed()
 
-        rule.onNodeWithText("Continue").performClick()
+        rule.onNodeWithText("Sign in").performClick()
         rule.onNodeWithText("That code did not work", substring = true).assertIsDisplayed()
 
         rule.onNodeWithTag(SIGN_IN_CODE_FIELD_TAG).performTextInput("abc#def")
-        rule.onNodeWithText("Continue").performClick()
+        rule.onNodeWithText("Sign in").performClick()
         rule.onNodeWithText("Signed in as sam@example.com").assertIsDisplayed()
 
         rule.onNodeWithText("Done").performClick()
@@ -104,7 +104,7 @@ class AccountsTest {
         signIn.rejectApiKey(ApiKeyRejection.Expired)
         rule
             .onNodeWithText(
-                "OpenCode says this key has expired — create a new one in the OpenCode Console",
+                "OpenCode says this key has expired. Create a new one in the OpenCode Console",
                 substring = true,
             )
             .assertIsDisplayed()

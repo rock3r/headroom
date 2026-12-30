@@ -129,7 +129,7 @@ private fun FlowContent.proofForm(
             attributes["autocapitalize"] = "none"
             attributes["spellcheck"] = "false"
         }
-        submit(if (signIn.accountId == null) "Add account" else "Sign in", "Signing in")
+        submit(if (signIn.accountId == null) "Add account" else "Sign in", "Signing in…")
     }
 
 private fun MAIN.compare(signIn: ProviderSignIn, step: SignInStep.Compare) {
@@ -152,7 +152,9 @@ private fun MAIN.compare(signIn: ProviderSignIn, step: SignInStep.Compare) {
         step.accounts.forEach { answer("It is the same as ${it.name}", it.id) }
         answer("I am not sure", DashboardAccounts.UNSURE)
     }
-    p("hint") { +"If you are not sure, the hub shows the account, but will use no resets for it." }
+    p("hint") {
+        +"If you are not sure, the hub shows the account, but uses no spare resets for it."
+    }
 }
 
 private fun MAIN.failed(signIn: ProviderSignIn, step: SignInStep.Failed) {
@@ -179,7 +181,7 @@ internal fun SignInTrouble.text(signIn: ProviderSignIn): String {
             "This is not from the page that you opened here. Copy all of the text again."
         SignInProblem.NotAKey -> "An API key cannot contain spaces."
         SignInProblem.KeyRefused -> "$name refused this key."
-        SignInProblem.NoQuota -> "$name did not give the quota for this key."
+        SignInProblem.NoQuota -> "$name did not give the limits for this key."
         SignInProblem.Network -> "The hub cannot reach $name. Try again."
         SignInProblem.TooLate -> "Nobody finished the sign-in at $name in time."
         SignInProblem.Denied -> "$name did not allow the sign-in."

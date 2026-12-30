@@ -20,7 +20,7 @@ struct BrowserStep: View {
                 TextField("Code", text: $code)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
-                Button("Continue", action: submit)
+                Button("Sign in", action: submit)
                     .disabled(code.trimmingCharacters(in: .whitespaces).isEmpty)
             } header: {
                 Text("Or paste the code from the page")

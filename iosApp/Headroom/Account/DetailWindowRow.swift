@@ -20,7 +20,7 @@ struct DetailWindowRow: View {
                         .labelStyle(.iconOnly)
                         .buttonStyle(.borderless)
                         .popover(isPresented: $explaining) {
-                            Text("This is a new quota we don't recognise yet. Headroom shows it for your information, but doesn't know what it's for.")
+                            Text("Headroom does not know this quota yet, so it cannot say what it is for.")
                                 .padding()
                                 .frame(idealWidth: 280)
                                 .presentationCompactAdaptation(.popover)

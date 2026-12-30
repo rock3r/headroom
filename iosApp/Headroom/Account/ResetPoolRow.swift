@@ -35,7 +35,7 @@ struct ResetPoolRow: View {
     private var countDescription: String {
         guard let total = pool.total?.intValue else { return count }
         return total == 1
-            ? String(localized: "\(pool.available) of 1 reset left")
-            : String(localized: "\(pool.available) of \(total) resets left")
+            ? String(localized: "\(pool.available) of 1 spare reset left")
+            : String(localized: "\(pool.available) of \(total) spare resets left")
     }
 }

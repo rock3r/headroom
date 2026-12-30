@@ -40,7 +40,7 @@ struct FormatsTests {
         )
         #expect(
             Texts.apiKeyRejection(providerId: "opencode-go", providerName: "OpenCode Go", rejection: "expired")
-                == "OpenCode says this key has expired — create a new one in the OpenCode Console."
+                == "OpenCode says this key has expired. Create a new one in the OpenCode Console."
         )
         #expect(
             Texts.apiKeyRejection(providerId: "opencode-go", providerName: "OpenCode Go", rejection: "unauthorized")

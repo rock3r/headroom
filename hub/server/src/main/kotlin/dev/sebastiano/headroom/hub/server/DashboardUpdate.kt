@@ -81,7 +81,7 @@ internal fun FlowContent.updateNews(status: UpdateStatus) {
     div("notice calm") {
         +"$news "
         a(href = DashboardUpdate.PATH) {
-            +(if (status.step == HubUpdateState.Idle) "Update the hub" else "See more")
+            +(if (status.step == HubUpdateState.Idle) "Update the hub" else "See details")
         }
     }
 }
@@ -148,8 +148,8 @@ private fun MAIN.offer(current: HubVersion, newer: HubVersion, problem: String?)
 
 private fun MAIN.upToDate(current: HubVersion, status: UpdateStatus, age: String?) {
     p("evidence") {
-        if (age != null) +"Version ${current.name} is the newest one. The hub looked $age."
-        else +"The hub has not looked for a new version yet."
+        if (age != null) +"Version ${current.name} is the newest one. The hub checked $age."
+        else +"The hub has not checked for a new version yet."
     }
     status.message?.let { notice(it) }
     if (status.couldNotLook) {
@@ -159,7 +159,7 @@ private fun MAIN.upToDate(current: HubVersion, status: UpdateStatus, age: String
         // Quiet, because nothing is left to do.
         button(type = ButtonType.submit, classes = "secondary") {
             attributes["data-busy"] = "Looking…"
-            +(if (age == null) "Look now" else "Look again")
+            +(if (age == null) "Check now" else "Check again")
         }
     }
 }

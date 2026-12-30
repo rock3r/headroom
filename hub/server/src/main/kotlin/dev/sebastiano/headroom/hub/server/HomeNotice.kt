@@ -11,7 +11,7 @@ internal enum class HomeNotice(val key: String, val text: String) {
     AccountRemoved("account-removed", "The account was removed, with its history and sign-in."),
     ResetsChecked(
         "resets-checked",
-        "Thank you. The hub knows now that the spare resets are right.",
+        "The spare resets are confirmed.",
     ),
     SettingsSaved("settings-saved", "The settings were saved."),
     NewPassword("new-password", "The password was changed. All other browsers are signed out."),

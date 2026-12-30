@@ -26,11 +26,6 @@ struct SettingsForm: View {
                 }
             } header: {
                 Text("Display")
-            } footer: {
-                Text(settings.quotaDisplay == "left"
-                    ? "Numbers, rings and bars show how much of each limit you have left."
-                    : "Numbers, rings and bars show how much of each limit you have used.")
-                    .alloFont(.footnote)
             }
             Section("Appearance") {
                 NavigationLink {
@@ -59,8 +54,8 @@ struct SettingsForm: View {
             }
             DelightsSettings(settings: settings)
             Section("Resets") {
-                switchRow("resetExpiryReminders", "Remind me before a reset expires", settings.resetExpiryReminders,
-                          body: "A notification about a day before a reset you can use expires. At most one a day, for every reset that expires soon.")
+                switchRow("resetExpiryReminders", "Remind me before a spare reset expires", settings.resetExpiryReminders,
+                          body: "About a day before, and at most once a day.")
             }
             Section {
                 Picker("Update", selection: binding(settings.syncFrequency) { settingsApi.setSyncFrequency(id: $0) }) {
@@ -74,12 +69,12 @@ struct SettingsForm: View {
             } header: {
                 Text("Background updates")
             } footer: {
-                Text("iOS decides when background updates run, no sooner than this. Reset alerts arrive on time whatever you choose here.")
+                Text("iOS decides when background updates run, no sooner than this. Reset alerts do not depend on this.")
                     .alloFont(.footnote)
             }
             Section("Usage history") {
                 switchRow("keepLongHistory", "Keep long-term history", settings.keepLongHistory,
-                          body: "Keeps a year of usage for the charts, in less detail as it gets older. Turn off to keep only the last 60 days.")
+                          body: "Keeps a year of usage for the charts, in less detail as it gets older. If you turn this off, Headroom deletes usage that is older than 60 days.")
             }
             WidgetsSettings()
             Section {
@@ -111,12 +106,7 @@ struct SettingsForm: View {
                 NavigationLink {
                     LicencesView()
                 } label: {
-                    VStack(alignment: .leading) {
-                        Text("Open-source licences")
-                        Text("The libraries Headroom is built with")
-                            .alloFont(.footnote)
-                            .foregroundStyle(.secondary)
-                    }
+                    Text("Open-source licences")
                 }
                 Text("Version \(Self.version)")
                     .foregroundStyle(.secondary)

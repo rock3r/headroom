@@ -17,7 +17,7 @@ final class ScreensTests: XCTestCase {
         app.tabBars.buttons["Resets"].tap()
 
         XCTAssertTrue(app.staticTexts["Upcoming"].appears())
-        XCTAssertTrue(scrollTo(app.staticTexts["Used when each window reset"]))
+        XCTAssertTrue(scrollTo(app.staticTexts["Used when each limit reset"]))
     }
 
     func testUpcomingResetsShowCadenceBeforeOptionalWindowName() {

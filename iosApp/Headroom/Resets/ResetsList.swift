@@ -20,8 +20,8 @@ struct ResetsList: View {
 
     private var alertSummary: Text {
         Text(tab.alertWindows == 1
-             ? "Alerts are on for \(tab.alertsOn) of 1 window"
-             : "Alerts are on for \(tab.alertsOn) of \(tab.alertWindows) windows")
+             ? "Alerts are on for \(tab.alertsOn) of 1 limit"
+             : "Alerts are on for \(tab.alertsOn) of \(tab.alertWindows) limits")
     }
 
     private var list: some View {
@@ -39,7 +39,7 @@ struct ResetsList: View {
                             onUse: { onUse(account) }, onAsk: { onAsk(account) })
                     }
                 } header: {
-                    Text("Available resets").sectionTitle()
+                    Text("Spare resets").sectionTitle()
                 }
                 .listRowBackground(palette.hero)
             }
@@ -62,7 +62,7 @@ struct ResetsList: View {
                         ResetHistoryRow(history: history, showsLeft: model.showsLeft)
                     }
                 } header: {
-                    Text(model.showsLeft ? "Left when each window reset" : "Used when each window reset")
+                    Text(model.showsLeft ? "Left when each limit reset" : "Used when each limit reset")
                         .sectionTitle()
                 } footer: {
                     ResetHistoryLegend(showsLeft: model.showsLeft)

@@ -35,7 +35,7 @@ Rings place it outside the bottom-right edge to separate it from the arc endpoin
 Bars place it on the avatar's bottom-right corner. Shape widgets omit the counter.
 
 Widgets and the app use `ResetAvailability.availableNow` for the count.
-Widgets hide the counter for zero resets or expired sign-ins. Screen readers announce text such as "2 resets available now."
+Widgets hide the counter for zero resets or expired sign-ins. Screen readers announce text such as "2 spare resets available now."
 `docs/screenshots/widgets/widget-resets-*.png` contains the widget images.
 
 ## Endpoints
@@ -107,7 +107,7 @@ Claude grant redemption passed a real-account check. Claude has not published th
   A grant with `use_requires_limit: true` and false `usable_now` displays "At a limit only", disables confirmation and explains why.
   At a limit, `clears` must include the exhausted limit. Headroom relies on server `usable_now` to check that condition.
   Other unusable grants or future `starts_at` values display "Not yet" (`NotUsableYet`). Confirmation stays disabled with an explanation.
-- `use_requires_limit: false` allows redemption at any time. Confirmation warns that redemption cannot be undone.
+- `use_requires_limit: false` allows redemption at any time. While none of the limits it resets is used up, confirmation warns that what is left of them is lost.
 - Before it sends an attempt, Headroom reads status and saves `resets_left` with the attempt.
   It also reads the profile's organization. If either read fails, Headroom sends nothing.
   A grant missing from status becomes ineligible without sending redemption.
@@ -125,7 +125,7 @@ Claude grant redemption passed a real-account check. Claude has not published th
 ### Z.AI
 
 - `zcode.z.ai` rejects the API key used for usage reads. Reset cards therefore require a separate ZCode sign-in.
-  Without it, the detail card shows "Want to see your resets?" and "Sign in to ZCode".
+  Without it, the detail card shows "Want to see your spare resets?" and "Sign in to ZCode".
   The Resets tab omits the account.
 - Responses use `{code, msg, data}` envelopes. Only numeric `code` 0 reports success.
   Headroom reads the business code before HTTP status because error responses also include envelopes.
@@ -138,7 +138,7 @@ Claude grant redemption passed a real-account check. Claude has not published th
   its card expires, or until the user goes on to another reset.
 - After redemption, `history/read` clears ZCode's shared "unread" flag across the user's plans.
   The request sends no body or target scope. Headroom logs failures without changing the successful redemption result.
-- Only tapping "Ask for a reset card" requests new cards. Headroom never polls this operation because Z.AI rate-limits accounts and ZCode already polls.
+- Only tapping "Ask for a spare reset" requests new cards. Headroom never polls this operation because Z.AI rate-limits accounts and ZCode already polls.
   Each request uses its own `idempotency_key`. Connection failures and business code 2007 allow retry with that key.
   Business code 3301 declines the request and supplies `next_try_at`. HTTP 429 or business code 429 reports excessive requests.
   Headroom delays further requests per ZCode sign-in, following ZCode's rules:
@@ -226,7 +226,7 @@ An open attempt blocks other resets of the same account, also after a restart. T
 | Claude, Grok | No | Yes | The list shows whether the reset is gone. |
 | Z.AI | No | No | Z.AI has no safe repeat and no way to check. |
 
-- "Use another reset" gives up on the open attempt. The next step warns that the last one may have been used.
+- "Use another spare reset" gives up on the open attempt. The next step warns that the last one may have been used.
   Headroom gives up on it only after the user confirms.
 - An open attempt ends by itself when its reset expires. An attempt without an expiry date waits for the user.
 - A "no" to a repeated Codex request does not settle the attempt, as it says nothing about the first request.
@@ -241,9 +241,9 @@ An open attempt blocks other resets of the same account, also after a restart. T
 
 ## Reminders before a reset expires
 
-Headroom posts on "Reset reminders" about a day before an unused reset expires.
-For example, a notification says "Your ChatGPT Codex reset expires tomorrow at 06:18".
-"Remind me before a reset expires" in Settings defaults to on and lets users disable reminders.
+Headroom posts on "Spare reset reminders" about a day before an unused reset expires.
+For example, a notification says "Your ChatGPT Codex spare reset expires tomorrow at 06:18".
+"Remind me before a spare reset expires" in Settings defaults to on and lets users disable reminders.
 
 `ResetReminderPolicy` in `:core:model` applies these rules:
 
@@ -279,7 +279,7 @@ Tapping opens the account with the earliest-expiring reset and scrolls to its Re
 
 ## Reset history
 
-The Stats tab's "Usage limit resets" card shows used and expired resets from stored history.
+The Stats tab's "Spare resets" card shows used and expired resets from stored history.
 
 ### Where it is stored
 

@@ -207,7 +207,7 @@ class RedeemSheetResizeTest {
         open(ScenarioAccounts.zaiAccount(FIXED_NOW), ResetScenarios.zaiPools(FIXED_NOW, 0, 0))
 
         assertResizesSmoothly("no credit to asking") {
-            rule.onNodeWithText("Ask for a reset card").performClick()
+            rule.onNodeWithText("Ask for a spare reset").performClick()
         }
         assertResizesSmoothly("asking to granted") { asked.complete(AskOutcome.Granted("week")) }
     }

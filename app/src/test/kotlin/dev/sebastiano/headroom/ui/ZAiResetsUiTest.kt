@@ -90,8 +90,8 @@ class ZAiResetsUiTest {
         openZAi()
 
         rule.onAllNodes(inCard and hasText("5-hour limit")).assertCountEquals(1)
-        rule.onAllNodes(inCard and hasText("Use a reset")).assertCountEquals(1)
-        rule.onAllNodes(inCard and hasText("Ask for a reset card")).assertCountEquals(1)
+        rule.onAllNodes(inCard and hasText("Use spare reset")).assertCountEquals(1)
+        rule.onAllNodes(inCard and hasText("Ask for a spare reset")).assertCountEquals(1)
     }
 
     @Test
@@ -100,8 +100,8 @@ class ZAiResetsUiTest {
         launch()
         openZAi()
 
-        rule.onAllNodes(inCard and hasText("Ask for a reset card")).assertCountEquals(1)
-        rule.onAllNodes(inCard and hasText("Use a reset")).assertCountEquals(0)
+        rule.onAllNodes(inCard and hasText("Ask for a spare reset")).assertCountEquals(1)
+        rule.onAllNodes(inCard and hasText("Use spare reset")).assertCountEquals(0)
     }
 
     @Test

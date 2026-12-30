@@ -28,7 +28,7 @@ struct SameAccountStep: View {
                 }
             }
             .controlSize(.large)
-            Text("If you are not sure, your hub shows the account, but uses no resets for it.")
+            Text("If you are not sure, your hub shows the account, but uses no spare resets for it.")
                 .font(.callout)
                 .foregroundStyle(.quietInk)
                 .multilineTextAlignment(.center)

@@ -89,9 +89,9 @@ class ResetsCardTest {
             ),
         )
 
-        rule.onNodeWithText("No resets available").assertIsDisplayed()
+        rule.onNodeWithText("No spare resets available").assertIsDisplayed()
         rule.onAllNodesWithText("Available now").assertCountEquals(0)
         rule.onAllNodesWithText("0").assertCountEquals(0)
-        rule.onAllNodesWithText("Use a reset").assertCountEquals(0)
+        rule.onAllNodesWithText("Use spare reset").assertCountEquals(0)
     }
 }

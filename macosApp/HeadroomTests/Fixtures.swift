@@ -183,7 +183,7 @@ enum Fixtures {
             id: "codex", label: "Full reset", available: count, status: "available", scope: "codex",
             scopeWindows: ["Session", "Weekly"], soonestExpiryEpochSeconds: epoch(24 * 9, now: now), canUseNow: count > 0,
             total: nil, expiryLines: [ExpiryLineUi(kind: "at", atEpochSeconds: epoch(24 * 9, now: now), count: count)],
-            anyTime: true, scopeWindowIds: ["session", "weekly"], clearsWindowIds: ["session", "weekly"], isOffered: true
+            isEarly: true, scopeWindowIds: ["session", "weekly"], clearsWindowIds: ["session", "weekly"], isOffered: true
         )
         return AccountResetsUi(availableNow: count, queued: 0, pools: [pool], canAskForMore: false, requiresSignIn: false,
                                canRedeem: true, ineligibleReason: nil, showsSummary: true, holdsNone: count == 0, notes: [], hasFooter: count > 0,
@@ -197,7 +197,7 @@ enum Fixtures {
                 id: id, label: label, available: 1, status: isNext ? "ready" : "queued", scope: "windows", scopeWindows: [],
                 soonestExpiryEpochSeconds: epoch(hours, now: now), canUseNow: isNext, total: 1,
                 expiryLines: [ExpiryLineUi(kind: "at", atEpochSeconds: epoch(hours, now: now), count: 1)],
-                anyTime: true, scopeWindowIds: [clears], clearsWindowIds: [], isOffered: isNext
+                isEarly: true, scopeWindowIds: [clears], clearsWindowIds: [], isOffered: isNext
             )
         }
         let pools = [

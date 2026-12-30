@@ -12,13 +12,13 @@
     <string name="reset_island_monthly">%1$s monthly limit reset</string>
     <string name="reset_action_open">Open</string>
     <string name="reset_action_mute">Mute %1$s</string>
-    <string name="reset_reminder_channel_name">Reset reminders</string>
-    <string name="reset_reminder_channel_description">Tells you about a day before a usage limit reset you can use expires, so you can use it before it\'s lost.</string>
-    <string name="reset_reminder_title_one">Your %1$s reset expires %2$s</string>
+    <string name="reset_reminder_channel_name">Spare reset reminders</string>
+    <string name="reset_reminder_channel_description">Tells you about a day before a spare reset expires, so you can use it before it\'s lost.</string>
+    <string name="reset_reminder_title_one">Your %1$s spare reset expires %2$s</string>
     <string name="reset_reminder_body_one">Use it before then, or it\'s lost.</string>
     <plurals name="reset_reminder_title_many">
-        <item quantity="one">%1$d reset expires soon</item>
-        <item quantity="other">%1$d resets expire soon</item>
+        <item quantity="one">%1$d spare reset expires soon</item>
+        <item quantity="other">%1$d spare resets expire soon</item>
     </plurals>
     <string name="reset_reminder_line">%1$s: %2$s</string>
     <string name="reset_reminder_account_named">%1$s · %2$s</string>

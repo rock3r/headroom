@@ -31,7 +31,9 @@ struct ResetCount: View {
     }
 
     private var description: String {
-        let now = Formats.inflected("^[\(resets.availableNow) reset](inflect: true) available now")
+        let now = resets.availableNow == 1
+            ? String(localized: "1 spare reset available now")
+            : String(localized: "\(resets.availableNow) spare resets available now")
         guard resets.queued > 0 else { return now }
         let queued = resets.queued == 1
             ? String(localized: "1 more is queued: it should unlock after these are used.")

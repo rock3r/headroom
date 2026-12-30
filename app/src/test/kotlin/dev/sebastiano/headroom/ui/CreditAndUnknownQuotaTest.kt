@@ -274,7 +274,6 @@ class CreditAndUnknownQuotaTest {
 
     private companion object {
         const val UNKNOWN_EXPLANATION =
-            "This is a new quota we don't recognise yet. Headroom shows it for your " +
-                "information, but doesn't know what it's for."
+            "Headroom does not know this quota yet, so it cannot say what it is for."
     }
 }

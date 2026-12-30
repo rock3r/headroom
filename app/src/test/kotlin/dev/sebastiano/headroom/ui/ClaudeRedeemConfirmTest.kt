@@ -29,7 +29,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * The confirmation of a Claude reset warns that a reset that works at any time cannot be undone,
+ * The confirmation of a Claude reset says that it cannot be undone, warns when it is used early,
  * and explains why the button is off away from a limit.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -64,11 +64,18 @@ class ClaudeRedeemConfirmTest {
     }
 
     @Test
-    fun `a grant that works at any time says it cannot be undone`() {
+    fun `a grant used before its limit is reached says that what is left is lost`() {
         confirm(claude, ResetScenarios.claudeAnyTime(FIXED_NOW))
 
-        rule.onNodeWithText("cannot be undone", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("what is left is lost", substring = true).assertIsDisplayed()
         rule.onNodeWithTag(REDEEM_CONFIRM_TAG).assertIsEnabled()
+    }
+
+    @Test
+    fun `every reset that can be used says it cannot be undone`() {
+        confirm(claude, ResetScenarios.claudeGrants(FIXED_NOW))
+
+        rule.onNodeWithText("You cannot undo this", substring = true).assertIsDisplayed()
     }
 
     @Test
@@ -76,7 +83,7 @@ class ClaudeRedeemConfirmTest {
         confirm(claude, ResetScenarios.claudeNotUsableYet(FIXED_NOW))
 
         rule
-            .onNodeWithText("Claude does not let you use this reset yet", substring = true)
+            .onNodeWithText("Claude does not let you use this spare reset yet", substring = true)
             .assertIsDisplayed()
         rule.onNodeWithTag(REDEEM_CONFIRM_TAG).assertIsNotEnabled()
     }

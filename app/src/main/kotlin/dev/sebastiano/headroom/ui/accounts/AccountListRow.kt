@@ -499,7 +499,11 @@ private fun RemoveQuestion(account: AccountRow, onRemove: () -> Unit, onCancel: 
             style = MaterialTheme.typography.titleMedium,
         )
         Text(
-            text = stringResource(R.string.accounts_remove_body),
+            text =
+                stringResource(
+                    if (account.isOnHub) R.string.accounts_remove_body_hub
+                    else R.string.accounts_remove_body,
+                ),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

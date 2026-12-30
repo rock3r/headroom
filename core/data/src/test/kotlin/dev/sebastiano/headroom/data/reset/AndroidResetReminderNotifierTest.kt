@@ -55,7 +55,7 @@ class AndroidResetReminderNotifierTest {
 
         assertEquals(AndroidResetReminderNotifier.CHANNEL_ID, posted().channelId)
         val channel = manager.getNotificationChannel(AndroidResetReminderNotifier.CHANNEL_ID)
-        assertEquals("Reset reminders", channel.name)
+        assertEquals("Spare reset reminders", channel.name)
         assertEquals(NotificationManager.IMPORTANCE_DEFAULT, channel.importance)
     }
 
@@ -68,7 +68,7 @@ class AndroidResetReminderNotifierTest {
             )
 
         assertEquals(
-            "Your ChatGPT Codex reset expires tomorrow at 06:18",
+            "Your ChatGPT Codex spare reset expires tomorrow at 06:18",
             shadowOf(posted()).contentTitle,
         )
         assertEquals("Use it before then, or it's lost.", shadowOf(posted()).contentText)
@@ -83,7 +83,7 @@ class AndroidResetReminderNotifierTest {
             )
 
         assertEquals(
-            "Your ChatGPT Codex reset expires today at 9:05 PM",
+            "Your ChatGPT Codex spare reset expires today at 9:05 PM",
             shadowOf(posted()).contentTitle,
         )
     }
@@ -99,7 +99,7 @@ class AndroidResetReminderNotifierTest {
         )
 
         assertEquals(
-            "Your ChatGPT Codex reset expires tomorrow at 08:18",
+            "Your ChatGPT Codex spare reset expires tomorrow at 08:18",
             shadowOf(posted()).contentTitle,
         )
     }
@@ -115,7 +115,7 @@ class AndroidResetReminderNotifierTest {
                 states(codex, grok),
             )
 
-        assertEquals("2 resets expire soon", shadowOf(posted()).contentTitle)
+        assertEquals("2 spare resets expire soon", shadowOf(posted()).contentTitle)
         assertEquals(
             "Grok: today at 20:00 · ChatGPT Codex: tomorrow at 06:18",
             shadowOf(posted()).contentText,
@@ -132,7 +132,7 @@ class AndroidResetReminderNotifierTest {
             )
 
         assertEquals(
-            "Your ChatGPT Codex · Work reset expires tomorrow at 06:18",
+            "Your ChatGPT Codex · Work spare reset expires tomorrow at 06:18",
             shadowOf(posted()).contentTitle,
         )
     }

@@ -167,7 +167,7 @@ class ProviderSignInTest {
         owner.addCopilot()
         assertEquals("/?account-added", owner.answer("unsure"))
         assertEquals(2, owner.accountIds().size)
-        val unsure = "You were not sure"
+        val unsure = "The hub may have this account twice"
         assertContains(owner.get("/").body(), unsure)
         // Both have the same name, so the page that removes one says which it is.
         val (first, second) = owner.accountIds().map { owner.get("/remove-account?id=$it").body() }

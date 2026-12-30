@@ -1,7 +1,8 @@
 import HeadroomKit
 import SwiftUI
 
-/// The redeem sheet's text for HeadroomKit's ids, worded as in the Android app.
+/// The redeem sheet's text for HeadroomKit's ids, worded as in the Android app. It says "spare
+/// resets", as every limit also resets by itself on its day.
 enum RedeemTexts {
     /// What one reset of `pool` gives back.
     static func scope(_ pool: ResetPoolUi) -> LocalizedStringKey {
@@ -63,13 +64,13 @@ enum RedeemTexts {
         switch id {
         case "success": "Usage reset"
         case "nothingToReset": "Nothing to reset"
-        case "noCredit": "No resets left"
+        case "noCredit": "No spare resets left"
         case "cooldown": "Another reset is running"
-        case "ineligible": "Reset no longer available"
+        case "ineligible": "Spare reset no longer available"
         case "unconfirmed": "Not confirmed yet"
         case "rateLimited": "Too many requests"
         case "signInAgain": "Sign in again"
-        case "unsupported": "Resets are not available"
+        case "unsupported": "Spare resets are not available"
         default: "Could not reset"
         }
     }
@@ -78,21 +79,26 @@ enum RedeemTexts {
         switch finished.outcome {
         case "success":
             if let left = finished.resetsLeft?.intValue {
-                left == 0 ? "No resets left." : "^[\(left) reset](inflect: true) left."
+                switch left {
+                case 0: "No spare resets left."
+                case 1: "1 spare reset left."
+                // Not left to the system, whose grammar makes that "2 spare reset".
+                default: "\(left) spare resets left."
+                }
             } else {
                 ""
             }
-        case "nothingToReset": "Your usage is already low, so no reset was used."
-        case "noCredit": "You have no resets to use right now."
+        case "nothingToReset": "Your usage is already low, so no spare reset was used."
+        case "noCredit": "You have no spare resets to use right now."
         case "cooldown":
-            "A reset was just started for this account, so nothing was used. Check your usage in a moment."
-        case "ineligible": "This reset cannot be used any more. Nothing was used."
+            "A spare reset was just started for this account, so nothing was used. Check your usage in a moment."
+        case "ineligible": "This spare reset cannot be used any more. Nothing was used."
         case "unconfirmed": unconfirmed(finished, provider: provider)
         case "rateLimited": "\(provider) asked Headroom to slow down. Nothing was used."
-        case "signInAgain": "\(provider) no longer accepts your sign-in. Sign in again, then try the reset."
-        case "unsupported": "This account cannot use resets."
+        case "signInAgain": "\(provider) no longer accepts your sign-in. Sign in again, then try the spare reset."
+        case "unsupported": "This account cannot use spare resets."
         default:
-            "Something went wrong with \(provider). No reset was used, so you can try again."
+            "Something went wrong with \(provider). No spare reset was used, so you can try again."
         }
     }
 
@@ -110,21 +116,21 @@ enum RedeemTexts {
     static func answerTitle(_ id: String) -> LocalizedStringKey {
         switch id {
         case "signInAgain": "Sign in again"
-        case "granted": "You got a reset card"
-        case "notYet": "No reset card yet"
+        case "granted": "You got a spare reset"
+        case "notYet": "No spare reset yet"
         case "throttled": "Too many requests"
-        case "unsupported": "Resets are not available"
+        case "unsupported": "Spare resets are not available"
         default: "Could not ask"
         }
     }
 
     static func answerBody(_ id: String, provider: String) -> LocalizedStringKey {
         switch id {
-        case "signInAgain": "\(provider) no longer accepts your sign-in. Sign in again, then ask for a reset card."
+        case "signInAgain": "\(provider) no longer accepts your sign-in. Sign in again, then ask for a spare reset."
         case "granted": "You can use it now, or keep it for later."
-        case "notYet": "\(provider) gives reset cards off-peak, and only once your usage is high enough."
+        case "notYet": "\(provider) gives spare resets off-peak, and only once your usage is high enough."
         case "throttled": "\(provider) asked Headroom to slow down. Try again in a while."
-        case "unsupported": "This account cannot use resets."
+        case "unsupported": "This account cannot use spare resets."
         default: "Headroom could not reach \(provider). Try again later."
         }
     }

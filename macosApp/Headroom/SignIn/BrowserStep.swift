@@ -45,7 +45,7 @@ struct BrowserStep: View {
                     .focused($codeFocused)
                     .onAppear { codeFocused = true }
                     .onSubmit(submit)
-                Button("Continue", action: submit)
+                Button("Sign In", action: submit)
                     .keyboardShortcut(.defaultAction)
                     .disabled(trimmed.isEmpty)
             }

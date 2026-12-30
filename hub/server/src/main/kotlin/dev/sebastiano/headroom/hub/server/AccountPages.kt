@@ -29,7 +29,7 @@ import kotlinx.html.ul
 internal fun FlowContent.accountsSection(accounts: List<HubAccount>, age: (Long) -> Duration) =
     section {
         if (accounts.isEmpty()) {
-            p { +"The hub keeps the sign-in and reads the quota. Your devices show it." }
+            p { +"The hub keeps the sign-in and refreshes the limits for all your devices." }
             addAccountLink("primary")
         } else {
             div("heading") {
@@ -73,14 +73,14 @@ private fun FlowContent.account(account: HubAccount, age: (Long) -> Duration) {
     if (account.isUnsure) {
         div {
             p("hint") {
-                +"You were not sure if the hub had this account already. "
-                +"It will use no resets for it. If it is the same account, remove one of the two."
+                +"The hub may have this account twice, so it uses no spare resets for it. "
+                +"If it is the same account, remove one of the two."
             }
             postButton(DashboardAccounts.SURE, "It is another account", "secondary", id)
         }
     }
     if (snapshot == null) {
-        if (state.lastError == null) p("hint") { +"The hub reads the quota now." }
+        if (state.lastError == null) p("hint") { +"Getting the limits…" }
         return
     }
     limits(snapshot, age)
@@ -200,7 +200,8 @@ internal fun HTML.removeAccountPage(account: HubAccount, others: List<HubAccount
         if (label != account.name) p("name") { +label }
         others.find { it.looksLike(account) }?.let { p { +whichOne(account, it) } }
         p("after") {
-            +"The hub deletes its sign-in and its history. It cannot bring them back. "
+            +"The hub deletes its sign-in and its history, for all your devices. "
+            +"You cannot undo this. "
             +"Your subscription does not change."
         }
         div("buttons") {

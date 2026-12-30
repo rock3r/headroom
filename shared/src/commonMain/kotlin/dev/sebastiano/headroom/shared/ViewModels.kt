@@ -15,7 +15,6 @@ import dev.sebastiano.headroom.model.ResetNote
 import dev.sebastiano.headroom.model.ResetPolicy
 import dev.sebastiano.headroom.model.ResetPool
 import dev.sebastiano.headroom.model.ResetScope
-import dev.sebastiano.headroom.model.ResetTiming
 import dev.sebastiano.headroom.model.TileSubtitle
 import dev.sebastiano.headroom.model.TileSubtitleMode
 import dev.sebastiano.headroom.model.WindowKind
@@ -219,8 +218,8 @@ public data class ResetPoolUi(
     val total: Int?,
     /** When each reset expires, soonest first, at most four lines and then "and N more". */
     val expiryLines: List<ExpiryLineUi>,
-    /** A reset from it can be used far from a limit, where it is wasted: the sheet warns. */
-    val anyTime: Boolean,
+    /** What is left of its limits would be lost now, so the sheet warns: [ResetPool.isEarly]. */
+    val isEarly: Boolean,
     /** What a `windows` scope refills, for the words: [ResetScope.namedWindowIds]. */
     val scopeWindowIds: List<String>,
     /** The account's windows a reset from it clears, for the redeem sheet's bars. */
@@ -500,8 +499,9 @@ internal object UiMapping {
     }
 
     /** A reset pool of [provider], whose snapshot has [windows]. */
-    fun pool(provider: Provider, windows: List<QuotaWindow>, pool: ResetPool): ResetPoolUi =
-        ResetPoolUi(
+    fun pool(provider: Provider, windows: List<QuotaWindow>, pool: ResetPool): ResetPoolUi {
+        val cleared = windows.filter { pool.scope.covers(it.id, it.kind) }
+        return ResetPoolUi(
             id = pool.id,
             label = pool.label,
             available = pool.available,
@@ -515,11 +515,12 @@ internal object UiMapping {
             canUseNow = pool.canUseNow,
             total = pool.total,
             expiryLines = expiryLines(pool).map(::expiryLine),
-            anyTime = pool.timing == ResetTiming.AnyTime,
+            isEarly = pool.isEarly(cleared.map { it.usedPercent }),
             scopeWindowIds = pool.scope.namedWindowIds,
-            clearsWindowIds = windows.filter { pool.scope.covers(it.id, it.kind) }.map { it.id },
+            clearsWindowIds = cleared.map { it.id },
             isOffered = pool.isOffered,
         )
+    }
 
     private fun expiryLine(line: ExpiryLine): ExpiryLineUi =
         when (line) {

@@ -49,7 +49,7 @@ private fun FlowContent.invitation(open: Invitation.Open) {
             minutes(open.left)
         }
     }
-    a(href = DashboardDevices.ADD, classes = "button primary") { +"Continue" }
+    a(href = DashboardDevices.ADD, classes = "button primary") { +"Show link" }
 }
 
 private fun FlowContent.device(device: DeviceEntity, age: Duration) {
@@ -58,7 +58,7 @@ private fun FlowContent.device(device: DeviceEntity, age: Duration) {
         h3 { +device.name }
         p("hint") {
             if (number != null) {
-                +"Waiting for its number"
+                +"Not connected yet"
             } else {
                 if (device.readOnly) +"Read-only. "
                 +"Last seen "
@@ -71,7 +71,7 @@ private fun FlowContent.device(device: DeviceEntity, age: Duration) {
     }
     if (number != null) {
         a(href = "${DashboardDevices.NUMBER}?id=${device.id}", classes = "button primary") {
-            +"Continue"
+            +"Show number"
         }
     } else {
         div("actions") {

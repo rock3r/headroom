@@ -138,6 +138,14 @@ public data class ResetPool(
                 (status == ResetPoolStatus.Ready ||
                     status == ResetPoolStatus.WaitingForLimit ||
                     status == ResetPoolStatus.NotUsableYet)
+
+    /**
+     * True when a reset from this pool can be used although no limit it resets is used up. What is
+     * left of them is then lost, so the redeem sheet warns. [usedPercents] is how much of each of
+     * those limits is used.
+     */
+    public fun isEarly(usedPercents: List<Double>): Boolean =
+        canUseNow && timing == ResetTiming.AnyTime && usedPercents.none { it >= MAX_PERCENT }
 }
 
 /** The resets one account can use now, and what else the provider offers. */

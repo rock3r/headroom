@@ -23,8 +23,8 @@ struct ResetsCard: View {
                 }
             } else if resets.holdsNone {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("No resets available")
-                    Text("New resets show here when \(account.providerName) gives them out.")
+                    Text("No spare resets available")
+                    Text("Spare resets show here when \(account.providerName) gives them out.")
                         .alloFont(.footnote)
                         .foregroundStyle(.secondary)
                 }
@@ -43,7 +43,7 @@ struct ResetsCard: View {
                 footer
             }
         } header: {
-            Label("Resets", systemImage: "arrow.counterclockwise")
+            Label("Spare resets", systemImage: "arrow.counterclockwise")
                 .sectionTitle()
         }
         .opacity(account.signInExpired ? 0.55 : 1)
@@ -54,18 +54,18 @@ struct ResetsCard: View {
         if canAct && resets.canRedeem && resets.hasFooter {
             ForEach(resets.notes, id: \.self) { note in
                 Label(note == "queued"
-                      ? "Queued resets become usable after the ones before them."
-                      : "You can use this reset once you reach a limit. You are not at a limit now.",
+                      ? "Queued spare resets become usable after the ones before them."
+                      : "You can use this spare reset once you reach a limit. You are not at a limit now.",
                       systemImage: "info.circle")
                     .alloFont(.footnote)
                     .foregroundStyle(.secondary)
             }
             if resets.pools.contains(where: \.isOffered) {
-                Button("Use a reset", systemImage: "arrow.counterclockwise", action: onUse)
+                Button("Use spare reset", systemImage: "arrow.counterclockwise", action: onUse)
                     .disabled(!resets.pools.contains(where: \.canUseNow))
             }
             if resets.canAskForMore {
-                Button("Ask for a reset card", systemImage: "gift", action: onAsk)
+                Button("Ask for a spare reset", systemImage: "gift", action: onAsk)
             }
         }
     }
@@ -73,9 +73,9 @@ struct ResetsCard: View {
     private var signInNotice: some View {
         let service = RedeemTexts.signInService(account.providerId, providerName: account.providerName)
         return VStack(alignment: .leading, spacing: 6) {
-            Text("Want to see your resets?")
+            Text("Want to see your spare resets?")
                 .alloFont(.headline)
-            Text("\(account.providerName) resets need a separate sign-in to \(service).")
+            Text("\(account.providerName) spare resets need a separate sign-in to \(service).")
                 .alloFont(.subheadline)
                 .foregroundStyle(.secondary)
             if canAct {

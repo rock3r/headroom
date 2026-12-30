@@ -73,9 +73,9 @@
     <string name="percent_left">%1$d%% left</string>
     <string name="account_error_auth">Sign-in expired. Sign in again to update.</string>
     <string name="account_error_access">This plan has no usage data.</string>
-    <string name="account_error_rate_limited">The provider asked us to slow down. Showing the last numbers.</string>
+    <string name="account_error_rate_limited">The provider asked Headroom to slow down. Showing the last numbers.</string>
     <string name="account_error_network">No connection. Showing the last numbers.</string>
-    <string name="account_error_parse">The provider changed its format. Showing the last numbers.</string>
+    <string name="account_error_parse">Headroom could not read the provider\'s answer. Showing the last numbers.</string>
     <string name="account_error_unknown">Could not update. Showing the last numbers.</string>
     <string name="account_no_data">No usage data yet.</string>
     <!-- The compact call to action on an overview card whose sign-in expired. -->
@@ -124,7 +124,7 @@
     <!-- The call to action that connects a Grok account's separate Cursor sign-in. -->
     <string name="cursor_prompt_title">See Cursor usage too</string>
     <string name="cursor_prompt_banner_title">Connect your Cursor account to %1$s</string>
-    <string name="cursor_prompt_body">Cursor serves its own model pools and the Grok Bot pool from a separate Cursor account. Connect it to see them here.</string>
+    <string name="cursor_prompt_body">The limits for Cursor\'s own models and Grok Bot come from a separate Cursor account. Connect it to see them here.</string>
     <string name="cursor_prompt_action">Connect</string>
     <string name="cursor_prompt_failed_title">Couldn\'t read Cursor usage</string>
     <string name="cursor_prompt_failed_banner_title">Couldn\'t read the Cursor usage of %1$s</string>
@@ -154,7 +154,7 @@
     <string name="detail_credit_left">%1$s left of %2$s</string>
     <!-- The content description of the info button next to a quota Headroom does not know. -->
     <string name="detail_unknown_quota_info">About this quota</string>
-    <string name="detail_unknown_quota_explanation">This is a new quota we don\'t recognise yet. Headroom shows it for your information, but doesn\'t know what it\'s for.</string>
+    <string name="detail_unknown_quota_explanation">Headroom does not know this quota yet, so it cannot say what it is for.</string>
     <string name="detail_chart_title">Usage history</string>
     <string name="detail_chart_legend">dashed = even pace</string>
     <string name="detail_chart_limit">limit</string>
@@ -177,18 +177,18 @@
     <string name="detail_projection_hit">At this rate you reach 100%% in about %1$s, %2$s before the reset.</string>
     <string name="detail_projection_end_week">At this rate you end the week at about %1$d%%.</string>
     <string name="detail_projection_end_month">At this rate you end the month at about %1$d%%.</string>
-    <string name="detail_projection_end_window">At this rate you end the window at about %1$d%%.</string>
+    <string name="detail_projection_end_window">At this rate you will be at about %1$d%% at the reset.</string>
     <string name="detail_chart_description_above_left">%1$d%% left, usage above the even-pace line.</string>
     <string name="detail_chart_description_below_left">%1$d%% left, usage at or below the even-pace line.</string>
     <string name="detail_projection_hit_left">At this rate you run out in about %1$s, %2$s before the reset.</string>
     <string name="detail_projection_end_week_left">At this rate you end the week with about %1$d%% left.</string>
     <string name="detail_projection_end_month_left">At this rate you end the month with about %1$d%% left.</string>
-    <string name="detail_projection_end_window_left">At this rate you end the window with about %1$d%% left.</string>
-    <string name="detail_projection_fresh">The window just reset. Nothing used yet.</string>
+    <string name="detail_projection_end_window_left">At this rate you will have about %1$d%% left at the reset.</string>
+    <string name="detail_projection_fresh">This limit just reset. Nothing used yet.</string>
     <string name="detail_reset_alerts">Reset alerts</string>
     <string name="detail_alert_at">Alert at %1$s</string>
     <string name="detail_alert_off">Off</string>
-    <string name="detail_alert_monthly_default">Monthly windows are off by default</string>
+    <string name="detail_alert_monthly_default">Off by default for monthly limits</string>
     <string name="detail_alert_switch">Alert when %1$s resets</string>
     <string name="detail_session_never_alerts">Session limits never send alerts.</string>
     <string name="detail_no_alertable_windows">This account has no weekly or monthly limits to alert on.</string>
@@ -196,8 +196,8 @@
     <!-- Resets -->
     <string name="resets_title">Resets</string>
     <plurals name="resets_subtitle">
-        <item quantity="one">Alerts are on for %1$d of %2$d window</item>
-        <item quantity="other">Alerts are on for %1$d of %2$d windows</item>
+        <item quantity="one">Alerts are on for %1$d of %2$d limit</item>
+        <item quantity="other">Alerts are on for %1$d of %2$d limits</item>
     </plurals>
     <string name="resets_upcoming">Upcoming</string>
     <string name="resets_row_title">%1$s · %2$s</string>
@@ -205,10 +205,10 @@
     <string name="resets_account_with_label">%1$s (%2$s)</string>
     <string name="resets_open_details">Open details</string>
     <string name="resets_alert_toggle">Reset alert for %1$s</string>
-    <string name="resets_history">Used when each window reset</string>
+    <string name="resets_history">Used when each limit reset</string>
     <string name="resets_history_description">%1$s: %2$s at past resets, %3$d%% now</string>
     <string name="resets_history_description_empty">%1$s: no past resets yet, %2$d%% now</string>
-    <string name="resets_history_left">Left when each window reset</string>
+    <string name="resets_history_left">Left when each limit reset</string>
     <string name="resets_history_description_left">%1$s: %2$s left at past resets, %3$d%% left now</string>
     <string name="resets_history_description_empty_left">%1$s: no past resets yet, %2$d%% left now</string>
     <string name="resets_history_empty">No past resets yet</string>
@@ -216,7 +216,7 @@
     <string name="resets_legend_past">Past resets</string>
     <string name="resets_legend_limit">Hit the limit</string>
     <string name="resets_legend_limit_left">Ran out</string>
-    <string name="resets_legend_current">This window so far</string>
+    <string name="resets_legend_current">This period so far</string>
     <string name="resets_none">No weekly or monthly limits to show yet.</string>
 
     <!-- Stats -->
@@ -283,7 +283,7 @@
     <string name="stats_sparkline_description">%1$s over the last 7 days: lowest %2$d%%, highest %3$d%%, %4$d%% now</string>
     <string name="stats_sparkline_empty">No history in the last 7 days</string>
     <string name="stats_sparklines_empty">No accounts to chart yet.</string>
-    <string name="stats_reset_usage_title">Usage limit resets</string>
+    <string name="stats_reset_usage_title">Spare resets</string>
     <string name="stats_reset_usage_four_weeks">4 weeks</string>
     <string name="stats_reset_usage_three_months">3 months</string>
     <string name="stats_reset_usage_twelve_months">12 months</string>
@@ -318,9 +318,9 @@
         <item quantity="one">%d expired unused</item>
         <item quantity="other">%d expired unused</item>
     </plurals>
-    <string name="stats_reset_usage_description">Usage limit resets in the last %1$s: %2$s, %3$s.</string>
-    <string name="stats_reset_usage_empty">No resets were used or expired in this period.</string>
-    <string name="stats_reset_usage_note">A reset counts as used when it is gone before its expiry date. Restored quota adds up how much of each limit was used when a reset cleared it. \"About\" means part of it comes from usage synced some time before the reset.</string>
+    <string name="stats_reset_usage_description">Spare resets in the last %1$s: %2$s, %3$s.</string>
+    <string name="stats_reset_usage_empty">No spare resets were used or expired in this period.</string>
+    <string name="stats_reset_usage_note">A spare reset counts as used when it is gone before its expiry date. Restored quota adds up how much of each limit was used when a reset cleared it. \"About\" means part of it comes from usage synced some time before the reset.</string>
 
     <!-- Widgets -->
     <string name="widget_rings_title">Rings · 2×2</string>
@@ -341,8 +341,6 @@
     <string name="settings_quota_display">Show quotas as</string>
     <string name="settings_quota_used">Used</string>
     <string name="settings_quota_left">Left</string>
-    <string name="settings_quota_used_body">Numbers, rings and bars show how much of each limit you have used.</string>
-    <string name="settings_quota_left_body">Numbers, rings and bars show how much of each limit you have left.</string>
     <string name="settings_appearance">Appearance</string>
     <string name="settings_theme">Theme</string>
     <string name="settings_theme_system">System</string>
@@ -372,8 +370,8 @@
     <string name="settings_reset_island">Reset island (experimental)</string>
     <string name="settings_reset_island_body">A small black pill grows out of your camera cutout when a limit resets while Headroom is in the background.</string>
     <string name="settings_resets">Resets</string>
-    <string name="settings_reset_expiry_reminders">Remind me before a reset expires</string>
-    <string name="settings_reset_expiry_reminders_body">A notification about a day before a reset you can use expires. At most one a day, for every reset that expires soon.</string>
+    <string name="settings_reset_expiry_reminders">Remind me before a spare reset expires</string>
+    <string name="settings_reset_expiry_reminders_body">About a day before, and at most once a day.</string>
     <string name="settings_reset_island_off">Off</string>
     <string name="settings_reset_island_needs_permission">Needs permission</string>
     <string name="settings_reset_island_ready_accessibility">Ready (accessibility)</string>
@@ -418,10 +416,10 @@
     <string name="settings_sync_hours_3">Every 3 hours</string>
     <string name="settings_sync_hours_6">Every 6 hours</string>
     <string name="settings_sync_on_open">Only when I open the app</string>
-    <string name="settings_sync_note">Reset alerts arrive on time whatever you choose here.</string>
+    <string name="settings_sync_note">Reset alerts do not depend on this.</string>
     <string name="settings_usage_history">Usage history</string>
     <string name="settings_keep_long_history">Keep long-term history</string>
-    <string name="settings_keep_long_history_body">Keeps a year of usage for the charts, in less detail as it gets older. Turn off to keep only the last 60 days.</string>
+    <string name="settings_keep_long_history_body">Keeps a year of usage for the charts, in less detail as it gets older. If you turn this off, Headroom deletes usage that is older than 60 days.</string>
     <string name="settings_widgets">Home screen widgets</string>
     <string name="settings_widgets_note">Tap a style to add it. You can also add widgets from your home screen\'s widget list.</string>
     <string name="settings_about">About</string>
@@ -433,7 +431,6 @@
         <item quantity="other">%1$d accounts</item>
     </plurals>
     <string name="settings_licences">Open-source licences</string>
-    <string name="settings_licences_body">The libraries Headroom is built with</string>
     <string name="settings_version">Version %1$s</string>
     <string name="licences_title">Open-source licences</string>
     <string name="licences_close">Close</string>
@@ -451,7 +448,8 @@
     <string name="accounts_rename_save">Save</string>
     <string name="accounts_remove">Remove account</string>
     <string name="accounts_remove_title">Remove %1$s?</string>
-    <string name="accounts_remove_body">Headroom signs it out and forgets its usage history.</string>
+    <string name="accounts_remove_body">Headroom deletes its sign-in and its usage history from this device. You cannot undo this. Your subscription does not change.</string>
+    <string name="accounts_remove_body_hub">Your hub deletes its sign-in and its usage history, for all your devices. You cannot undo this. Your subscription does not change.</string>
     <string name="accounts_remove_confirm">Remove</string>
     <string name="accounts_move_up">Move up</string>
     <string name="accounts_move_down">Move down</string>
@@ -467,7 +465,7 @@
     <string name="signin_browser_waiting">Waiting for the browser</string>
     <string name="signin_paste_heading">Or paste the code from the page</string>
     <string name="signin_paste_label">Code</string>
-    <string name="signin_paste_submit">Continue</string>
+    <string name="signin_paste_submit">Sign in</string>
     <string name="signin_paste_rejected">That code did not work. Copy it again from the page.</string>
     <string name="signin_device_body">Go to this address on any device and enter the code.</string>
     <string name="signin_device_copy">Copy code</string>
@@ -477,7 +475,7 @@
     <string name="signin_key_label">API key</string>
     <string name="signin_key_submit">Save key</string>
     <string name="signin_key_rejected">This key does not look right. Check that you copied all of it.</string>
-    <string name="signin_key_expired">%1$s says this key has expired — create a new one in %2$s.</string>
+    <string name="signin_key_expired">%1$s says this key has expired. Create a new one in %2$s.</string>
     <string name="signin_key_unauthorized">%1$s rejected this API key. Check that you copied all of it.</string>
     <string name="signin_starting">Getting the sign-in ready</string>
     <string name="signin_finishing_title">Finishing sign-in</string>
@@ -583,9 +581,9 @@
     <string name="hub_unreachable_title">The hub does not answer</string>
     <string name="hub_unreachable_body">Check that it is on, that this device is in the same network, and that no firewall blocks it.</string>
     <string name="redeem_hub_away_title">Your hub does not answer</string>
-    <string name="redeem_hub_away_body">No reset was used, so you can try again.</string>
-    <string name="redeem_changed_title">Your resets have changed</string>
-    <string name="redeem_changed_body">No reset was used. Look at the new numbers before you decide again.</string>
+    <string name="redeem_hub_away_body">No spare reset was used, so you can try again.</string>
+    <string name="redeem_changed_title">Your spare resets have changed</string>
+    <string name="redeem_changed_body">No spare reset was used. Look at the new numbers before you decide again.</string>
     <string name="redeem_look_again">Look again</string>
     <string name="settings_hub_none">Let a computer of your own look after your accounts</string>
     <string name="settings_hub_connected">Connected to %1$s</string>

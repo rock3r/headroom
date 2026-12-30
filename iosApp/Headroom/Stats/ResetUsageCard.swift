@@ -11,7 +11,7 @@ struct ResetUsageCard: View {
         Section {
             let selected = periods.first(where: { $0.period == period })
             VStack(alignment: .leading, spacing: 14) {
-                Text("Usage limit resets")
+                Text("Spare resets")
                     .alloFont(.headline)
                     .accessibilityAddTraits(.isHeader)
                 Picker("Period", selection: $period) {
@@ -22,7 +22,7 @@ struct ResetUsageCard: View {
                 .pickerStyle(.segmented)
                 if let usage = selected {
                     if usage.used == 0 && usage.expired == 0 {
-                        Text("No resets were used or expired in this period.")
+                        Text("No spare resets were used or expired in this period.")
                             .foregroundStyle(.secondary)
                     } else {
                         VStack(alignment: .leading, spacing: 6) {
@@ -63,7 +63,7 @@ struct ResetUsageCard: View {
                 }
             }
         } footer: {
-            Text("A reset counts as used when it is gone before its expiry date. Restored quota adds up how much of each limit was used when a reset cleared it. \"About\" means part of it comes from usage synced some time before the reset.")
+            Text("A spare reset counts as used when it is gone before its expiry date. Restored quota adds up how much of each limit was used when a reset cleared it. \"About\" means part of it comes from usage synced some time before the reset.")
                 .alloFont(.footnote)
         }
     }
@@ -80,7 +80,7 @@ struct ResetUsageCard: View {
 
     private func description(_ usage: ResetUsageUi) -> String {
         let period = String(localized: StatsTexts.periodResource(usage.period))
-        return String(localized: "Usage limit resets in the last \(period): \(usage.used) used, \(usage.expired) expired unused.")
+        return String(localized: "Spare resets in the last \(period): \(usage.used) used, \(usage.expired) expired unused.")
     }
 
     /// "Gave back 1.5 times the weekly limit.", or nil when nothing was given back.

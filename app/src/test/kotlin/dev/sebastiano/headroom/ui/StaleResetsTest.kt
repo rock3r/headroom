@@ -32,7 +32,7 @@ class StaleResetsTest {
             }
         }
         rule.onNodeWithContentDescription("Resets").performClick()
-        rule.onNodeWithText("Alerts are on for 3 of 4 windows").assertIsDisplayed()
+        rule.onNodeWithText("Alerts are on for 3 of 4 limits").assertIsDisplayed()
         rule.onAllNodesWithText("Grok · Weekly credits").assertCountEquals(0)
     }
 }

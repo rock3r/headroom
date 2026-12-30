@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -26,6 +27,8 @@ data class AccountRow(
     val plan: String?,
     /** The name the user gave the account, if any. */
     val nickname: String? = null,
+    /** The account is on the user's hub, for all their devices. */
+    val isOnHub: Boolean = false,
 ) {
     val name: String
         get() = nickname ?: provider.displayName
@@ -60,6 +63,8 @@ class AccountsViewModel(
     private val removeAccount: suspend (accountId: String) -> Unit = {},
     /** Stores the order the user put the accounts in. */
     private val reorderAccounts: suspend (orderedIds: kotlin.collections.List<String>) -> Unit = {},
+    /** Whether the accounts are on the user's hub. */
+    isOnHub: Flow<Boolean> = flowOf(false),
 ) : ViewModel() {
     private val picking = MutableStateFlow(false)
 
@@ -68,14 +73,17 @@ class AccountsViewModel(
 
     private val accounts = repository.accounts
 
+    private val rows =
+        combine(accounts, isOnHub) { all, onHub -> all.map { it.toRow().copy(isOnHub = onHub) } }
+
     val state: StateFlow<AccountsUiState> =
-        combine(repository.accounts, isDemo, picking, signInController.state, again) {
+        combine(rows, isDemo, picking, signInController.state, again) {
                 accounts,
                 demo,
                 pick,
                 signIn,
                 againFor ->
-                AccountsUiState(accounts.map { it.toRow() }, demo, step(pick, signIn, againFor))
+                AccountsUiState(accounts, demo, step(pick, signIn, againFor))
             }
             .stateIn(
                 viewModelScope,

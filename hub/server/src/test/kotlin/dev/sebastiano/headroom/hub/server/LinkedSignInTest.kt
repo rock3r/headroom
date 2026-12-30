@@ -40,7 +40,7 @@ class LinkedSignInTest {
     fun `the user signs in to ZCode in the dashboard and the hub sees the resets`() {
         withOwner { owner ->
             val id = owner.addZAi(API_KEY)
-            assertContains(owner.homeWith(OFFER), "needs a ZCode sign-in to see its resets")
+            assertContains(owner.homeWith(OFFER), "needs a ZCode sign-in to see its spare resets")
             owner.post(ADD, "id" to id, "service" to "zcode")
             val page = owner.get(SIGN_IN).body()
             assertContains(page, "https://chat.z.ai/auth?flow=f")

@@ -9,9 +9,9 @@ enum Texts {
         switch id {
         case "auth": "Sign-in expired. Sign in again to update."
         case "access": "This plan has no usage data."
-        case "rateLimited": "The provider asked us to slow down. Showing the last numbers."
+        case "rateLimited": "The provider asked Headroom to slow down. Showing the last numbers."
         case "network": "No connection. Showing the last numbers."
-        case "parse": "The provider changed its format. Showing the last numbers."
+        case "parse": "Headroom could not read the provider's answer. Showing the last numbers."
         default: "Could not update. Showing the last numbers."
         }
     }
@@ -110,7 +110,7 @@ enum Texts {
         case "expired":
             let short = apiKeyShortProviderName(providerId: providerId, providerName: providerName)
             let console = apiKeyConsoleName(providerId: providerId, providerName: providerName)
-            return String(localized: "\(short) says this key has expired — create a new one in \(console).")
+            return String(localized: "\(short) says this key has expired. Create a new one in \(console).")
         case "unauthorized":
             return String(localized: "\(providerName) rejected this API key. Check that you copied all of it.")
         default:

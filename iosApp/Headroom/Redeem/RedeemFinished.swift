@@ -22,7 +22,7 @@ struct RedeemFinished: View {
                 ProgressView("Updating your usage…")
             }
             if step.canUseAnother {
-                Button("Use another reset", action: model.headroom.resets.redeem.useAnother)
+                Button("Use another spare reset", action: model.headroom.resets.redeem.useAnother)
             }
             HStack {
                 Spacer()
@@ -32,7 +32,7 @@ struct RedeemFinished: View {
                         .buttonStyle(.borderedProminent)
                 }
                 if step.outcome == "noCredit", account.resets?.canAskForMore == true {
-                    Button("Ask for a reset card", action: ask)
+                    Button("Ask for a spare reset", action: ask)
                         .buttonStyle(.borderedProminent)
                 }
                 if step.canTryAgain {

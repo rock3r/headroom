@@ -47,7 +47,7 @@ internal class Home(
                 devices.all.none { it.number == null } -> "A device is waiting"
                 failed == 1 -> "One account has old numbers"
                 failed > 1 -> "${count(failed)} accounts have old numbers"
-                waits -> "The hub reads your quotas"
+                waits -> "Getting your limits"
                 accounts.size == 1 -> "Your account is up to date"
                 else ->
                     if (accounts.size == 2) "Both accounts are up to date"
@@ -93,7 +93,7 @@ internal val HubAccount.problem: String?
                             "not accept the old one any more."
                     else -> "$name does not accept this sign-in any more."
                 }
-            QuotaErrorKind.Access -> "$name does not give the quota of this account."
+            QuotaErrorKind.Access -> "$name does not give the limits of this account."
             QuotaErrorKind.RateLimited -> "$name asked the hub to wait. It tries again by itself."
             QuotaErrorKind.Network -> "The hub cannot reach $name. It tries again by itself."
             QuotaErrorKind.Parse,

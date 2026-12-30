@@ -276,7 +276,11 @@ class ParityMappingTest {
         val ui = UiMapping.pool(Provider.Claude, windows, pool)
 
         assertEquals(5, ui.total)
-        assertTrue(ui.anyTime)
+        assertTrue(ui.isEarly)
+        // A full session does not count: this reset does not clear it.
+        val used = windows.map { it.copy(usedPercent = 100.0) }
+        assertTrue(UiMapping.pool(Provider.Claude, listOf(windows[0], used[1]), pool).isEarly)
+        assertFalse(UiMapping.pool(Provider.Claude, listOf(used[0], windows[1]), pool).isEarly)
         assertEquals(listOf("seven_day"), ui.scopeWindowIds)
         assertEquals(listOf("seven_day"), ui.clearsWindowIds)
         assertEquals(

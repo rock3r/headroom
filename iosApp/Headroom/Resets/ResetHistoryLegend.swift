@@ -16,7 +16,7 @@ struct ResetHistoryLegend: View {
     @ViewBuilder private var entries: some View {
         entry("Past resets", color: .tint.opacity(0.55))
         entry(showsLeft ? "Ran out" : "Hit the limit", color: .red)
-        entry("This window so far", color: .tint)
+        entry("This period so far", color: .tint)
     }
 
     private func entry(_ title: LocalizedStringKey, color: some ShapeStyle) -> some View {

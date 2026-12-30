@@ -40,8 +40,8 @@ struct AccountsSettings: View {
             Button("Cancel", role: .cancel) {}
         } message: { _ in
             Text(model.isHub
-                ? "Your hub signs it out and forgets its usage history, for all your devices."
-                : "Headroom signs it out and forgets its usage history.")
+                ? "Your hub deletes its sign-in and its usage history, for all your devices. You can't undo this. Your subscription does not change."
+                : "Headroom deletes its sign-in and its usage history from this Mac. You can't undo this. Your subscription does not change.")
         }
     }
 

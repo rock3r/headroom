@@ -5,8 +5,8 @@
     <!-- Resets: how many, as "2 (+5)": available now, and queued behind them -->
     <string name="resets_count_queued">%1$d (+%2$d)</string>
     <plurals name="resets_count_now_description">
-        <item quantity="one">%d reset available now</item>
-        <item quantity="other">%d resets available now</item>
+        <item quantity="one">%d spare reset available now</item>
+        <item quantity="other">%d spare resets available now</item>
     </plurals>
     <plurals name="resets_count_queued_description">
         <item quantity="one">%d more queued</item>
@@ -21,12 +21,12 @@
         <item quantity="other">%d more are queued: they should unlock after these are used.</item>
     </plurals>
     <string name="resets_card_available">Available now</string>
-    <string name="resets_none_title">No resets available</string>
-    <string name="resets_none_body">New resets show here when %1$s gives them out.</string>
-    <string name="resets_sign_in_title">Want to see your resets?</string>
+    <string name="resets_none_title">No spare resets available</string>
+    <string name="resets_none_body">Spare resets show here when %1$s gives them out.</string>
+    <string name="resets_sign_in_title">Want to see your spare resets?</string>
 
     <!-- Resets: the card on the account detail -->
-    <string name="resets_card_title">Resets</string>
+    <string name="resets_card_title">Spare resets</string>
     <plurals name="resets_pool_available">
         <item quantity="one">%d available</item>
         <item quantity="other">%d available</item>
@@ -45,15 +45,15 @@
         <item quantity="one">and %d more</item>
         <item quantity="other">and %d more</item>
     </plurals>
-    <string name="resets_use">Use a reset</string>
-    <string name="resets_ask">Ask for a reset card</string>
-    <string name="resets_sign_in_needed">%1$s resets need a separate sign-in to %2$s.</string>
+    <string name="resets_use">Use spare reset</string>
+    <string name="resets_ask">Ask for a spare reset</string>
+    <string name="resets_sign_in_needed">%1$s spare resets need a separate sign-in to %2$s.</string>
 
     <!-- Resets: the section on the Resets tab -->
-    <string name="resets_available_section">Available resets</string>
+    <string name="resets_available_section">Spare resets</string>
     <string name="resets_available_row_name">%1$s ·</string>
     <string name="resets_available_use">Use</string>
-    <string name="resets_available_use_description">Use a reset on %1$s</string>
+    <string name="resets_available_use_description">Use a spare reset on %1$s</string>
 
     <!-- Resets: what each provider's reset restores. Each provider supplies its own line. -->
     <string name="reset_scope_codex">Resets your current 5-hour and weekly limits.</string>
@@ -81,24 +81,26 @@
     <string name="resets_pool_not_yet">Not yet</string>
     <string name="resets_pool_of_total">%1$d of %2$d</string>
     <plurals name="resets_pool_of_total_description">
-        <item quantity="one">%1$d of %2$d reset left</item>
-        <item quantity="other">%1$d of %2$d resets left</item>
+        <item quantity="one">%1$d of %2$d spare reset left</item>
+        <item quantity="other">%1$d of %2$d spare resets left</item>
     </plurals>
-    <string name="resets_queued_note">Queued resets become usable after the ones before them.</string>
-    <string name="resets_waiting_note">You can use this reset once you reach a limit. You are not at a limit now.</string>
-    <string name="resets_not_yet_note">%1$s does not let you use this reset yet. Try again later.</string>
+    <string name="resets_queued_note">Queued spare resets become usable after the ones before them.</string>
+    <string name="resets_waiting_note">You can use this spare reset once you reach a limit. You are not at a limit now.</string>
+    <string name="resets_not_yet_note">%1$s does not let you use this spare reset yet. Try again later.</string>
 
     <!-- Resets: the redeem sheet -->
-    <string name="redeem_sheet_label">Resets for %1$s</string>
+    <string name="redeem_sheet_label">Spare resets for %1$s</string>
     <string name="redeem_choose_title">Which limit do you want to reset?</string>
     <string name="redeem_choose_pool">%1$s · %2$s</string>
     <plurals name="redeem_confirm_title">
-        <item quantity="one">Use this reset?</item>
-        <item quantity="other">Use 1 of your %d resets?</item>
+        <item quantity="one">Use this spare reset?</item>
+        <item quantity="other">Use 1 of your %d spare resets?</item>
     </plurals>
-    <string name="redeem_confirm_soonest">Headroom uses the reset that expires first, on %1$s.</string>
-    <string name="redeem_any_time">You can use this reset before you reach a limit. It cannot be undone.</string>
-    <string name="redeem_use">Use a reset</string>
+    <string name="redeem_confirm_expiry">It expires on %1$s.</string>
+    <string name="redeem_confirm_soonest">Headroom uses the one that expires first, on %1$s.</string>
+    <string name="redeem_cannot_undo">You cannot undo this.</string>
+    <string name="redeem_early">You still have usage left. A spare reset does not add to it, so what is left is lost.</string>
+    <string name="redeem_use">Use spare reset</string>
     <string name="redeem_not_now">Not now</string>
     <string name="redeem_back">Back</string>
     <string name="redeem_resetting">Resetting your usage…</string>
@@ -106,53 +108,53 @@
     <string name="redeem_bar_working">Updating</string>
     <string name="redeem_success_title">Usage reset</string>
     <plurals name="redeem_success_left">
-        <item quantity="one">%d reset left.</item>
-        <item quantity="other">%d resets left.</item>
+        <item quantity="one">%d spare reset left.</item>
+        <item quantity="other">%d spare resets left.</item>
     </plurals>
-    <string name="redeem_success_none_left">No resets left.</string>
+    <string name="redeem_success_none_left">No spare resets left.</string>
     <string name="redeem_nothing_title">Nothing to reset</string>
-    <string name="redeem_nothing_body">Your usage is already low, so no reset was used.</string>
-    <string name="redeem_no_credit_title">No resets left</string>
-    <string name="redeem_no_credit_body">You have no resets to use right now.</string>
+    <string name="redeem_nothing_body">Your usage is already low, so no spare reset was used.</string>
+    <string name="redeem_no_credit_title">No spare resets left</string>
+    <string name="redeem_no_credit_body">You have no spare resets to use right now.</string>
     <string name="redeem_failed_title">Could not reset</string>
-    <string name="redeem_failed_body">Something went wrong with %1$s. No reset was used, so you can try again.</string>
+    <string name="redeem_failed_body">Something went wrong with %1$s. No spare reset was used, so you can try again.</string>
     <string name="redeem_cooldown_title">Another reset is running</string>
-    <string name="redeem_cooldown_body">A reset was just started for this account, so nothing was used. Check your usage in a moment.</string>
-    <string name="redeem_ineligible_title">Reset no longer available</string>
-    <string name="redeem_ineligible_body">This reset cannot be used any more. Nothing was used.</string>
+    <string name="redeem_cooldown_body">A spare reset was just started for this account, so nothing was used. Check your usage in a moment.</string>
+    <string name="redeem_ineligible_title">Spare reset no longer available</string>
+    <string name="redeem_ineligible_body">This spare reset cannot be used any more. Nothing was used.</string>
     <string name="redeem_unconfirmed_title">Not confirmed yet</string>
     <string name="redeem_unconfirmed_check">%1$s did not confirm the reset, so it may have been used. Check again to find out. Headroom will not send it a second time.</string>
     <string name="redeem_unconfirmed_try_again">%1$s did not confirm the reset, so it may have been used. Trying again is safe: it can only use the same reset.</string>
     <string name="redeem_unconfirmed_look">%1$s did not confirm the reset, so it may have been used. Look at your usage before you use another one.</string>
-    <string name="redeem_use_another">Use another reset</string>
-    <string name="redeem_may_have_used_one">Your last reset was never confirmed, so it may have been used. This could be a second one.</string>
+    <string name="redeem_use_another">Use another spare reset</string>
+    <string name="redeem_may_have_used_one">Your last spare reset was never confirmed, so it may have been used. This could be a second one.</string>
     <string name="redeem_check_again">Check again</string>
     <string name="redeem_checking">Checking again…</string>
     <string name="redeem_rate_limited_title">Too many requests</string>
     <string name="redeem_rate_limited_body">%1$s asked Headroom to slow down. Nothing was used.</string>
     <string name="redeem_rate_limited_retry">Try again after %1$s.</string>
     <string name="redeem_sign_in_again_title">Sign in again</string>
-    <string name="redeem_sign_in_again_body">%1$s no longer accepts your sign-in. Sign in again, then try the reset.</string>
-    <string name="redeem_unsupported_title">Resets are not available</string>
-    <string name="redeem_unsupported_body">This account cannot use resets.</string>
+    <string name="redeem_sign_in_again_body">%1$s no longer accepts your sign-in. Sign in again, then try the spare reset.</string>
+    <string name="redeem_unsupported_title">Spare resets are not available</string>
+    <string name="redeem_unsupported_body">This account cannot use spare resets.</string>
     <string name="redeem_try_again">Try again</string>
     <string name="redeem_close">Close</string>
     <string name="redeem_done">Done</string>
-    <string name="redeem_asking">Asking %1$s for a reset card…</string>
-    <string name="redeem_granted_title">You got a reset card</string>
+    <string name="redeem_asking">Asking %1$s for a spare reset…</string>
+    <string name="redeem_granted_title">You got a spare reset</string>
     <string name="redeem_granted_body">You can use it now, or keep it for later.</string>
     <string name="redeem_use_now">Use it now</string>
     <string name="redeem_later">Later</string>
-    <string name="redeem_not_yet_title">No reset card yet</string>
-    <string name="redeem_not_yet_body">%1$s gives reset cards off-peak, and only once your usage is high enough.</string>
+    <string name="redeem_not_yet_title">No spare reset yet</string>
+    <string name="redeem_not_yet_body">%1$s gives spare resets off-peak, and only once your usage is high enough.</string>
     <string name="redeem_not_yet_retry">Ask again after %1$s.</string>
     <string name="redeem_throttled_title">Too many requests</string>
     <string name="redeem_throttled_body">%1$s asked Headroom to slow down. Try again in a while.</string>
     <string name="redeem_ask_failed_title">Could not ask</string>
     <string name="redeem_ask_failed_body">Headroom could not reach %1$s. Try again later.</string>
-    <string name="redeem_ask_sign_in_again_body">%1$s no longer accepts your sign-in. Sign in again, then ask again.</string>
+    <string name="redeem_ask_sign_in_again_body">%1$s no longer accepts your sign-in. Sign in again, then ask for a spare reset.</string>
     <string name="redeem_sign_in_title">Sign in to %1$s</string>
-    <string name="redeem_sign_in_body">%1$s resets need a separate sign-in to %2$s. Your API key cannot see or use resets.</string>
+    <string name="redeem_sign_in_body">%1$s spare resets need a separate sign-in to %2$s. Your API key cannot see or use them.</string>
     <string name="redeem_sign_in_button">Sign in to %1$s</string>
     <string name="redeem_sign_in_stub">This prototype does not sign in yet.</string>
     <string name="redeem_sign_in_waiting">Sign in to %1$s in your browser, then close the tab to come back.</string>

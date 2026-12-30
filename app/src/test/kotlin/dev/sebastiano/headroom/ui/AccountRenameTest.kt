@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -60,12 +61,13 @@ class AccountRenameTest {
             onReorder = {},
         )
 
-    private fun show(isDemo: Boolean) {
+    private fun show(isDemo: Boolean, isOnHub: Boolean = false) {
         val accounts =
             listOf(
-                AccountRow("a1", Provider.Claude, "sam@example.com", "Max"),
-                AccountRow("a2", Provider.Claude, "sam@work.example", "Pro", nickname = "Work"),
-            )
+                    AccountRow("a1", Provider.Claude, "sam@example.com", "Max"),
+                    AccountRow("a2", Provider.Claude, "sam@work.example", "Pro", nickname = "Work"),
+                )
+                .map { it.copy(isOnHub = isOnHub) }
         rule.setContent {
             HeadroomTheme(dynamicColor = false) {
                 AccountsScreen(AccountsUiState(accounts, isDemo, AccountsStep.List), actions)
@@ -137,7 +139,10 @@ class AccountRenameTest {
         rule.onNodeWithText("Remove account").performClick()
         rule.onNodeWithText("Remove Work?").assertIsDisplayed()
         rule
-            .onNodeWithText("Headroom signs it out and forgets its usage history.")
+            .onNodeWithText(
+                "Headroom deletes its sign-in and its usage history from this device. " +
+                    "You cannot undo this. Your subscription does not change.",
+            )
             .assertIsDisplayed()
         assertEquals(emptyList(), removals)
         rule.onNodeWithText("Remove").performClick()
@@ -145,6 +150,17 @@ class AccountRenameTest {
         assertEquals(listOf("a2"), removals)
         rule.onNodeWithText("Remove Work?").assertDoesNotExist()
         field().assertDoesNotExist()
+    }
+
+    @Test
+    fun `removing an account of a hub says that it goes from every device`() {
+        show(isDemo = false, isOnHub = true)
+
+        rule.onNodeWithText("Work").performClick()
+        rule.onNodeWithText("Remove account").performClick()
+        rule
+            .onNodeWithText("Your hub deletes its sign-in", substring = true)
+            .assertTextContains("for all your devices", substring = true)
     }
 
     @Test
