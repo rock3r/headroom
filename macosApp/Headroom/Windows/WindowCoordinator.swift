@@ -142,9 +142,11 @@ final class WindowCoordinator: NSObject {
         guard !surroundings.staysInBackground else { return }
         window.makeKeyAndOrderFront(nil)
         // An app that was in the menu bar only can take the focus once its new policy is in force,
-        // which is after this turn of the run loop.
+        // which is after this turn of the run loop. Plain `activate()` is only a request. macOS often
+        // refuses it here, because the panel never made Headroom the active app, and then the window
+        // stays behind the app that the user is in.
         Task {
-            NSApp.activate()
+            NSApp.activate(ignoringOtherApps: true)
             window.makeKeyAndOrderFront(nil)
         }
     }
