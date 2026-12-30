@@ -43,7 +43,8 @@ echo "The hub answers: $before"
 
 install "$new"
 await_ready 2
-log | grep -q "is installed" || fail "The newer server was not installed."
+# Not with grep -q in a pipe: it ends at the first match, and pipefail then makes the pipe fail.
+[[ "$(log)" == *"is installed"* ]] || fail "The newer server was not installed."
 [ "$(hello)" = "$before" ] || fail "The hub has another identity after the update."
 
 sudo systemctl stop headroom-hub

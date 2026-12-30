@@ -34,7 +34,8 @@ fail() {
 
 # Fails when the app process died or the crash buffer names the app.
 check_alive() {
-  if adb logcat -d -b crash | grep -q "Process: $package"; then
+  # Not with grep -q in a pipe: it ends at the first match, and pipefail then hides the crash.
+  if [[ "$(adb logcat -d -b crash)" == *"Process: $package"* ]]; then
     fail "the app crashed (see logcat.txt)"
   fi
   if ! adb shell pidof "$package" > /dev/null; then

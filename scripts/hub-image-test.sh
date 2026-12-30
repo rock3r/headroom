@@ -24,6 +24,10 @@ fail() {
   exit 1
 }
 
+# Reads the whole log first. In a pipe, grep -q ends at the first match, docker logs then fails, and
+# pipefail makes that look like "not found".
+log_has() { [[ "$(docker logs "$name" 2>&1)" == *"$1"* ]]; }
+
 mkdir -m 700 "$folder/data" "$folder/key"
 (umask 077 && openssl rand -base64 32 > "$folder/key/headroom-hub-key")
 
@@ -35,7 +39,7 @@ start() {
     --read-only --tmpfs /tmp:exec,mode=1777 --cap-drop ALL \
     --security-opt no-new-privileges:true "$1" > /dev/null
   for _ in $(seq 120); do
-    if docker logs "$name" 2>&1 | grep -q "is ready on port"; then return; fi
+    if log_has "is ready on port"; then return; fi
     [ "$(docker inspect --format '{{.State.Running}}' "$name")" = true ] || fail "The hub ended."
     sleep 1
   done
@@ -64,7 +68,7 @@ if [ -z "$new" ]; then
 fi
 
 start "$new"
-docker logs "$name" 2>&1 | grep -q "is installed" || fail "The newer server was not installed."
+log_has "is installed" || fail "The newer server was not installed."
 after="$(hello)" || fail "The hub does not answer after the update."
 [ "$before" = "$after" ] || fail "The hub has another identity after the update: $after"
 stop
