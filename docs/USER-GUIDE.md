@@ -151,9 +151,12 @@ On an Android phone:
 4. Type the number that the dashboard shows.
 
 While the phone has a hub, a sign-in on the phone adds the account to the hub, for all your devices. A device that you made read-only in the hub's dashboard cannot do this.
-The phone's own accounts stay on the phone, and come back when you leave the hub.
+The phone's own accounts wait on the phone until you move them to the hub or leave it.
 
-You can move the accounts of your Mac to the hub. They then leave the Mac, and the hub is the only one that uses their sign-ins and resets.
+You can move the accounts of your Mac or your Android phone to the hub. They then leave that device, and the hub is the only one that uses their sign-ins and resets.
+On the phone, open **Settings**, then **Headroom Hub**, and select **Move to hub**. Accounts that you do not choose are removed too: Headroom tells you which ones before it starts.
+A backup of the phone from before the move can still contain the old sign-ins. If you restore it, remove these accounts from the phone.
+
 After a move, the hub and the Mac ask you once to check the spare resets of these accounts. Select **Check now** and confirm the list. Until then, the hub uses none of them by itself.
 If a phone or another Mac has the same accounts without the hub, turn off automatic resets there before you turn them on in the hub. Otherwise both can use a reset.
 

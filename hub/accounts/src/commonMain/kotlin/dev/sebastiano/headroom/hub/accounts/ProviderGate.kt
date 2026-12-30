@@ -1,4 +1,4 @@
-package dev.sebastiano.headroom.shared
+package dev.sebastiano.headroom.hub.accounts
 
 import dev.sebastiano.headroom.data.AccountsRepository
 import dev.sebastiano.headroom.model.AccountState
@@ -7,13 +7,13 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 
 /** Lets the app's own calls to the providers through, or stops them all. */
-internal class ProviderGate(isClosed: Boolean = false) {
+public class ProviderGate(isClosed: Boolean = false) {
     private data class State(val isClosed: Boolean, val running: Int = 0)
 
     private val state = MutableStateFlow(State(isClosed))
 
     /** Runs [work], or gives [otherwise] when the gate is closed. */
-    suspend fun <T> pass(otherwise: () -> T, work: suspend () -> T): T {
+    public suspend fun <T> pass(otherwise: () -> T, work: suspend () -> T): T {
         if (!enter()) return otherwise()
         try {
             return work()
@@ -23,16 +23,16 @@ internal class ProviderGate(isClosed: Boolean = false) {
     }
 
     /** Lets nothing new through. What runs already goes on: see [waitUntilQuiet]. */
-    fun close() {
+    internal fun close() {
         state.update { it.copy(isClosed = true) }
     }
 
     /** Returns when all that was running is over. */
-    suspend fun waitUntilQuiet() {
+    internal suspend fun waitUntilQuiet() {
         state.first { it.running == 0 }
     }
 
-    fun open() {
+    internal fun open() {
         state.update { it.copy(isClosed = false) }
     }
 
@@ -46,7 +46,7 @@ internal class ProviderGate(isClosed: Boolean = false) {
 }
 
 /** The app's [own] accounts. It does not sync them while the gate is closed. */
-internal class GatedAccounts(
+public class GatedAccounts(
     private val own: AccountsRepository,
     private val moves: MoveKeeper,
 ) : AccountsRepository by own {
@@ -59,5 +59,5 @@ internal class GatedAccounts(
     }
 }
 
-internal fun List<AccountState>.without(accountIds: List<String>): List<AccountState> =
+public fun List<AccountState>.without(accountIds: List<String>): List<AccountState> =
     if (accountIds.isEmpty()) this else filterNot { it.account.id in accountIds }

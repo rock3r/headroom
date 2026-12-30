@@ -11,6 +11,7 @@ import dev.sebastiano.headroom.model.ResetRefresh
 import dev.sebastiano.headroom.model.ResetUsePolicy
 import dev.sebastiano.headroom.model.UnusedReset
 import dev.sebastiano.headroom.model.canSendResetAgain
+import dev.sebastiano.headroom.model.displayName
 import dev.sebastiano.headroom.model.isSameExpiryAs
 import dev.sebastiano.headroom.model.poolOf
 import kotlin.time.Clock

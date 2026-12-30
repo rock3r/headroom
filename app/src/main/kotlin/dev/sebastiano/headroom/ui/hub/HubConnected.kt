@@ -4,16 +4,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -63,19 +59,24 @@ internal fun HubProblem(state: HubState.Failed, obstacle: HubObstacle?, actions:
 @Composable
 internal fun HubConnected(
     state: HubState.Connected,
-    obstacle: HubObstacle?,
+    device: HubUiState,
     actions: HubActions,
     clock: () -> Instant,
     onNewLink: () -> Unit,
+    onMove: () -> Unit,
 ) {
     var asksToLeave by rememberSaveable { mutableStateOf(false) }
+    val move = device.move
     val isUpdating = state.update?.state?.isInProgress == true
-    val trouble = state.health.trouble(obstacle).takeUnless { isUpdating }
+    val trouble = state.health.trouble(device.obstacle).takeUnless { isUpdating }
     Column(
         modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         state.notice?.text?.let { HubWarning(stringResource(it)) }
+        if (trouble == null && move != null && move.waiting.isNotEmpty()) {
+            HubWaitingAccounts(move, onMove)
+        }
         if (trouble == null) {
             HubOverview(state, isUpdating, actions, clock, onLeave = { asksToLeave = true })
         } else {
@@ -92,12 +93,20 @@ internal fun HubConnected(
             }
         }
         if (asksToLeave) {
-            LeaveDialog(
-                onLeave = {
+            val hasOwn = move?.waiting?.isEmpty() != true
+            HubQuestion(
+                title = stringResource(R.string.hub_leave_title),
+                text =
+                    stringResource(
+                        if (hasOwn) R.string.hub_leave_body else R.string.hub_leave_body_none,
+                    ),
+                yes = stringResource(R.string.hub_leave),
+                no = stringResource(R.string.hub_cancel),
+                onYes = {
                     asksToLeave = false
                     actions.onLeave()
                 },
-                onDismiss = { asksToLeave = false },
+                onNo = { asksToLeave = false },
             )
         }
     }
@@ -225,42 +234,13 @@ private fun HubCard(
     isBusy: Boolean = false,
     onAction: (HubAction) -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        HubSurface {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Icon(
-                    painter =
-                        painterResource(
-                            if (trouble.tone == HubTrouble.Tone.Neutral) HeadroomIcons.Info
-                            else HeadroomIcons.Error,
-                        ),
-                    contentDescription = null,
-                    tint =
-                        when (trouble.tone) {
-                            HubTrouble.Tone.Danger -> colors.error
-                            HubTrouble.Tone.Caution -> colors.tertiary
-                            HubTrouble.Tone.Neutral -> colors.onSurfaceVariant
-                        },
-                )
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = stringResource(trouble.title),
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier =
-                            Modifier.semantics {
-                                heading()
-                                liveRegion = LiveRegionMode.Polite
-                            },
-                    )
-                    Text(
-                        text = stringResource(trouble.detail, version ?: "?"),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = colors.onSurfaceVariant,
-                    )
-                    HubAddressText(address)
-                }
-            }
+        HubTroubleText(
+            trouble.tone,
+            stringResource(trouble.title),
+            stringResource(trouble.detail, version ?: "?"),
+        ) {
+            HubAddressText(address)
         }
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (isBusy) HubWaiting(stringResource(R.string.hub_asking))
@@ -278,35 +258,4 @@ private fun HubCard(
             }
         }
     }
-}
-
-@Composable
-private fun HubSurface(content: @Composable () -> Unit) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            content()
-        }
-    }
-}
-
-@Composable
-private fun LeaveDialog(onLeave: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.hub_leave_title)) },
-        text = { Text(stringResource(R.string.hub_leave_body)) },
-        confirmButton = {
-            TextButton(onClick = onLeave) { Text(stringResource(R.string.hub_leave)) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.hub_cancel)) }
-        },
-    )
 }

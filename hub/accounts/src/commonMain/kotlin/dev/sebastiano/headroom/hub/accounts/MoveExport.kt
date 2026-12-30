@@ -1,4 +1,4 @@
-package dev.sebastiano.headroom.shared
+package dev.sebastiano.headroom.hub.accounts
 
 import dev.sebastiano.headroom.auth.CredentialKind
 import dev.sebastiano.headroom.auth.CursorCredential
@@ -31,17 +31,17 @@ import kotlinx.io.IOException
  * All that the app has saved about its accounts. Each function throws an [IOException] for what is
  * there and cannot be read: a move must be complete, or not happen.
  */
-internal interface AccountRecords {
+public interface AccountRecords {
     /** @param id of an account, or of its second sign-in. Null when there is none. */
-    suspend fun signIn(id: String): StoredCredential?
+    public suspend fun signIn(id: String): StoredCredential?
 
-    suspend fun history(accountId: String): StoredHistory
+    public suspend fun history(accountId: String): StoredHistory
 
-    suspend fun attempts(accountId: String): List<ResetAttempt>
+    public suspend fun attempts(accountId: String): List<ResetAttempt>
 }
 
 /** For an app that cannot give its accounts away. */
-internal object NoRecords : AccountRecords {
+public object NoRecords : AccountRecords {
     override suspend fun signIn(id: String): StoredCredential? = null
 
     override suspend fun history(accountId: String): StoredHistory =
@@ -57,8 +57,7 @@ internal class CannotExport(val accountId: String, cause: Throwable? = null) :
 /** Collects what a hub needs to go on with the accounts. */
 internal class MoveExport(private val records: AccountRecords, private val clock: () -> Instant) {
     /**
-     * @param handled the keys of the resets that automatic use has dealt with, for good or bad: see
-     *   [HeadroomAutoResets.useExpiring].
+     * @param handled the keys of the resets that automatic use has dealt with, for good or bad.
      * @throws CannotExport when something cannot be read.
      */
     suspend fun of(accounts: List<Account>, handled: List<String>): MoveRequest =

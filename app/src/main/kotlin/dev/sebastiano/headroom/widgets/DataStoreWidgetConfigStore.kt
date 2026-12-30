@@ -24,6 +24,17 @@ class DataStoreWidgetConfigStore(private val store: DataStore<Preferences>) : Wi
         store.edit { it.remove(key(appWidgetId)) }
     }
 
+    /** Widgets that show accounts with an old ID of [newIds] show them with the new one. */
+    suspend fun replaceAccounts(newIds: Map<String, String>) {
+        store.edit { all ->
+            all.asMap().forEach { (key, value) ->
+                val config = (value as? String)?.let(::decode) ?: return@forEach
+                val accounts = config.accountIds.map { newIds[it] ?: it }.distinct()
+                all[stringPreferencesKey(key.name)] = encode(config.copy(accountIds = accounts))
+            }
+        }
+    }
+
     private fun key(appWidgetId: Int) = stringPreferencesKey("widget:$appWidgetId")
 
     private fun encode(config: WidgetConfig): String =

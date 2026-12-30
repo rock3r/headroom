@@ -6,8 +6,10 @@ import androidx.test.core.app.ApplicationProvider
 import dev.sebastiano.headroom.model.ResetAttempt
 import dev.sebastiano.headroom.model.ResetAttemptState
 import dev.sebastiano.headroom.model.ResetTarget
+import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
@@ -53,5 +55,16 @@ class SharedPreferencesResetAttemptStoreTest {
             .edit(commit = true) { putString(SharedPreferencesResetAttemptStore.KEY, "not json") }
 
         assertTrue(SharedPreferencesResetAttemptStore(context).load().isEmpty())
+    }
+
+    @Test
+    fun `damaged attempts are not the same as none`() {
+        val prefs = context.getSharedPreferences("damaged", Context.MODE_PRIVATE)
+        val store = SharedPreferencesResetAttemptStore(context, prefs)
+        store.checkReadable()
+        store.save(listOf(attempt("key-1")))
+        store.checkReadable()
+        prefs.edit(commit = true) { putString(SharedPreferencesResetAttemptStore.KEY, "not json") }
+        assertFailsWith<IOException> { store.checkReadable() }
     }
 }

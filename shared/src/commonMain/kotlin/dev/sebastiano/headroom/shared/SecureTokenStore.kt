@@ -45,7 +45,7 @@ public class SecureTokenStore(private val values: SecureValueStore) : TokenStore
      *
      * @throws IOException when there is a credential, and it cannot be read.
      */
-    internal suspend fun loadForSure(accountId: String): StoredCredential? = mutex.withLock {
+    override suspend fun loadForSure(accountId: String): StoredCredential? = mutex.withLock {
         val key = credentialKey(accountId)
         val isRefused = values.isUnreadable(key)
         read(accountId).also {

@@ -11,6 +11,8 @@ import dev.sebastiano.headroom.model.ResetUsePolicy
 import dev.sebastiano.headroom.model.SettingsRepository
 import dev.sebastiano.headroom.model.SignInAlertPolicy
 import dev.sebastiano.headroom.model.WindowKind
+import dev.sebastiano.headroom.model.displayName
+import dev.sebastiano.headroom.model.hasSeveral
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -392,10 +394,3 @@ internal object NotificationPlanner {
 
 /** A reminder, with the keys of the expiring resets it covers. */
 internal class PlannedReminder(val ui: ReminderUi, val keys: List<String>)
-
-/** "Claude", or "Claude · sam@example.com" when the user has several Claude accounts. */
-internal fun AccountState.displayName(accounts: List<AccountState>): String =
-    if (accounts.hasSeveral(this)) "${account.name} · ${account.label}" else account.name
-
-private fun List<AccountState>.hasSeveral(state: AccountState): Boolean =
-    count { it.account.provider == state.account.provider } > 1

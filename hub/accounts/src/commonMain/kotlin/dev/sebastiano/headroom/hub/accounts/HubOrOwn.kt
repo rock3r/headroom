@@ -22,6 +22,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
@@ -33,12 +34,14 @@ import kotlinx.coroutines.withContext
  * then wait: nothing syncs them. Any thread can call it.
  *
  * @param scope the one of the connection to the hub.
+ * @param moves the accounts that are being removed after a move do not show any more.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 public class HubOrOwnAccounts(
     private val own: AccountsRepository,
     private val hub: HubAccounts,
     scope: CoroutineScope,
+    private val moves: MoveKeeper = MoveKeeper(),
 ) : AccountsRepository {
     private val context = scope.coroutineContext.minusKey(Job)
 
@@ -47,8 +50,17 @@ public class HubOrOwnAccounts(
 
     override val accounts: StateFlow<List<AccountState>> =
         hub.isOnFlow
-            .flatMapLatest { isHub -> if (isHub) hub.accounts else own.accounts }
-            .stateIn(scope, SharingStarted.Eagerly, now.accounts.value)
+            .flatMapLatest { isHub -> if (isHub) hub.accounts else staying() }
+            .stateIn(
+                scope,
+                SharingStarted.Eagerly,
+                now.accounts.value.without(moves.current.value?.removing.orEmpty()),
+            )
+
+    private fun staying(): Flow<List<AccountState>> =
+        combine(own.accounts, moves.current) { accounts, move ->
+            accounts.without(move?.removing.orEmpty())
+        }
 
     override suspend fun current(): List<AccountState> = now.current()
 

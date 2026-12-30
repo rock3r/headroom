@@ -1,4 +1,4 @@
-package dev.sebastiano.headroom.shared
+package dev.sebastiano.headroom.hub.accounts
 
 import dev.sebastiano.headroom.hub.protocol.HubJson
 import kotlinx.serialization.Serializable
@@ -18,7 +18,7 @@ import okio.Path
  * @property lost the earlier moves of which nobody knows how they ended.
  */
 @Serializable
-internal data class SavedMove(
+public data class SavedMove(
     val phase: MovePhase,
     val id: String = "",
     val hubId: String = "",
@@ -34,14 +34,14 @@ internal data class SavedMove(
  * still use their resets, so this app must not use any of the same [providers].
  */
 @Serializable
-internal data class LostMove(val id: String, val hubId: String, val providers: Set<String>)
+public data class LostMove(val id: String, val hubId: String, val providers: Set<String>)
 
 /** @property name for the messages to the user, when the account is gone. */
 @Serializable
-internal data class MovingAccount(val id: String, val provider: String, val name: String)
+public data class MovingAccount(val id: String, val provider: String, val name: String)
 
 @Serializable
-internal enum class MovePhase {
+public enum class MovePhase {
     /** The app has never asked the hub to commit, so the accounts are the app's. */
     Preparing,
     /** The app may have asked. Only the hub knows whose the accounts are. */
@@ -55,7 +55,7 @@ internal enum class MovePhase {
 }
 
 /** Whether nothing in the app may contact a provider. */
-internal val SavedMove?.closesGate: Boolean
+public val SavedMove?.closesGate: Boolean
     get() =
         when (this?.phase) {
             MovePhase.Preparing,
@@ -66,19 +66,23 @@ internal val SavedMove?.closesGate: Boolean
             null -> false
         }
 
+/** Whether a hub may be about to take the accounts over. */
+public val SavedMove?.isUnderway: Boolean
+    get() = this?.phase == MovePhase.Preparing || this?.phase == MovePhase.CommitPending
+
 /** Keeps the [SavedMove] across restarts. */
-internal interface MoveStore {
+public interface MoveStore {
     /** Null only when there is none: one that cannot be read must keep the gate closed. */
-    fun load(): SavedMove?
+    public fun load(): SavedMove?
 
     /** @return false when it could not be stored. Null removes it. */
-    fun save(move: SavedMove?): Boolean
+    public fun save(move: SavedMove?): Boolean
 }
 
 /** For what the app cannot read. Its accounts may be the hub's. */
 private val unreadable = SavedMove(MovePhase.CommitPending)
 
-internal class ForgetfulMoveStore(private var saved: SavedMove? = null) : MoveStore {
+public class ForgetfulMoveStore(private var saved: SavedMove? = null) : MoveStore {
     override fun load(): SavedMove? = saved
 
     override fun save(move: SavedMove?): Boolean {
@@ -88,7 +92,7 @@ internal class ForgetfulMoveStore(private var saved: SavedMove? = null) : MoveSt
 }
 
 /** In the file at [path], which is replaced as a whole, so that there is never half of one. */
-internal class FileMoveStore(
+public class FileMoveStore(
     private val path: Path,
     private val fileSystem: FileSystem = FileSystem.SYSTEM,
 ) : MoveStore {

@@ -1,13 +1,13 @@
-package dev.sebastiano.headroom.shared
+package dev.sebastiano.headroom.hub.accounts
 
-import dev.sebastiano.headroom.data.AccountsRepository
 import dev.sebastiano.headroom.hub.client.HubLive
+import dev.sebastiano.headroom.hub.client.HubMoveProblem
 import dev.sebastiano.headroom.hub.protocol.LiveCapability
 import dev.sebastiano.headroom.hub.protocol.MoveReceipt
+import dev.sebastiano.headroom.model.displayName
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
-import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -18,14 +18,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-
-/** What the mover needs of the app. @property accounts all of them, also those being removed. */
-internal class MoverParts(
-    val accounts: AccountsRepository,
-    val export: MoveExport,
-    val leaving: LeavingAccounts,
-    val compute: CoroutineDispatcher,
-)
 
 /** What became of one account of the last move. */
 internal class Moved(val account: MovingAccount, val receipt: MoveReceipt)
@@ -45,6 +37,10 @@ internal class AccountMover(
     private val live: HubLive,
     private val scope: CoroutineScope,
 ) {
+    private val export = MoveExport(parts.records, parts.clock)
+    private val leaving =
+        LeavingAccounts(parts.accounts, parts.alerts, parts.onNewIds, parts.signOut)
+
     val trouble = MutableStateFlow<MoveTrouble?>(null)
     val moved = MutableStateFlow(emptyList<Moved>())
     private var job: Job? = null
@@ -165,7 +161,7 @@ internal class AccountMover(
         val ids = move.moving.map { it.id }
         val accounts = parts.accounts.current().map { it.account }.filter { it.id in ids }
         return try {
-            val content = withContext(parts.compute) { parts.export.of(accounts, handled) }
+            val content = withContext(parts.compute) { export.of(accounts, handled) }
             MoveCalls(live, move.hubId).prepare(move.id, content)
         } catch (failure: CannotExport) {
             MoveTrouble(HubMoveProblem.CouldNotRead, failure.accountId)
@@ -245,7 +241,7 @@ internal class AccountMover(
     /** It asks for the Keychain only once, as macOS can ask the user each time. */
     private suspend fun cleanUp() {
         val move = keeper.current.value ?: return
-        val left = parts.leaving.remove(move.removing, move.newIds)
+        val left = leaving.remove(move.removing, move.newIds)
         if (left.isEmpty()) keeper.end()
         else trouble.value = MoveTrouble(HubMoveProblem.CouldNotRemove, left.first())
     }

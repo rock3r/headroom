@@ -215,6 +215,14 @@ public class EncryptedTokenStore(
         read(accountId)
     }
 
+    override suspend fun loadForSure(accountId: String): StoredCredential? = mutex.withLock {
+        read(accountId).also {
+            if (it == null && prefs.contains(accountId)) {
+                throw IOException("Could not read the sign-in from storage")
+            }
+        }
+    }
+
     override suspend fun save(
         credential: StoredCredential,
         expectedRevision: Long?,

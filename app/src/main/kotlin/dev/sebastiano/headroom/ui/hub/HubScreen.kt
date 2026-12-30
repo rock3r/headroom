@@ -17,6 +17,7 @@ import androidx.compose.ui.res.stringResource
 import dev.sebastiano.headroom.R
 import dev.sebastiano.headroom.designsystem.HeadroomIcons
 import dev.sebastiano.headroom.designsystem.HeadroomMotion
+import dev.sebastiano.headroom.hub.client.HubMoveUi
 import dev.sebastiano.headroom.hub.client.HubState
 import dev.sebastiano.headroom.ui.accounts.StepScaffold
 import kotlin.time.Clock
@@ -36,6 +37,8 @@ data class HubUiState(
     val obstacle: HubObstacle? = null,
     /** The scanner did not open, or the picture was not a pairing link. */
     val scanProblem: HubScanProblem? = null,
+    /** The accounts of this device's own, and a move of them to the hub. */
+    val move: HubMoveUi? = null,
 )
 
 enum class HubScanProblem {
@@ -58,6 +61,7 @@ data class HubActions(
     val onLeave: () -> Unit = {},
     val onOpenDashboard: (address: String) -> Unit = {},
     val onOpenAppSettings: () -> Unit = {},
+    val move: HubMoveActions = HubMoveActions(),
 )
 
 /** Connects this device to a hub of the user's own, one step at a time, and shows how it does. */
@@ -70,8 +74,13 @@ fun HubScreen(
 ) {
     // A hub that needs a new link still counts as connected until the user has one.
     var takesLink by rememberSaveable { mutableStateOf(false) }
-    val hub = state.hub
-    val step = HubStep.of(hub, takesLink)
+    var choosesAccounts by rememberSaveable { mutableStateOf(false) }
+    val step =
+        when {
+            state.move?.isUnderway == true -> HubStep.Moving
+            choosesAccounts && state.move?.canStart == true -> HubStep.ChooseAccounts
+            else -> HubStep.of(state.hub, takesLink)
+        }
     val effects = HeadroomMotion.effectsSpec<Float>()
     Surface(modifier = modifier.fillMaxSize().testTag(HUB_TAG)) {
         AnimatedContent(
@@ -93,6 +102,7 @@ fun HubScreen(
                         actions = actions,
                         clock = clock,
                         onTakeLink = { takesLink = it },
+                        onChooseAccounts = { choosesAccounts = it },
                     )
                 }
             }
@@ -108,6 +118,8 @@ internal enum class HubStep {
     EnterNumber,
     Failed,
     Connected,
+    ChooseAccounts,
+    Moving,
     Leaving;
 
     companion object {
@@ -132,6 +144,35 @@ private fun HubStepContent(
     actions: HubActions,
     clock: () -> Instant,
     onTakeLink: (Boolean) -> Unit,
+    onChooseAccounts: (Boolean) -> Unit,
+) {
+    val move = state.move
+    if (step == HubStep.Moving && move != null) return HubMoveProgress(move, actions.move)
+    if (step == HubStep.ChooseAccounts && move != null) {
+        return HubMoveChoice(
+            move.waiting,
+            onMove = {
+                onChooseAccounts(false)
+                actions.move.onStart(it)
+            },
+            onClose = { onChooseAccounts(false) },
+        )
+    }
+    HubColumn {
+        if (move != null) HubMoveAftermath(move, actions.move)
+        HubPairing(step, state, actions, clock, onTakeLink, onChooseAccounts)
+    }
+}
+
+/** The connection to the hub, or the way to one. */
+@Composable
+private fun HubPairing(
+    step: HubStep,
+    state: HubUiState,
+    actions: HubActions,
+    clock: () -> Instant,
+    onTakeLink: (Boolean) -> Unit,
+    onChooseAccounts: (Boolean) -> Unit,
 ) {
     val hub = state.hub
     when {
@@ -144,7 +185,14 @@ private fun HubStepContent(
         hub is HubState.EnterNumber -> HubNumber(hub, actions, clock)
         hub is HubState.Failed -> HubProblem(hub, state.obstacle, actions)
         hub is HubState.Connected ->
-            HubConnected(hub, state.obstacle, actions, clock, onNewLink = { onTakeLink(true) })
+            HubConnected(
+                hub,
+                state,
+                actions,
+                clock,
+                onNewLink = { onTakeLink(true) },
+                onMove = { onChooseAccounts(true) },
+            )
         else -> HubWaiting(stringResource(R.string.hub_leaving))
     }
 }

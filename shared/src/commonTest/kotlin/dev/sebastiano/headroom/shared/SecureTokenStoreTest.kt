@@ -1,5 +1,6 @@
 package dev.sebastiano.headroom.shared
 
+import dev.sebastiano.headroom.auth.CredentialCodec
 import dev.sebastiano.headroom.auth.CredentialKind
 import dev.sebastiano.headroom.auth.StoredCredential
 import dev.sebastiano.headroom.model.Provider
@@ -15,6 +16,23 @@ class SecureTokenStoreTest {
     private val store = SecureTokenStore(values)
     private val credential =
         StoredCredential(Provider.Claude, "acc", CredentialKind.OAuth, "access", "refresh", null)
+
+    @Test
+    fun `a sign-in that is there and cannot be read is not a missing one`() = runTest {
+        assertNull(store.loadForSure("a"))
+        store.save(fakeSignIn("a", "token"), expectedRevision = null)
+        assertEquals("token", store.loadForSure("a")?.accessToken)
+        values.entries["credential.a"] = "damaged"
+        assertFailsWith<IOException> { store.loadForSure("a") }
+        values.entries["credential.a"] = CredentialCodec.encode(fakeSignIn("a", "token"))
+        values.refused += listOf("credential.a", "revision.a")
+        assertFailsWith<IOException> { store.loadForSure("a") }
+        values.refused.clear()
+        assertEquals("token", store.loadForSure("a")?.accessToken)
+        // Its revision stays, and that is no sign-in.
+        store.delete("a")
+        assertNull(store.loadForSure("a"))
+    }
 
     @Test
     fun `the first save needs no expected revision and starts at revision 1`() = runTest {

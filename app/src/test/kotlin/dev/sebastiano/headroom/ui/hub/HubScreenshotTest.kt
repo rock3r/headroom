@@ -2,11 +2,17 @@ package dev.sebastiano.headroom.ui.hub
 
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.sebastiano.headroom.designsystem.HeadroomTheme
 import dev.sebastiano.headroom.hub.client.HubHealth
+import dev.sebastiano.headroom.hub.client.HubMoveProblem
+import dev.sebastiano.headroom.hub.client.HubMoveStep
+import dev.sebastiano.headroom.hub.client.HubMoveUi
 import dev.sebastiano.headroom.hub.client.HubState
+import dev.sebastiano.headroom.hub.client.MovedAccountUi
 import dev.sebastiano.headroom.hub.client.NumberProblem
 import dev.sebastiano.headroom.ui.FIXED_NOW
 import dev.sebastiano.headroom.ui.drawFrame
@@ -24,19 +30,35 @@ import org.robolectric.annotation.GraphicsMode
 class HubScreenshotTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
-    private fun capture(name: String, hub: HubState, isDark: Boolean = false) {
+    private fun capture(
+        name: String,
+        hub: HubState,
+        isDark: Boolean = false,
+        move: HubMoveUi? = null,
+        before: () -> Unit = {},
+    ) {
         rule.mainClock.autoAdvance = false
         rule.setContent {
             HeadroomTheme(darkTheme = isDark, dynamicColor = false) {
-                HubScreen(HubUiState(hub, "Test phone"), HubActions(), clock = { FIXED_NOW })
+                HubScreen(
+                    HubUiState(hub, "Test phone", move = move),
+                    HubActions(),
+                    clock = { FIXED_NOW },
+                )
             }
         }
+        settle()
+        before()
+        settle()
+        val dir = System.getProperty("roborazzi.output.dir") ?: "build/outputs/roborazzi"
+        rule.onRoot().captureRoboImage("$dir/hub-$name.png")
+    }
+
+    private fun settle() {
         repeat(SETTLE_STEPS) {
             rule.mainClock.advanceTimeBy(STEP_MILLIS)
             rule.onRoot().drawFrame()
         }
-        val dir = System.getProperty("roborazzi.output.dir") ?: "build/outputs/roborazzi"
-        rule.onRoot().captureRoboImage("$dir/hub-$name.png")
     }
 
     private fun connected(health: HubHealth) =
@@ -69,6 +91,45 @@ class HubScreenshotTest {
     @Test fun away() = capture("away", connected(HubHealth.Unreachable))
 
     @Test fun stranger() = capture("stranger", connected(HubHealth.OtherCertificate))
+
+    @Test fun waiting() = capture("waiting", connected(HubHealth.Fine), move = waitingMove)
+
+    @Test
+    fun choice() =
+        capture("choice", connected(HubHealth.Fine), move = waitingMove) {
+            rule.onNodeWithText("Move to hub").performClick()
+            rule.mainClock.advanceTimeBy(SETTLE_STEPS * STEP_MILLIS)
+            rule.onNodeWithText("Grok").performClick()
+        }
+
+    @Test
+    fun moveOpen() =
+        capture(
+            "move-open",
+            connected(HubHealth.Unreachable),
+            move =
+                waitingMove.copy(
+                    step = HubMoveStep.Asking,
+                    canStart = false,
+                    problem = HubMoveProblem.Unreachable,
+                ),
+        )
+
+    @Test
+    fun moved() =
+        capture(
+            "moved",
+            connected(HubHealth.Fine),
+            move =
+                waitingMove.copy(
+                    waiting = emptyList(),
+                    moved =
+                        listOf(
+                            MovedAccountUi("Claude", "1", false, false, emptyList()),
+                            MovedAccountUi("Grok", "2", true, false, emptyList()),
+                        ),
+                ),
+        )
 
     private companion object {
         const val SETTLE_STEPS = 20
