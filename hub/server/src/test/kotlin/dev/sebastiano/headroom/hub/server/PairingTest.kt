@@ -218,7 +218,10 @@ class PairingTest {
         assertNull(owner.app.device(token))
         assertEquals("gone", owner.get(id.replace("?", "/state?")).body())
         assertContains(owner.get(id).body(), "The device was not added")
-        assertContains(owner.get("/").body(), "Connect a Mac, and Headroom there can use this hub.")
+        assertContains(
+            owner.get("/").body(),
+            "Connect a Mac or an Android phone, and Headroom there can use this hub.",
+        )
         assertNull(owner.app.confirm(token, number))
     }
 
