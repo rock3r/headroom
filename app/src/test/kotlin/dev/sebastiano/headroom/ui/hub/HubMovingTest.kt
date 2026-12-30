@@ -158,6 +158,24 @@ class HubMovingTest {
     }
 
     @Test
+    fun `who loses the hub during a move hears that the accounts are still here`() {
+        show(
+            waitingMove.copy(canStart = false, problem = HubMoveProblem.Unreachable),
+            on =
+                HubState.Connected(
+                    "192.0.2.7:8750",
+                    "1.7.0",
+                    HubHealth.Unreachable,
+                    FIXED_NOW.epochSeconds,
+                ),
+        )
+        sees("The hub does not answer")
+        sees("Your accounts were not moved. The hub did not answer.")
+        sees("Accounts on this device")
+        rule.onNodeWithText("Move to hub").assertDoesNotExist()
+    }
+
+    @Test
     fun `the result tells what is special about an account`() {
         show(
             waitingMove.copy(

@@ -67,6 +67,7 @@ internal fun HubConnected(
 ) {
     var asksToLeave by rememberSaveable { mutableStateOf(false) }
     val move = device.move
+    val hasWaiting = move != null && move.waiting.isNotEmpty()
     val isUpdating = state.update?.state?.isInProgress == true
     val trouble = state.health.trouble(device.obstacle).takeUnless { isUpdating }
     Column(
@@ -74,10 +75,8 @@ internal fun HubConnected(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         state.notice?.text?.let { HubWarning(stringResource(it)) }
-        if (trouble == null && move != null && move.waiting.isNotEmpty()) {
-            HubWaitingAccounts(move, onMove)
-        }
         if (trouble == null) {
+            if (hasWaiting) HubWaitingAccounts(move, onMove)
             HubOverview(state, isUpdating, actions, clock, onLeave = { asksToLeave = true })
         } else {
             HubCard(trouble, state.address, state.version, state.isChecking) { action ->
@@ -91,6 +90,7 @@ internal fun HubConnected(
                     HubAction.Forget -> actions.onLeave()
                 }
             }
+            if (hasWaiting) HubWaitingAccounts(move, onMove)
         }
         if (asksToLeave) {
             val hasOwn = move?.waiting?.isEmpty() != true
