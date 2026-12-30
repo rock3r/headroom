@@ -11,6 +11,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.test.TestScope
@@ -220,6 +221,22 @@ class HubLiveTest {
         hub.knowsDevice = false
         assertFalse(app.live.catchUp())
         assertEquals(HubHealth.Removed, app.health)
+    }
+
+    @Test
+    fun `an answer that comes after leaving does not bring the hub back`() = runTest {
+        val app = App(this, MutableStateFlow(false)).paired()
+        val caughtUp = backgroundScope.async { app.live.catchUp() }
+        runCurrent()
+        app.controller.leave()
+        runCurrent()
+        assertNull(app.live.view.value)
+
+        hub.states.emit(HubAnswer.Ok(state(3)))
+        runCurrent()
+        assertNull(app.live.view.value)
+        assertNull(keeper.text)
+        assertFalse(caughtUp.await())
     }
 
     @Test

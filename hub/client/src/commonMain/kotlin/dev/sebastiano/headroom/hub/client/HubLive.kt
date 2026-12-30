@@ -100,6 +100,8 @@ public class HubLive(
         val hub = paired.hub.value ?: return false
         startWith(hub.hubId)
         val end = withTimeoutOrNull(longestCatchUp) { listen(isOnce = true) {} }
+        // The user left the hub while it answered, so the answer says nothing about the app now.
+        if (!isPairedWith(hub.hubId, hub.token)) return false
         if (end != null) controller.saw(end)
         return end?.health == HubHealth.Fine
     }
@@ -191,6 +193,8 @@ public class HubLive(
         found.connection.use { connection ->
             val answers = connection.live(hub.token).let { if (isOnce) it.take(1) else it }
             answers.collect { answer ->
+                // It can come after the user has left the hub: see [catchUp].
+                if (!isPairedWith(hub.hubId, hub.token)) return@collect
                 if (answer !is HubAnswer.Ok) {
                     end = answer.toHealth()
                     return@collect
@@ -207,6 +211,10 @@ public class HubLive(
         }
         return Checked(end)
     }
+
+    /** The address can change while the app is connected. That is still the same hub. */
+    private fun isPairedWith(hubId: String, token: String): Boolean =
+        paired.hub.value.let { it?.hubId == hubId && it.token == token }
 
     private fun take(hubId: String, new: LiveState, isLive: Boolean) {
         val last = mutableView.value?.state
