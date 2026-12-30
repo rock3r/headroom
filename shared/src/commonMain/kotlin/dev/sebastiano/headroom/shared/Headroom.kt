@@ -3,15 +3,23 @@ package dev.sebastiano.headroom.shared
 import dev.sebastiano.headroom.auth.TokenStore
 import dev.sebastiano.headroom.data.AccountsRepository
 import dev.sebastiano.headroom.data.account.SignInManager
+import dev.sebastiano.headroom.hub.accounts.AccountRecords
 import dev.sebastiano.headroom.hub.accounts.AuthRemoteSignInSteps
 import dev.sebastiano.headroom.hub.accounts.ForgetfulHubMemory
 import dev.sebastiano.headroom.hub.accounts.ForgetfulHubState
+import dev.sebastiano.headroom.hub.accounts.ForgetfulMoveStore
+import dev.sebastiano.headroom.hub.accounts.GatedAccounts
 import dev.sebastiano.headroom.hub.accounts.HubAccounts
 import dev.sebastiano.headroom.hub.accounts.HubLink
+import dev.sebastiano.headroom.hub.accounts.HubMoves
 import dev.sebastiano.headroom.hub.accounts.HubOrOwnSettings
 import dev.sebastiano.headroom.hub.accounts.HubOrOwnSignIn
 import dev.sebastiano.headroom.hub.accounts.HubServiceSignIn
 import dev.sebastiano.headroom.hub.accounts.HubSignIn
+import dev.sebastiano.headroom.hub.accounts.MoveKeeper
+import dev.sebastiano.headroom.hub.accounts.MoveStore
+import dev.sebastiano.headroom.hub.accounts.MoverParts
+import dev.sebastiano.headroom.hub.accounts.NoRecords
 import dev.sebastiano.headroom.hub.accounts.RemoteSignInSteps
 import dev.sebastiano.headroom.hub.client.NetworkHubConnector
 import dev.sebastiano.headroom.model.AlertPreferences
@@ -169,20 +177,19 @@ internal constructor(parts: HeadroomParts, private val scope: CoroutineScope) {
     /** Gives the accounts of this app to the hub. */
     public val moves: HeadroomMoves =
         HeadroomMoves(
-            AccountMover(
+            HubMoves(
                 moveKeeper,
                 MoverParts(
                     parts.repository,
-                    MoveExport(parts.records, clock),
-                    LeavingAccounts(parts.repository, parts.alerts, signInManager::signOut),
+                    parts.records,
+                    parts.alerts,
+                    clock,
                     parts.compute,
+                    signOut = signInManager::signOut,
                 ),
                 hubLink.live,
                 scope,
             ),
-            moveKeeper,
-            parts.repository,
-            hubLink.live,
             scope,
         )
 
@@ -246,10 +253,9 @@ internal constructor(parts: HeadroomParts, private val scope: CoroutineScope) {
 
     /** A sign-in that was started before a move must not add or change an account during it. */
     private suspend fun <T> unlessMoving(signIn: suspend () -> T): T =
-        moveKeeper.gate.pass(
-            { throw IOException("The accounts are on their way to a hub") },
-            signIn,
-        )
+        moveKeeper.gate.pass({ throw IOException("The accounts are on their way to a hub") }) {
+            signIn()
+        }
 
     private fun ticks(): Flow<Instant> = flow {
         while (true) {

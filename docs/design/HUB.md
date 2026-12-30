@@ -511,9 +511,18 @@ The Android app shares the pairing, the live state and the resets with the Mac a
 - Some providers do not say which account signed in. Then the app asks the user if it is one of the hub's accounts, as on the Mac.
 - A hub that does not offer `addAccount` to the device gets no sign-in. The app says so, and nothing is saved on the phone.
 
+### Moving accounts
+
+The phone moves its own accounts to the hub in the same steps as the Mac app, with the same code in `:hub:accounts`. These parts are different on a phone:
+
+- The state of the move is in a file that no backup contains. The app reads it before anything can contact a provider.
+- The connection to the hub closes when the user leaves the app. The move does not need that connection, because it sends requests of its own. If Android stops the app, the move continues or is cancelled at the next start.
+- A sign-in that is stored but cannot be decrypted stops the move. The app does not treat it as a missing one.
+- Widgets that show an account follow it to its new ID.
+- An Android backup from before the move can still contain the old sign-ins. After a restore from it, remove these accounts from the phone.
+
 ### Limits of the first version
 
-- **Moving accounts:** the phone cannot move its own accounts to the hub yet. They wait on the phone until it leaves the hub.
 - **Resets:** the Android app never uses a reset by itself, with or without a hub. So the accounts that wait on the phone do not compete with the hub.
 
 ## Updates

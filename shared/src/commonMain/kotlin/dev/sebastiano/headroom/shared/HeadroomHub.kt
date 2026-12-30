@@ -1,6 +1,8 @@
 package dev.sebastiano.headroom.shared
 
 import dev.sebastiano.headroom.hub.accounts.HubLink
+import dev.sebastiano.headroom.hub.accounts.MoveKeeper
+import dev.sebastiano.headroom.hub.accounts.isUnderway
 import dev.sebastiano.headroom.hub.accounts.toState
 import dev.sebastiano.headroom.hub.client.HubMemory
 import dev.sebastiano.headroom.hub.client.HubRequest
@@ -111,9 +113,7 @@ internal constructor(
 
     /** It does nothing while accounts are on their way to the hub: see [HeadroomMoves]. */
     public fun leave() {
-        val phase = moves.current.value?.phase
-        if (phase == MovePhase.Preparing || phase == MovePhase.CommitPending) return
-        controller.leave()
+        if (!moves.current.value.isUnderway) controller.leave()
     }
 }
 

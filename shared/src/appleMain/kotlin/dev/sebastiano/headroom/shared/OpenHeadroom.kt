@@ -7,8 +7,10 @@ import dev.sebastiano.headroom.data.openHeadroomStorage
 import dev.sebastiano.headroom.data.prefs.FileResetAttemptStore
 import dev.sebastiano.headroom.hub.accounts.AuthRemoteSignInSteps
 import dev.sebastiano.headroom.hub.accounts.FileHubState
+import dev.sebastiano.headroom.hub.accounts.FileMoveStore
 import dev.sebastiano.headroom.hub.accounts.ForgetfulHubMemory
 import dev.sebastiano.headroom.hub.accounts.HubLink
+import dev.sebastiano.headroom.hub.accounts.StoredRecords
 import dev.sebastiano.headroom.hub.client.NetworkHubConnector
 import dev.sebastiano.headroom.model.AppSettings
 import dev.sebastiano.headroom.model.QuotaDisplay
@@ -21,6 +23,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
+import kotlinx.io.IOException
+import okio.IOException as FileException
 import okio.Path.Companion.toPath
 
 /**
@@ -79,7 +83,7 @@ private fun openHeadroom(
             quotaFetchers = fetchers,
             startZCode = { AuthSignInSteps(authMethods).startZCode() },
             startCursor = { AuthSignInSteps(authMethods).startCursor() },
-            records = StoredRecords(tokenStore, storage, attemptStore, attempts),
+            records = StoredRecords(tokenStore, storage, attempts) { attemptStore.checkForMove() },
             moveStore = FileMoveStore(directory.toPath() / "move.json"),
             openHub = {
                 HubLink(
@@ -92,4 +96,13 @@ private fun openHeadroom(
             onClose = storage::close,
         )
     return Headroom(parts, scope)
+}
+
+private fun FileResetAttemptStore.checkForMove() {
+    try {
+        checkReadable()
+    } catch (failure: FileException) {
+        // On Apple's systems this is another class.
+        throw IOException("Could not read the attempts", failure)
+    }
 }

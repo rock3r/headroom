@@ -150,7 +150,7 @@ fun HeadroomApp(
                 Page.Prototypes ->
                     PrototypesPage(graph, home, formatter, onBack = { page = Page.Settings })
                 Page.Licences -> LicencesScreen(onBack = { page = Page.Settings })
-                Page.Hub -> HubPage(graph.hub, graph.clock, onBack = { page = Page.Settings })
+                Page.Hub -> HubPage(graph, onBack = { page = Page.Settings })
                 Page.Home ->
                     HomeScaffold(
                         home = home,

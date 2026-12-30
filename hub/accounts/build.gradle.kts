@@ -1,5 +1,6 @@
 plugins {
     alias(libs.plugins.headroom.kmp.library)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 kotlin {
@@ -9,6 +10,7 @@ kotlin {
         api(projects.core.model)
         api(projects.core.storage)
         implementation(libs.kotlinx.coroutines.core)
+        implementation(libs.kotlinx.io.core)
         api(libs.okio)
     }
 }

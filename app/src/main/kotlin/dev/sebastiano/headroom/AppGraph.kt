@@ -25,6 +25,7 @@ import dev.sebastiano.headroom.auth.TokenSet
 import dev.sebastiano.headroom.data.DataGraph
 import dev.sebastiano.headroom.data.reset.AndroidResetLog
 import dev.sebastiano.headroom.hub.accounts.AuthRemoteSignInSteps
+import dev.sebastiano.headroom.hub.accounts.HubMoves
 import dev.sebastiano.headroom.hub.accounts.LinkedServiceOnHub
 import dev.sebastiano.headroom.hub.client.HubController
 import dev.sebastiano.headroom.island.ResetIslandAccess
@@ -142,6 +143,8 @@ class AppGraph(
     val resetEvents: ResetEventLog = ResetEventLog.None,
     /** Connects to the user's own hub; null without the data layer. */
     val hub: HubController? = null,
+    /** Gives the accounts of this app to the hub; null without the data layer. */
+    val hubMoves: HubMoves? = null,
     /** Whether the accounts are on the user's hub, for all their devices. */
     private val isOnHub: Flow<Boolean> = flowOf(false),
 ) {
@@ -272,10 +275,10 @@ class AppGraph(
                             steps,
                             scope,
                             completeAgain = { accountId, tokens ->
-                                data.signInManager.reauthenticate(accountId, tokens)
+                                data.saveSignIn { reauthenticate(accountId, tokens) }
                             },
                         ) { tokens ->
-                            data.signInManager.complete(tokens)
+                            data.saveSignIn { complete(tokens) }
                         }
                     data.hub.signIn(remoteSteps(data, bringAppToFront), own)
                 }
@@ -336,6 +339,7 @@ class AppGraph(
                 cursorSignIn = cursorSignIn,
                 promptDismissals = data?.promptDismissals ?: PromptDismissals.None,
                 hub = data?.hub?.link?.controller,
+                hubMoves = data?.accountMoves,
                 isOnHub = isOnHub,
             )
         }
@@ -359,7 +363,7 @@ class AppGraph(
                 serviceSignIn(
                     "ZCode",
                     steps::startZCode,
-                    data.signInManager::signInToZCode,
+                    { id, tokens -> data.saveSignIn { signInToZCode(id, tokens) } },
                     scope,
                     bringAppToFront,
                     refusal,
@@ -368,7 +372,7 @@ class AppGraph(
                 serviceSignIn(
                     "Cursor",
                     steps::startCursor,
-                    data.signInManager::signInToCursor,
+                    { id, tokens -> data.saveSignIn { signInToCursor(id, tokens) } },
                     scope,
                     bringAppToFront,
                     refusal,

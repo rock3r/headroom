@@ -1,8 +1,9 @@
-package dev.sebastiano.headroom.shared
+package dev.sebastiano.headroom.hub.accounts
 
 import dev.sebastiano.headroom.hub.client.HubAnswer
 import dev.sebastiano.headroom.hub.client.HubLive
 import dev.sebastiano.headroom.hub.client.HubMoveAnswer
+import dev.sebastiano.headroom.hub.client.HubMoveProblem
 import dev.sebastiano.headroom.hub.client.HubMoveRequest
 import dev.sebastiano.headroom.hub.protocol.MoveAnswer
 import dev.sebastiano.headroom.hub.protocol.MoveProblem
@@ -10,34 +11,6 @@ import dev.sebastiano.headroom.hub.protocol.MoveReceipt
 import dev.sebastiano.headroom.hub.protocol.MoveRefusal
 import dev.sebastiano.headroom.hub.protocol.MoveRequest
 import dev.sebastiano.headroom.hub.protocol.MoveState
-
-/** What went wrong with a move. */
-public enum class HubMoveProblem {
-    /** This app could not save where the move is. */
-    CouldNotSave,
-    /** An account came or went after the user chose. */
-    Changed,
-    /** This app could not read all of an account, for example because the Keychain is locked. */
-    CouldNotRead,
-    /** The hub did not answer. */
-    Unreachable,
-    /** Not all of it arrived. */
-    Incomplete,
-    /** The hub uses a reset of one of the accounts right now. */
-    Busy,
-    /** Two of the accounts are the same subscription. */
-    SameTwice,
-    /** An attempt to use a reset is still open, and needs a ZCode sign-in that the hub has not. */
-    OtherLink,
-    /** The hub does not know this kind of account. */
-    NotForThisHub,
-    /** The hub waited too long, and has deleted what it got. */
-    TooLate,
-    /** The hub answers, but it does not say what became of the move. */
-    LostTrack,
-    /** The accounts are on the hub, but this app could not remove its own sign-ins. */
-    CouldNotRemove,
-}
 
 /** @property accountId in the app, if it is about one account. */
 internal data class MoveTrouble(val problem: HubMoveProblem, val accountId: String? = null)

@@ -6,6 +6,7 @@ import android.content.SharedPreferences
 import dev.sebastiano.headroom.data.prefs.ResetAttemptsCodec
 import dev.sebastiano.headroom.model.ResetAttempt
 import dev.sebastiano.headroom.model.ResetAttemptStore
+import java.io.IOException
 
 /**
  * Keeps the reset attempts in private shared preferences, so Headroom still knows which reset may
@@ -17,6 +18,12 @@ public class SharedPreferencesResetAttemptStore(
 ) : ResetAttemptStore {
     override fun load(): List<ResetAttempt> =
         prefs.getString(KEY, null)?.let(ResetAttemptsCodec::decode).orEmpty()
+
+    /** @throws IOException when there are attempts, and they cannot be read. */
+    public fun checkReadable() {
+        val text = prefs.getString(KEY, null) ?: return
+        if (!ResetAttemptsCodec.canDecode(text)) throw IOException("The attempts are damaged")
+    }
 
     // Written at once: the attempt must be on disk before the reset is sent. The KTX edit() does
     // not

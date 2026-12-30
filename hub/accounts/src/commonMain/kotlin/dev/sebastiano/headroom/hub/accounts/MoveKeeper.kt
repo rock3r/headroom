@@ -1,4 +1,4 @@
-package dev.sebastiano.headroom.shared
+package dev.sebastiano.headroom.hub.accounts
 
 import dev.sebastiano.headroom.model.Provider
 import kotlin.time.Duration.Companion.seconds
@@ -11,18 +11,18 @@ import kotlinx.coroutines.flow.asStateFlow
  * Where a move to a hub is, here and on the disk. Its [gate] is closed from the first moment when
  * the app may not use its own sign-ins, so make it before anything that can contact a provider.
  */
-internal class MoveKeeper(private val store: MoveStore = ForgetfulMoveStore()) {
+public class MoveKeeper(private val store: MoveStore = ForgetfulMoveStore()) {
     private val mutableCurrent = MutableStateFlow(store.load())
-    val current: StateFlow<SavedMove?> = mutableCurrent.asStateFlow()
+    public val current: StateFlow<SavedMove?> = mutableCurrent.asStateFlow()
 
-    val gate = ProviderGate(isClosed = current.value.closesGate)
+    public val gate: ProviderGate = ProviderGate(isClosed = current.value.closesGate)
 
     /** Whether a hub that nobody can ask may be using the resets of this [provider]. */
-    fun isHeld(provider: Provider): Boolean =
+    public fun isHeld(provider: Provider): Boolean =
         current.value?.lost.orEmpty().any { provider.id in it.providers }
 
     /** @return false when the disk did not take it. Then nothing has changed. */
-    fun change(edit: (SavedMove?) -> SavedMove?): Boolean {
+    internal fun change(edit: (SavedMove?) -> SavedMove?): Boolean {
         val new = edit(current.value)
         if (new != current.value && !store.save(new)) return false
         mutableCurrent.value = new
@@ -31,12 +31,12 @@ internal class MoveKeeper(private val store: MoveStore = ForgetfulMoveStore()) {
     }
 
     /** Tries until it is saved. */
-    suspend fun changeForSure(edit: (SavedMove) -> SavedMove?) {
+    internal suspend fun changeForSure(edit: (SavedMove) -> SavedMove?) {
         while (!change { it?.let(edit) }) delay(PAUSE)
     }
 
     /** The move is over. Only the lost ones stay. */
-    suspend fun end() {
+    internal suspend fun end() {
         changeForSure { move ->
             if (move.lost.isEmpty()) null else SavedMove(MovePhase.Over, lost = move.lost)
         }

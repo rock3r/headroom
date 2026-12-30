@@ -56,6 +56,17 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlinx.coroutines.delay
 
+/** The parts of a page of the Hub screen, not too wide on a large screen. */
+@Composable
+internal fun HubColumn(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Column(
+        modifier = modifier.widthIn(max = 480.dp).fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        content()
+    }
+}
+
 /** One step: what it is, what to do, and the buttons that lead on. */
 @Composable
 internal fun HubStepColumn(

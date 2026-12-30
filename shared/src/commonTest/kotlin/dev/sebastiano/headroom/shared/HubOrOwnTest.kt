@@ -2,11 +2,16 @@ package dev.sebastiano.headroom.shared
 
 import dev.sebastiano.headroom.hub.accounts.ForgetfulHubMemory
 import dev.sebastiano.headroom.hub.accounts.ForgetfulHubState
+import dev.sebastiano.headroom.hub.accounts.ForgetfulMoveStore
+import dev.sebastiano.headroom.hub.accounts.GatedAccounts
 import dev.sebastiano.headroom.hub.accounts.HubAccounts
 import dev.sebastiano.headroom.hub.accounts.HubLink
 import dev.sebastiano.headroom.hub.accounts.HubOrOwnAccounts
 import dev.sebastiano.headroom.hub.accounts.HubOrOwnEvents
 import dev.sebastiano.headroom.hub.accounts.HubOrOwnResets
+import dev.sebastiano.headroom.hub.accounts.MoveKeeper
+import dev.sebastiano.headroom.hub.accounts.MovePhase
+import dev.sebastiano.headroom.hub.accounts.SavedMove
 import dev.sebastiano.headroom.hub.client.HubAnswer
 import dev.sebastiano.headroom.hub.client.HubRequest
 import dev.sebastiano.headroom.hub.client.HubResetAnswer
@@ -54,6 +59,22 @@ class HubOrOwnTest {
     private val ownResets = CountingResetProvider { now }
     private val follows = MutableStateFlow(true)
     private val theirs = Account("theirs", Provider.Grok, "alex@example.com")
+
+    @Test
+    fun `accounts that are being removed do not show`() = runTest {
+        own.add(Account("mine", Provider.Claude, "me@example.com"))
+        own.add(Account("gone", Provider.Grok, "me@example.com"))
+        val store = ForgetfulMoveStore()
+        store.save(SavedMove(MovePhase.Cleanup, "id", "hub", removing = listOf("gone")))
+        val moves = MoveKeeper(store)
+        val hubAccounts = HubAccounts(link().live, backgroundScope)
+        val accounts =
+            HubOrOwnAccounts(GatedAccounts(own, moves), hubAccounts, backgroundScope, moves)
+        assertEquals(listOf("mine"), accounts.ids())
+        settle()
+        assertEquals(listOf("mine"), accounts.ids())
+        assertEquals(listOf("mine"), accounts.current().map { it.account.id })
+    }
 
     @Test
     fun `the accounts of the hub take the place of the own ones`() = runTest {

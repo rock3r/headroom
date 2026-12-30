@@ -1,8 +1,11 @@
-package dev.sebastiano.headroom.shared
+package dev.sebastiano.headroom.hub.accounts
 
-import dev.sebastiano.headroom.auth.CredentialCodec
+import dev.sebastiano.headroom.auth.CredentialKind
 import dev.sebastiano.headroom.auth.CursorCredential
 import dev.sebastiano.headroom.auth.InMemoryTokenStore
+import dev.sebastiano.headroom.auth.StoredCredential
+import dev.sebastiano.headroom.auth.TokenSet
+import dev.sebastiano.headroom.auth.TokenStore
 import dev.sebastiano.headroom.auth.ZCodeCredential
 import dev.sebastiano.headroom.data.StoredHistory
 import dev.sebastiano.headroom.data.db.ResetEventEntity
@@ -35,13 +38,13 @@ import okio.Path
 
 class MoveExportTest {
     private val now = Instant.parse("2026-12-28T12:00:00Z")
-    private val signIns = StubbornTokenStore(InMemoryTokenStore())
-    private val records = TestRecords(signIns)
+    private val signIns = InMemoryTokenStore()
+    private val records = FakeRecords(signIns)
     private val export = MoveExport(records) { now }
 
     @Test
     fun `an account goes with its history`() = runTest {
-        signIns.add("a")
+        addSignIn("a")
         records.history =
             StoredHistory(
                 listOf(UsagePointEntity("a", "weekly", 5, 12.5, 9)),
@@ -69,7 +72,7 @@ class MoveExportTest {
     @Test
     fun `only the second sign-in of its own provider goes along`() = runTest {
         listOf("a", ZCodeCredential.idFor("a"), CursorCredential.idFor("a")).forEach {
-            signIns.add(it)
+            addSignIn(it)
         }
         assertEquals(setOf(SignInRequest.ZCODE), export("a", Provider.ZAi).links.keys)
         assertEquals(setOf(SignInRequest.CURSOR), export("a", Provider.Grok).links.keys)
@@ -78,7 +81,7 @@ class MoveExportTest {
 
     @Test
     fun `every reset that was used or handled counts on the hub`() = runTest {
-        signIns.add("a")
+        addSignIn("a")
         val soon = now + 1.hours
         val later = now + 5.hours
         records.attempts =
@@ -119,14 +122,14 @@ class MoveExportTest {
     @Test
     fun `an account without a sign-in or with one that is locked cannot go`() = runTest {
         assertEquals("a", assertFailsWith<CannotExport> { export("a", Provider.ZAi) }.accountId)
-        signIns.add("a")
+        addSignIn("a")
         records.locked += ZCodeCredential.idFor("a")
         assertEquals("a", assertFailsWith<CannotExport> { export("a", Provider.ZAi) }.accountId)
     }
 
     @Test
     fun `the hub must have all of it`() = runTest {
-        signIns.add("a")
+        addSignIn("a")
         val request = MoveRequest(listOf(export("a", Provider.Codex)))
         assertTrue(listOf(MoveReceipt("a")).areFor(request))
         assertTrue(listOf(MoveReceipt("a", hadSignIn = true)).areFor(request))
@@ -134,25 +137,6 @@ class MoveExportTest {
         assertFalse(listOf(MoveReceipt("b")).areFor(request))
         assertFalse(listOf(MoveReceipt("a", points = 1)).areFor(request))
         assertFalse(listOf(MoveReceipt("a"), MoveReceipt("a")).areFor(request))
-    }
-
-    @Test
-    fun `a sign-in that is there and cannot be read is not a missing one`() = runTest {
-        val values = MemorySecureValueStore()
-        val store = SecureTokenStore(values)
-        assertNull(store.loadForSure("a"))
-        store.save(fakeSignIn("a", "token"), expectedRevision = null)
-        assertEquals("token", store.loadForSure("a")?.accessToken)
-        values.entries["credential.a"] = "damaged"
-        assertFailsWith<IOException> { store.loadForSure("a") }
-        values.entries["credential.a"] = CredentialCodec.encode(fakeSignIn("a", "token"))
-        values.refused += listOf("credential.a", "revision.a")
-        assertFailsWith<IOException> { store.loadForSure("a") }
-        values.refused.clear()
-        assertEquals("token", store.loadForSure("a")?.accessToken)
-        // Its revision stays, and that is no sign-in.
-        store.delete("a")
-        assertNull(store.loadForSure("a"))
     }
 
     @Test
@@ -181,6 +165,12 @@ class MoveExportTest {
         } finally {
             FileSystem.SYSTEM.delete(file)
         }
+    }
+
+    private suspend fun addSignIn(id: String) {
+        val tokens =
+            TokenSet(Provider.Claude, CredentialKind.OAuth, "token", "refresh of $id", null)
+        signIns.save(tokens.toCredential(id), expectedRevision = null)
     }
 
     private fun temporaryFile(): Path =
@@ -214,4 +204,20 @@ class MoveExportTest {
             attemptKey = key,
             settled = settled,
         )
+}
+
+private class FakeRecords(private val signIns: TokenStore) : AccountRecords {
+    /** Those that cannot be read. */
+    val locked = mutableSetOf<String>()
+    var history = StoredHistory(emptyList(), emptyList())
+    var attempts = emptyList<ResetAttempt>()
+
+    override suspend fun signIn(id: String): StoredCredential? {
+        if (id in locked) throw IOException("Locked")
+        return signIns.load(id)
+    }
+
+    override suspend fun history(accountId: String): StoredHistory = history
+
+    override suspend fun attempts(accountId: String): List<ResetAttempt> = attempts
 }

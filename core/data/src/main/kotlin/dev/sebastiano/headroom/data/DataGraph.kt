@@ -36,10 +36,15 @@ import dev.sebastiano.headroom.data.reset.SharedPreferencesResetLedger
 import dev.sebastiano.headroom.data.reset.SharedPreferencesResetReminderLedger
 import dev.sebastiano.headroom.data.sync.HeadroomWorkerFactory
 import dev.sebastiano.headroom.data.sync.SyncWorker
+import dev.sebastiano.headroom.hub.accounts.GatedAccounts
+import dev.sebastiano.headroom.hub.accounts.GatedResets
+import dev.sebastiano.headroom.hub.accounts.HubMoves
 import dev.sebastiano.headroom.hub.accounts.HubOrOwnAccounts
 import dev.sebastiano.headroom.hub.accounts.HubOrOwnEvents
 import dev.sebastiano.headroom.hub.accounts.HubOrOwnResets
 import dev.sebastiano.headroom.hub.accounts.HubOrOwnSettings
+import dev.sebastiano.headroom.hub.accounts.MoverParts
+import dev.sebastiano.headroom.hub.accounts.StoredRecords
 import dev.sebastiano.headroom.hub.client.HubConnector
 import dev.sebastiano.headroom.hub.client.NetworkHubConnector
 import dev.sebastiano.headroom.model.AlertPreferences
@@ -51,6 +56,7 @@ import dev.sebastiano.headroom.model.SettingsRepository
 import dev.sebastiano.headroom.quota.QuotaFetchers
 import dev.sebastiano.headroom.quota.ResetClients
 import dev.sebastiano.headroom.quota.ResetLog
+import java.io.IOException
 import kotlin.coroutines.CoroutineContext
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -101,6 +107,8 @@ public class DataGraph(
     hubConnector: HubConnector = NetworkHubConnector(),
     /** The one thread that talks to the hub. */
     hubContext: CoroutineContext = Dispatchers.Main.immediate,
+    /** Accounts have got new IDs, from the old one to that of the hub. See [HubMoves]. */
+    private val onNewAccountIds: suspend (Map<String, String>) -> Unit = {},
 ) {
     private val appContext = context.applicationContext
 
@@ -133,9 +141,17 @@ public class DataGraph(
     /** The accounts of the hub, or the app's own ones. */
     public val repository: AccountsRepository =
         SignInAlertingRepository(
-            HubOrOwnAccounts(roomRepository, hub.accounts, hub.scope),
+            HubOrOwnAccounts(
+                GatedAccounts(roomRepository, hub.moves),
+                hub.accounts,
+                hub.scope,
+                hub.moves,
+            ),
             signInAlerts,
         )
+
+    private val attemptStore = SharedPreferencesResetAttemptStore(appContext)
+    private val attempts = ResetAttempts(clock, attemptStore)
 
     /**
      * The resets of the signed-in accounts: read by each sync and stored with the snapshot, and
@@ -143,15 +159,18 @@ public class DataGraph(
      */
     public val resetProvider: ResetProvider =
         HubOrOwnResets(
-            SyncedResetProvider(
-                // What storage holds now: right after a refresh, accounts.value may still be the
-                // old one.
-                accounts = { roomRepository.current() },
-                fetcher = accountFetcher,
-                clients = resetClients,
-                attempts = ResetAttempts(clock, SharedPreferencesResetAttemptStore(appContext)),
-                clock = clock,
-                log = resetLog,
+            GatedResets(
+                SyncedResetProvider(
+                    // What storage holds now: right after a refresh, accounts.value may still be
+                    // the old one.
+                    accounts = { roomRepository.current() },
+                    fetcher = accountFetcher,
+                    clients = resetClients,
+                    attempts = attempts,
+                    clock = clock,
+                    log = resetLog,
+                ),
+                hub.moves,
             ),
             hub.accounts,
         )
@@ -165,7 +184,7 @@ public class DataGraph(
     public val alertPreferences: AlertPreferences = storage.alertPreferences
 
     /** Turns finished sign-ins into accounts of the app's own, and signs these out. */
-    public val signInManager: SignInManager =
+    private val signInManager: SignInManager =
         SignInManager(
             store = tokenStore,
             accounts = SignInAlertingRepository(roomRepository, signInAlerts),
@@ -173,6 +192,34 @@ public class DataGraph(
             onSignedIn = restoreCredentials::createRestoreCredential,
             onAllSignedOut = restoreCredentials::clearRestoreCredential,
         )
+
+    /**
+     * Saves a finished sign-in as an account of the app's own. One that was started before a move
+     * must not add or change an account during it.
+     *
+     * @throws IOException while the accounts are on their way to a hub.
+     */
+    public suspend fun <T> saveSignIn(save: suspend SignInManager.() -> T): T =
+        hub.moves.gate.pass({ throw IOException("The accounts are on their way to a hub") }) {
+            signInManager.save()
+        }
+
+    /** Gives the accounts of this app to the hub. Use it on the main thread. */
+    public val accountMoves: HubMoves by lazy {
+        HubMoves(
+            hub.moves,
+            MoverParts(
+                accounts = roomRepository,
+                records = StoredRecords(tokenStore, storage, attempts, attemptStore::checkReadable),
+                alerts = alertPreferences,
+                clock = clock,
+                onNewIds = onNewAccountIds,
+                signOut = signInManager::signOut,
+            ),
+            hub.link.live,
+            hub.scope,
+        )
+    }
 
     private val scheduler =
         AlarmResetScheduler(appContext) { overdue ->
@@ -218,6 +265,8 @@ public class DataGraph(
      */
     @OptIn(FlowPreview::class)
     public fun start() {
+        // A move that the last run of the app did not end goes on by itself.
+        hub.scope.launch { accountMoves }
         scope.launch { reconcileRestoreCredentials() }
         scope.launch {
             settings.settings

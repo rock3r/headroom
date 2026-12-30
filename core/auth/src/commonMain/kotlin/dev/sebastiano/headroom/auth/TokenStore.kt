@@ -18,6 +18,14 @@ public interface TokenStore {
     public suspend fun load(accountId: String): StoredCredential?
 
     /**
+     * The same as [load], but null only when there is no credential. A store whose credentials can
+     * be there and yet not be readable must override it.
+     *
+     * @throws kotlinx.io.IOException when there is one, and it cannot be read.
+     */
+    public suspend fun loadForSure(accountId: String): StoredCredential? = load(accountId)
+
+    /**
      * Saves [credential] under its account id, but only if the stored revision still equals
      * [expectedRevision]. Pass null when nothing may be stored for the account yet.
      *

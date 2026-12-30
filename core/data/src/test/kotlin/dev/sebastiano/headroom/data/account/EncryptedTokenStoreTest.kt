@@ -5,8 +5,11 @@ import androidx.test.core.app.ApplicationProvider
 import dev.sebastiano.headroom.auth.CredentialKind
 import dev.sebastiano.headroom.auth.StoredCredential
 import dev.sebastiano.headroom.model.Provider
+import java.io.IOException
+import java.security.GeneralSecurityException
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -203,4 +206,26 @@ class EncryptedTokenStoreTest {
             assertFalse(destCipher.restoreKeyset(wrappedKeyset, restoreKey))
             assertEquals("secret-access", destStore.load("a1")?.accessToken)
         }
+
+    @Test
+    fun `a sign-in that is there and cannot be read is not a missing one`() = runTest {
+        val prefs = context.getSharedPreferences("sure", Context.MODE_PRIVATE)
+        val store = EncryptedTokenStore(context, XorCipher, prefs)
+        assertNull(store.loadForSure("a1"))
+        store.save(credential(), expectedRevision = null)
+        assertEquals("secret-access", store.loadForSure("a1")?.accessToken)
+
+        val locked =
+            object : CredentialCipher by XorCipher {
+                override fun decrypt(encrypted: ByteArray, associatedData: ByteArray): ByteArray =
+                    throw GeneralSecurityException("No key")
+            }
+        assertFailsWith<IOException> {
+            EncryptedTokenStore(context, locked, prefs).loadForSure("a1")
+        }
+
+        // Its revision stays, and that is no sign-in.
+        store.delete("a1")
+        assertNull(store.loadForSure("a1"))
+    }
 }

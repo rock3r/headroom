@@ -81,6 +81,7 @@ open class HeadroomApplication :
                     environment = AndroidIslandEnvironment(this, foreground),
                     mainContext = Dispatchers.Main.immediate,
                 ),
+            onNewAccountIds = { widgetConfigs.replaceAccounts(it) },
         )
     }
 
@@ -101,7 +102,10 @@ open class HeadroomApplication :
             tileSettings = tileSettings,
         )
 
-    override val widgetConfigStore: WidgetConfigStore by lazy {
+    override val widgetConfigStore: WidgetConfigStore
+        get() = widgetConfigs
+
+    private val widgetConfigs by lazy {
         DataStoreWidgetConfigStore(
             PreferenceDataStoreFactory.create(scope = appScope) {
                 preferencesDataStoreFile(WIDGETS_STORE)
