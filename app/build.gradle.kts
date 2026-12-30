@@ -113,6 +113,8 @@ aboutLibraries {
 dependencies {
     // Keep the app and its instrumented tests on the same version as androidx.test.
     constraints { implementation(libs.androidx.concurrent.futures) }
+    // Play services bring a Fragment version from before permission requests worked with it.
+    constraints { implementation(libs.androidx.fragment) }
     implementation(projects.core.data)
     implementation(projects.core.designsystem)
     implementation(projects.thirdParty.composeCharts)
@@ -129,6 +131,7 @@ dependencies {
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.work.runtime)
     implementation(libs.haze)
+    implementation(libs.play.code.scanner)
     implementation(libs.haze.blur)
     implementation(libs.aboutlibraries.compose.m3)
     // Trace sections for performance work. Release builds keep the library's stub tracer; debug

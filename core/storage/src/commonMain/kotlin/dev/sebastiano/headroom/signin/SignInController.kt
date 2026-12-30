@@ -100,5 +100,7 @@ public enum class SignInError {
     Network,
     /** Signing an account in again, the user signed in to another account of the provider. */
     DifferentAccount,
+    /** The device has a hub, and the hub has the accounts. */
+    OnHub,
     Unknown,
 }

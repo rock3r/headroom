@@ -8,6 +8,9 @@ import android.content.Context
 import android.content.res.Configuration
 import android.os.Bundle
 import android.os.PowerManager
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /** What the device is doing right now, as far as the island cares. */
 internal interface IslandEnvironment {
@@ -25,17 +28,27 @@ internal interface IslandEnvironment {
 
 /** Counts the started activities, so the app knows whether the user can see it. */
 internal class ForegroundTracker : Application.ActivityLifecycleCallbacks {
-    @Volatile private var started = 0
+    private var started = 0
+
+    private val visible = MutableStateFlow(false)
+
+    /** Whether the user can see the app, for whoever has to act when that changes. */
+    val isVisible: StateFlow<Boolean> = visible.asStateFlow()
 
     val isForeground: Boolean
-        get() = started > 0
+        get() = visible.value
 
     override fun onActivityStarted(activity: Activity) {
-        started++
+        count(1)
     }
 
     override fun onActivityStopped(activity: Activity) {
-        started = (started - 1).coerceAtLeast(0)
+        count(-1)
+    }
+
+    private fun count(change: Int) {
+        started = (started + change).coerceAtLeast(0)
+        visible.value = started > 0
     }
 
     override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit

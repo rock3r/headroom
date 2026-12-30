@@ -295,6 +295,7 @@ private fun signInFailure(failed: ServiceSignInState.Failed): String =
                     stringResource(R.string.redeem_sign_in_different_account, CURSOR_SERVICE_NAME)
             }
         }
+        SignInError.OnHub -> stringResource(R.string.signin_error_on_hub)
         SignInError.Unknown -> stringResource(R.string.signin_error_unknown)
     }
 

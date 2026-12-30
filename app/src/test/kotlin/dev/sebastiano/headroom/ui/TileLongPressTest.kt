@@ -13,6 +13,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeUp
 import androidx.test.core.app.ApplicationProvider
 import dev.sebastiano.headroom.MainActivity
 import dev.sebastiano.headroom.TestHeadroomApplication
@@ -94,6 +95,8 @@ class TileLongPressTest {
         rule
             .onNodeWithTag(SETTINGS_LIST_TAG)
             .performScrollToNode(hasText("Version", substring = true))
+            // To the very end, so the tile's rows are out of sight.
+            .performTouchInput { swipeUp() }
         rule.onNodeWithTag(ADD_TILE_TAG).assertIsNotDisplayed()
 
         activity.newIntent(longPress())

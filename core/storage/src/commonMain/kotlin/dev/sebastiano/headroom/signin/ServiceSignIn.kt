@@ -80,6 +80,8 @@ public class ServiceSignIn(
     private val save: suspend (accountId: String, tokens: TokenSet) -> Unit,
     private val scope: CoroutineScope,
     private val returnToApp: () -> Unit = {},
+    /** Why the user cannot sign in right now, or null. Nothing is started or readied then. */
+    private val refusal: () -> SignInError? = { null },
     private val log: (String) -> Unit = {},
 ) {
     private val mutableState = MutableStateFlow<ServiceSignInState>(ServiceSignInState.Idle)
@@ -96,6 +98,7 @@ public class ServiceSignIn(
      * account is left alone; a failed prepare is tried again on the tap.
      */
     public fun prepare(accountId: String) {
+        if (refusal() != null) return
         val current = mutableState.value
         val running =
             current.accountId == accountId &&
@@ -139,6 +142,11 @@ public class ServiceSignIn(
      * for another account stops.
      */
     public fun start(accountId: String) {
+        refusal()?.let {
+            job?.cancel()
+            mutableState.value = ServiceSignInState.Failed(accountId, it)
+            return
+        }
         val current = mutableState.value
         if (current is ServiceSignInState.Waiting && current.accountId == accountId) {
             log("$label sign-in: opening the page again")

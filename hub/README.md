@@ -4,7 +4,7 @@ Headroom Hub is a server for your own network. It keeps the sign-ins, reads the 
 
 **The first official hub comes with the first Headroom release after 1.7.0.** Until then, build one from source, as this page explains.
 
-Only the Mac app can connect to a hub. Headroom 1.7.0 and older have no Hub page, so you also need the next release, or [a build from source](../macosApp/README.md).
+The Mac app and the Android app can connect to a hub. Headroom 1.7.0 and older have no Hub page, so you also need the next release, or a build from source: see the guide for [macOS](../macosApp/README.md), or [the README](../README.md) for Android.
 
 ## Build the container image
 

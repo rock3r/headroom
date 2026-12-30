@@ -126,7 +126,7 @@ To build Headroom or change the code, start here:
 | [Architecture](docs/ARCHITECTURE.md) | The modules, and how data moves between them |
 | [Testing](docs/TESTING.md) and [static analysis](docs/STATIC-ANALYSIS.md) | The checks that every change must pass |
 | [Conventions](docs/CONVENTIONS.md) | Code style and git workflow |
-| [Headroom Hub](hub/README.md) | How to build and run your own server, which keeps the accounts for your Macs |
+| [Headroom Hub](hub/README.md) | How to build and run your own server, which keeps the accounts for your devices |
 | [iOS app](iosApp/README.md) and [Mac app](macosApp/README.md) | How to build and test each app |
 | [Releasing](docs/RELEASING.md) | How a new version reaches users |
 

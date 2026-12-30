@@ -2,6 +2,7 @@ package dev.sebastiano.headroom.appdata
 
 import dev.sebastiano.headroom.model.Account
 import dev.sebastiano.headroom.model.AccountState
+import dev.sebastiano.headroom.model.NoResets
 import dev.sebastiano.headroom.model.Provider
 import dev.sebastiano.headroom.model.RedeemOutcome
 import dev.sebastiano.headroom.model.ResetAttempt
@@ -89,6 +90,28 @@ class ResetCenterHistoryTest {
 
             assertEquals(listOf("record c1 credits key-1", "refresh c1"), calls)
             assertEquals(listOf(now), recordedAt)
+        }
+
+    @Test
+    fun `a sheet uses its own provider, and what it does shows everywhere`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val shown = ResetAvailability(emptyList(), canAskForMore = true)
+            val ofSheet = FakeProvider(RedeemOutcome.Success(2))
+            val opened = mutableListOf<ResetAvailability>()
+            val provider =
+                object : ResetProvider by FakeProvider(RedeemOutcome.Unsupported) {
+                    override fun forSheet(account: Account, shown: ResetAvailability) =
+                        ofSheet.also {
+                            opened += shown
+                        }
+                }
+            val routed = RealOrDemoResetProvider({ true }, provider, NoResets)
+            val sheet = center(routed, backgroundScope).forSheet(account, shown)
+
+            assertEquals(RedeemOutcome.Success(2), sheet.redeem(account, "credits", key))
+            advanceUntilIdle()
+            assertEquals(listOf(shown), opened)
+            assertEquals(listOf("record c1 credits key-1", "refresh c1"), calls)
         }
 
     @Test

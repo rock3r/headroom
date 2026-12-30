@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -110,6 +111,10 @@ class AppearanceTest {
         openSettingsAt(REDUCE_MOTION_TAG)
         rule.onNodeWithTag(REDUCE_MOTION_TAG).performClick()
         assertEquals(MotionPreference.Reduced, settings.settings.value.motion)
+        // The close button is at the top of the list, and scrolls with it.
+        rule
+            .onNodeWithTag(SETTINGS_LIST_TAG)
+            .performScrollToNode(hasContentDescription("Close settings"))
         rule.onNodeWithContentDescription("Close settings").performClick()
 
         rule

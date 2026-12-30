@@ -57,7 +57,8 @@ constructor(
         // Application class rather than HeadroomApplication.
         val job = SupervisorJob()
         val scope = CoroutineScope(job + dispatcher)
-        val dataGraph = DataGraph(this, scope)
+        // This blocks the main thread, so nothing that it waits for may need that thread.
+        val dataGraph = DataGraph(this, scope, hubContext = dispatcher.limitedParallelism(1))
         try {
             dataGraph.onRestoreFinished()
         } finally {

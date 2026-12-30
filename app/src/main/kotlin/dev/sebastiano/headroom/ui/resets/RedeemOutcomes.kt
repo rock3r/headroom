@@ -52,6 +52,7 @@ import dev.sebastiano.headroom.R
 import dev.sebastiano.headroom.designsystem.HeadroomIcons
 import dev.sebastiano.headroom.designsystem.animationsEnabled
 import dev.sebastiano.headroom.model.AskOutcome
+import dev.sebastiano.headroom.model.HubResetProblem
 import dev.sebastiano.headroom.model.QuotaErrorKind
 import dev.sebastiano.headroom.model.RedeemOutcome
 import dev.sebastiano.headroom.model.RedeemStep
@@ -346,6 +347,33 @@ private fun unsupportedLook(): OutcomeLook =
         stringResource(R.string.redeem_unsupported_title),
         stringResource(R.string.redeem_unsupported_body),
     )
+
+/** The user's hub used no reset, and the provider has nothing to do with that. */
+@Composable
+internal fun HubUsedNothing(problem: HubResetProblem, actions: RedeemActions) {
+    val colors = MaterialTheme.colorScheme
+    val hasChanged = problem == HubResetProblem.Changed
+    val look =
+        OutcomeLook(
+            if (hasChanged) HeadroomIcons.Sync else HeadroomIcons.Error,
+            colors.surfaceContainerHighest,
+            colors.onSurfaceVariant,
+            stringResource(
+                if (hasChanged) R.string.redeem_changed_title else R.string.redeem_hub_away_title,
+            ),
+            stringResource(
+                if (hasChanged) R.string.redeem_changed_body else R.string.redeem_hub_away_body,
+            ),
+        )
+    OutcomeBlock(look) {
+        CloseAnd(
+            if (hasChanged) R.string.redeem_look_again else R.string.redeem_try_again,
+            actions.onTryAgain,
+            actions.onClose,
+            Modifier.testTag(REDEEM_TRY_AGAIN_TAG),
+        )
+    }
+}
 
 /** The provider's answer to "Ask for a reset card". A granted card can be used at once. */
 @Composable

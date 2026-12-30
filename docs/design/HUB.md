@@ -4,7 +4,7 @@
 The product decisions are in the epic, [rock3r/headroom#122](https://github.com/rock3r/headroom/issues/122). This document says how to build its first milestone.
 
 Milestone 1 is a hub on Linux that owns the accounts, reads the quotas and uses the resets, and a Mac app that connects to it over the local network or Tailscale.
-Android, iOS, Cloudflare Access and push come later.
+The Android app is the first part of milestone 2: see [The Android app](#the-android-app). iOS, Cloudflare Access and push come later.
 
 ## Summary
 
@@ -486,6 +486,28 @@ If the hub cannot be reached, the app leaves anyway, and tells the user to remov
 - Alerts, the order of windows and the appearance stay on each Mac. Account names, account order, automatic resets and history length belong to the hub.
 - `Info.plist` gets `NSLocalNetworkUsageDescription`, which it does not have today. macOS shows this text when it asks the user to allow access to the local network.
 - Settings get a **Hub** page: connect, status, version, update and leave.
+
+## The Android app
+
+The Android app shares the pairing, the live state and the resets with the Mac app, through `:hub:client` and `:hub:accounts`. While it is connected, all screens, widgets and notifications show the hub's accounts. This section says what is different on a phone.
+
+### Pairing on a phone
+
+- The dashboard's page for a new device shows the pairing link as a QR code too. The user scans it in **Settings**, then **Headroom Hub**. The scanner is the one of Google Play services, so Headroom needs no access to the camera. Without Play services, the user pastes the link.
+- A tap on **Open in Headroom** in the phone's own browser opens the app with the link. Any web page can open such a link. So the app shows the address and asks before it contacts the hub, and the number from the dashboard still has to follow.
+- Android 17 asks the user before an app may use the local network. Headroom asks for this permission when the user selects **Connect**, not earlier. After a no, the app still tries, because not every address needs the permission. If the hub does not answer then, the app names the permission and opens the right settings.
+
+### Connection and battery
+
+- The app follows the hub's live state only while somebody looks at it. The connection closes five seconds after the app leaves the screen.
+- In the background, the normal sync reads the hub's state once. It does not ask the hub to contact the providers.
+- The device token is encrypted with a key of the Android Keystore, in a file that no backup contains. A new phone must pair again.
+
+### Limits of the first version
+
+- **Sign-ins:** while the phone has a hub, no sign-in starts on the phone. Such an account would belong to the phone, and nobody would see it. The app says to use the Mac.
+- **Moving accounts:** the phone cannot move its own accounts to the hub yet. They wait on the phone until it leaves the hub.
+- **Resets:** the Android app never uses a reset by itself, with or without a hub. So the accounts that wait on the phone do not compete with the hub.
 
 ## Updates
 
