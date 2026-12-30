@@ -57,8 +57,8 @@ class ResetReminderSettingsTest {
         openReminderRow()
 
         rule.onNodeWithTag(RESET_EXPIRY_REMINDERS_TAG).assertIsOn()
-        rule.onNodeWithText("Remind me before a reset expires").assertIsDisplayed()
-        rule.onNodeWithText("At most one a day", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Remind me before a spare reset expires").assertIsDisplayed()
+        rule.onNodeWithText("at most once a day", substring = true).assertIsDisplayed()
     }
 
     @Test

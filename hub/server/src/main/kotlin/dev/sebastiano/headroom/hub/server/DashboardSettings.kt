@@ -57,7 +57,7 @@ internal class DashboardSettings(
 private fun HTML.settingsPage(settings: LiveSettings) =
     page("Settings", signedIn = true, narrow = true, path = DashboardSettings.PATH) {
         h1 { +"Settings" }
-        p("evidence") { +"They are the same for all your accounts and devices." }
+        p("evidence") { +"These settings apply to all accounts and devices on this hub." }
         form(action = DashboardSettings.PATH, method = FormMethod.post, classes = "settings") {
             choice(
                 DashboardSettings.RESETS,
@@ -74,7 +74,7 @@ private fun HTML.settingsPage(settings: LiveSettings) =
                 p("hint") {
                     +"The hub uses a spare reset that is about to expire, if it helps. "
                     +"First turn this off in each Headroom app that is not connected to this hub. "
-                    +"Two of them could use two resets."
+                    +"If both use a spare reset, you lose one."
                 }
                 p("hint") {
                     +"Z.AI does not let the hub choose which spare reset it uses. "
@@ -97,7 +97,7 @@ private fun HTML.settingsPage(settings: LiveSettings) =
                     +"Keep a year of history"
                 }
                 p("hint") {
-                    +"Without this, the hub deletes everything that is older than 60 days."
+                    +"Without this, the hub deletes usage that is older than 60 days."
                 }
             }
             div("buttons") {

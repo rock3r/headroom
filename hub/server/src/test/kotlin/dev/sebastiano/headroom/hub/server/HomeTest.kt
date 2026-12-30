@@ -28,7 +28,7 @@ class HomeTest {
         assertEquals("Connect your first device", verdict(offline, devices = emptyList()))
         assertEquals("A device is waiting", verdict(fine, devices = listOf(waiting)))
         assertEquals("One account has old numbers", verdict(fine, offline))
-        assertEquals("The hub reads your quotas", verdict(fine, new))
+        assertEquals("Getting your limits", verdict(fine, new))
         assertEquals("Your account is up to date", verdict(fine))
         assertEquals("Both accounts are up to date", verdict(fine, fine))
     }

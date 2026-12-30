@@ -33,7 +33,7 @@ enum PaceTexts {
                 : "At this rate you reach 100% in about \(until), \(before) before the reset."
         }
         guard chart.usedPercent > 0.5, let end = chart.projectedEndPercent?.doubleValue else {
-            return "The window just reset. Nothing used yet."
+            return "This limit just reset. Nothing used yet."
         }
         let used = Int(end.rounded())
         let left = 100 - used
@@ -42,8 +42,8 @@ enum PaceTexts {
         case ("weekly", true): "At this rate you end the week with about \(left)% left."
         case ("monthly", false): "At this rate you end the month at about \(used)%."
         case ("monthly", true): "At this rate you end the month with about \(left)% left."
-        case (_, false): "At this rate you end the window at about \(used)%."
-        case (_, true): "At this rate you end the window with about \(left)% left."
+        case (_, false): "At this rate you will be at about \(used)% at the reset."
+        case (_, true): "At this rate you will have about \(left)% left at the reset."
         }
     }
 }

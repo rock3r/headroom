@@ -203,7 +203,7 @@ class HubUpdatesTest {
         withOwner(updater) { owner ->
             assertContains(owner.get("/about").body(), "href=\"/version\"")
             assertFalse("/version" in owner.get("/").body())
-            assertContains(owner.get("/version").body(), "has not looked")
+            assertContains(owner.get("/version").body(), "has not checked")
             val before = owner.get("/version/state").body()
 
             assertEquals(

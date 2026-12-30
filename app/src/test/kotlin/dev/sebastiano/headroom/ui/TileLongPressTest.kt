@@ -88,7 +88,7 @@ class TileLongPressTest {
     }
 
     @Test
-    @Config(qualifiers = "w891dp-h411dp")
+    @Config(qualifiers = "w891dp-h381dp")
     fun `a long press while Settings is scrolled past the tile's rows scrolls back up to them`() {
         val activity = launch(Intent(context, MainActivity::class.java))
         rule.onNodeWithContentDescription("Settings").performClick()

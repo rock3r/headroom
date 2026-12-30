@@ -58,13 +58,13 @@ internal fun HTML.checkResetsPage(accounts: List<HubAccount>, age: (Long) -> Dur
                 input(type = InputType.hidden, name = "id") { value = it.state.account.id }
             }
             div("buttons") {
-                button(type = ButtonType.submit, classes = "primary") { +"The list is right" }
+                button(type = ButtonType.submit, classes = "primary") { +"Confirm the list" }
                 a(href = "/", classes = "button secondary") { +"Not now" }
             }
         }
         p("after hint") {
-            +"Until you confirm, the hub uses no reset of these accounts by itself. You can still "
-            +"use them yourself."
+            +"Until you confirm, the hub uses no spare reset of these accounts by itself. You can "
+            +"still use them yourself."
         }
     }
 

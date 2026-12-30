@@ -133,13 +133,13 @@ class StatsTest {
         scrollTo("Appears once a limit resets")
         scrollTo("No accounts to chart yet")
         // No account has resets, so the reset stat is left out.
-        rule.onNodeWithText("Usage limit resets").assertDoesNotExist()
+        rule.onNodeWithText("Spare resets").assertDoesNotExist()
     }
 
     @Test
     fun `demo mode shows how the usage limit resets were spent`() {
         openStats()
-        scrollToDescription("Usage limit resets in the last 4 weeks:")
+        scrollToDescription("Spare resets in the last 4 weeks:")
     }
 
     @Test
@@ -217,7 +217,7 @@ class StatsTest {
                 )
             }
         }
-        scrollTo("No resets were used or expired in this period")
+        scrollTo("No spare resets were used or expired in this period")
     }
 
     private fun period(used: Int, expired: Int): ResetUsage {

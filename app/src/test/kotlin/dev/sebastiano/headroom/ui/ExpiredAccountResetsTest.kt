@@ -99,7 +99,7 @@ class ExpiredAccountResetsTest {
         rule.waitForIdle()
         rule.onNodeWithTag(RESETS_CARD_TAG).performScrollTo()
 
-        rule.onAllNodes(inResetsCard() and hasText("Use a reset")).assertCountEquals(0)
+        rule.onAllNodes(inResetsCard() and hasText("Use spare reset")).assertCountEquals(0)
         rule
             .onAllNodes(
                 hasTestTag(RESETS_CARD_TAG) and SemanticsMatcher.expectValue(StaleKey, true),
@@ -118,6 +118,6 @@ class ExpiredAccountResetsTest {
         rule.waitForIdle()
         rule.onNodeWithTag(RESETS_CARD_TAG).performScrollTo()
 
-        rule.onAllNodes(inResetsCard() and hasText("Use a reset")).assertCountEquals(1)
+        rule.onAllNodes(inResetsCard() and hasText("Use spare reset")).assertCountEquals(1)
     }
 }

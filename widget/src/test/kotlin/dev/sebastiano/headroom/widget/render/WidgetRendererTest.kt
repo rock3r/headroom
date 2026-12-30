@@ -335,7 +335,7 @@ class WidgetRendererTest {
             val doc = WidgetRenderer.capture(context, state, APP_WIDGET_ID, size, strings)
             val label = "$config $size $host"
             assertTrue(doc.drawsText("2"), "No reset counter in $label")
-            assertContains(doc.text(), "2 resets available now.", message = label)
+            assertContains(doc.text(), "2 spare resets available now.", message = label)
             WidgetRenderer.remoteViews(doc).playAt(size)
         }
     }
@@ -357,7 +357,7 @@ class WidgetRendererTest {
 
         assertTrue(doc.drawsText("9+"))
         assertFalse(doc.drawsText("12"))
-        doc.assertText("12 resets available now.")
+        doc.assertText("12 spare resets available now.")
     }
 
     @Test

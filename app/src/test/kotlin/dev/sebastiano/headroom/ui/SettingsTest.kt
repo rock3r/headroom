@@ -169,7 +169,7 @@ class SettingsTest {
         rule
             .onNodeWithText(
                 "Keeps a year of usage for the charts, in less detail as it gets older. " +
-                    "Turn off to keep only the last 60 days.",
+                    "If you turn this off, Headroom deletes usage that is older than 60 days.",
             )
             .assertIsDisplayed()
         assertTrue(settings.settings.value.keepLongHistory)

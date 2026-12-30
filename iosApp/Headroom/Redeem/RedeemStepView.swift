@@ -24,7 +24,7 @@ struct RedeemStepView: View {
         case let step as RedeemUiFinished:
             RedeemFinished(step: step, account: account, onClose: onClose, onSignIn: onSignIn)
         case is RedeemUiAsking:
-            RedeemBusy(text: "Asking \(account.providerName) for a reset card…")
+            RedeemBusy(text: "Asking \(account.providerName) for a spare reset…")
         case let step as RedeemUiAnswered:
             RedeemAnswered(step: step, providerName: account.providerName, onClose: onClose, onSignIn: onSignIn)
         case is RedeemUiSignInRequired:

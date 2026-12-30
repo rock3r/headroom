@@ -20,8 +20,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * The "Usage limit resets" card of the Stats tab, with the demo history, for the last 4 weeks and
- * the last 12 months. Recorded with `./gradlew :app:recordRoborazziDebug` into
+ * The "Spare resets" card of the Stats tab, with the demo history, for the last 4 weeks and the
+ * last 12 months. Recorded with `./gradlew :app:recordRoborazziDebug` into
  * `app/build/outputs/roborazzi/prototypes`. Recordings for review, not assertions.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -37,9 +37,11 @@ class ResetUsageScreenshotTest {
         }
         rule.mainClock.autoAdvance = true
         rule.onNodeWithContentDescription("Stats").performClick()
-        rule.onNodeWithTag(STATS_TAG).performScrollToNode(hasText("Usage limit resets"))
+        rule.onNodeWithTag(STATS_TAG).performScrollToNode(hasText("Spare resets"))
         period?.let { rule.onNodeWithText(it).performClick() }
-        rule.onNodeWithTag(STATS_TAG).performScrollToNode(hasText("A reset counts as used", true))
+        rule
+            .onNodeWithTag(STATS_TAG)
+            .performScrollToNode(hasText("A spare reset counts as used", true))
         rule.mainClock.autoAdvance = false
         repeat(PROTOTYPE_SETTLE_STEPS) {
             rule.mainClock.advanceTimeBy(PROTOTYPE_STEP_MILLIS)

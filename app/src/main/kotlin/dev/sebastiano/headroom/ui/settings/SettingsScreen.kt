@@ -561,17 +561,6 @@ private fun QuotaDisplayPicker(
                     }
                 }
             }
-            Text(
-                text =
-                    stringResource(
-                        when (display) {
-                            QuotaDisplay.Used -> R.string.settings_quota_used_body
-                            QuotaDisplay.Left -> R.string.settings_quota_left_body
-                        },
-                    ),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
     }
 }
@@ -696,7 +685,6 @@ private fun LicencesRow(onOpenLicences: () -> Unit, modifier: Modifier = Modifie
         action = RowAction.Click(onOpenLicences),
         index = 0,
         count = 1,
-        supporting = stringResource(R.string.settings_licences_body),
         trailing = {
             Icon(painter = painterResource(HeadroomIcons.ChevronRight), contentDescription = null)
         },

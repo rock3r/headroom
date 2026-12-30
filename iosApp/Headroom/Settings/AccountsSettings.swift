@@ -26,7 +26,7 @@ struct AccountsSettings: View {
                                 presenting: removing) { account in
                 Button("Remove", role: .destructive) { remove(account) }
             } message: { _ in
-                Text("Headroom signs it out and forgets its usage history.")
+                Text("Headroom deletes its sign-in and its usage history from this device. You cannot undo this. Your subscription does not change.")
             }
     }
 

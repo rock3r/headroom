@@ -160,7 +160,7 @@ private struct ConfirmStep: View {
         return switch step.pool.status {
         case "waitingForLimit": "You can use this spare reset once you reach a limit. You are not at a limit now."
         case "notUsableYet": "\(account.providerName) does not let you use this spare reset yet. Try again later."
-        default: step.pool.anyTime ? "You are not at a limit yet, but you can use it now." : nil
+        default: step.pool.isEarly ? "You still have usage left. A spare reset does not add to it, so what is left is lost." : nil
         }
     }
 }
@@ -242,8 +242,8 @@ private struct AnsweredStep: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            StepTitle(Text(SpareResetTexts.answerTitle(step.answer)), symbol: granted ? "gift" : "info.circle", takesFocus: true)
-            ResetDetail(Text(cannotSignIn ? SpareResetTexts.zCodeOnHub : SpareResetTexts.answerBody(step.answer, provider: account.providerName)))
+            StepTitle(Text(RedeemTexts.answerTitle(step.answer)), symbol: granted ? "gift" : "info.circle", takesFocus: true)
+            ResetDetail(Text(cannotSignIn ? SpareResetTexts.zCodeOnHub : RedeemTexts.answerBody(step.answer, provider: account.providerName)))
             if let retry = step.retryAfterEpochSeconds?.int64Value {
                 ResetDetail(Text("Ask again after \(Date(epochSeconds: retry), format: .dateTime.weekday().hour().minute())."))
             }

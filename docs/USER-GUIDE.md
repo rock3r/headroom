@@ -49,7 +49,7 @@ Each account shows its weekly or monthly limit first, and its session limit belo
 | A tick on the bar | Where you would be if you used the limit evenly until the reset |
 | "12 pts over pace" | You used 12 percentage points more than even usage |
 | A wavy bar (phones) | You are over pace, or you used at least 85% of the limit |
-| "This is a new quota we don't recognise yet" (phones) | The provider sent a limit that Headroom does not know yet |
+| "Headroom does not know this quota yet" (phones) | The provider sent a limit that Headroom does not know yet |
 
 Open an account to see all its limits, its credits and a chart of its usage. On phones, the dotted line in the chart shows where your usage goes if you continue at the same rate.
 You can zoom and move the chart, and show the current period, one month, three months or one year.

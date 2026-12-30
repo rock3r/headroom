@@ -41,8 +41,8 @@ enum WidgetTexts {
         }
         if account.resetsAvailable > 0 {
             text += " " + (account.resetsAvailable == 1
-                ? String(localized: "1 reset available now.")
-                : String(localized: "\(account.resetsAvailable) resets available now."))
+                ? String(localized: "1 spare reset available now.")
+                : String(localized: "\(account.resetsAvailable) spare resets available now."))
         }
         return text
     }

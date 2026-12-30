@@ -146,12 +146,12 @@ class WidgetStringsTest {
     fun `names the resets an account can use now`() {
         assertEquals(
             "Claude: 71% of the weekly limit used, over pace. Resets Thu 15:48. " +
-                "2 resets available now.",
+                "2 spare resets available now.",
             strings.gaugeDescription(gauge.copy(resetsAvailable = 2)),
         )
         assertEquals(
             "Claude: 71% of the weekly limit used, over pace. Resets Thu 15:48. " +
-                "1 reset available now.",
+                "1 spare reset available now.",
             strings.gaugeDescription(gauge.copy(resetsAvailable = 1)),
         )
     }

@@ -55,7 +55,10 @@ internal val HubAccount.linkOffer: LinkOffer?
     get() =
         when {
             state.snapshot?.resets?.requiresSignIn == true ->
-                LinkOffer(LinkedService.ZCode, "The hub needs a ZCode sign-in to see its resets.")
+                LinkOffer(
+                    LinkedService.ZCode,
+                    "The hub needs a ZCode sign-in to see its spare resets.",
+                )
             state.snapshot == null -> null
             else ->
                 when (state.cursorPrompt) {

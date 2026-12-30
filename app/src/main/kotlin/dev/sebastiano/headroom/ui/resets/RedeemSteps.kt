@@ -41,7 +41,6 @@ import dev.sebastiano.headroom.model.QuotaDisplay
 import dev.sebastiano.headroom.model.RedeemStep
 import dev.sebastiano.headroom.model.ResetPool
 import dev.sebastiano.headroom.model.ResetPoolStatus
-import dev.sebastiano.headroom.model.ResetTiming
 import dev.sebastiano.headroom.model.expiryLines
 import dev.sebastiano.headroom.ui.ResetFormatter
 import dev.sebastiano.headroom.ui.asFraction
@@ -152,7 +151,10 @@ internal fun Confirm(
         val notes =
             listOfNotNull(
                 pool.soonestExpiry?.let { at ->
-                    stringResource(R.string.redeem_confirm_soonest, formatter.long(at))
+                    val text =
+                        if (pool.available > 1) R.string.redeem_confirm_soonest
+                        else R.string.redeem_confirm_expiry
+                    stringResource(text, formatter.long(at))
                 },
                 ResetCopy.confirmNote(summary.provider)?.let { stringResource(it) },
             )
@@ -167,11 +169,12 @@ internal fun Confirm(
         if (expiryLines(pool).size > 1) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) { ExpiryList(pool, formatter) }
         }
+        if (pool.canUseNow) Body(stringResource(R.string.redeem_cannot_undo))
         if (step.mayHaveUsedOne) {
             Warning(stringResource(R.string.redeem_may_have_used_one))
         }
-        if (pool.timing == ResetTiming.AnyTime) {
-            Warning(stringResource(R.string.redeem_any_time))
+        if (pool.isEarly(affectedWindows(summary, pool).map { it.usedPercent })) {
+            Warning(stringResource(R.string.redeem_early))
         }
         if (pool.status == ResetPoolStatus.WaitingForLimit) {
             Warning(stringResource(R.string.resets_waiting_note))

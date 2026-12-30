@@ -129,7 +129,7 @@ private struct ResetsSummary: View {
             if let used = model.automaticResets[account.id], used.timeIntervalSinceNow > -7 * 86_400 {
                 ResetDetail(Text("Headroom used a spare reset for you on \(Formats.long(used))."))
             }
-            if buttons.contains(.check) { ResetDetail(Text("The last reset is not confirmed yet.")) }
+            if buttons.contains(.check) { ResetDetail(Text("The last spare reset is not confirmed yet.")) }
             if !buttons.isEmpty { actions(buttons) }
             // After the button, which uses one of those above.
             if showsPools { QueuedResets(pools: resets.pools.filter(\.isQueued)) }

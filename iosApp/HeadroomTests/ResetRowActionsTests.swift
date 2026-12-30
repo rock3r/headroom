@@ -15,7 +15,7 @@ struct ResetRowActionsTests {
     private func pool(_ status: String, expiry: Int64, offered: Bool) -> ResetPoolUi {
         ResetPoolUi(id: status, label: status, available: 1, status: status, scope: "codex", scopeWindows: [],
             soonestExpiryEpochSeconds: KotlinLong(value: expiry), canUseNow: offered, total: nil, expiryLines: [],
-            anyTime: false, scopeWindowIds: [], clearsWindowIds: [], isOffered: offered)
+            isEarly: false, scopeWindowIds: [], clearsWindowIds: [], isOffered: offered)
     }
 
     @Test func `a separate sign-in is reachable without a usable pool`() {

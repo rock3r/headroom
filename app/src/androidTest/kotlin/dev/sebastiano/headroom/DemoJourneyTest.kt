@@ -64,7 +64,7 @@ class DemoJourneyTest {
         // The resets tab reflects the switch: three of the five windows alert now.
         rule.onNodeWithContentDescription("Resets").performClick().assertIsSelected()
         rule.onNodeWithTag(RESETS_TAG).assertIsDisplayed()
-        rule.onNodeWithText("Alerts are on for 3 of 5 windows").assertIsDisplayed()
+        rule.onNodeWithText("Alerts are on for 3 of 5 limits").assertIsDisplayed()
 
         // Back on the overview, pull to refresh: the numbers move on.
         rule.onNodeWithContentDescription("Overview").performClick()

@@ -46,7 +46,7 @@ class PairingTest {
         assertEquals(HubDevice("Studio", paired = false), owner.app.device(token))
         val path = owner.waitingPath()
         val number = owner.number()
-        assertContains(owner.get("/").body(), "Waiting for its number")
+        assertContains(owner.get("/").body(), "Not connected yet")
 
         assertEquals(NumberAnswer(correct = true, triesLeft = 3), owner.app.confirm(token, number))
         assertEquals(HubDevice("Studio", paired = true), owner.app.device(token))
@@ -113,7 +113,7 @@ class PairingTest {
         clock.pass(1.minutes)
         owner.app.pair(owner.newLink())
         val home = owner.get("/").body()
-        assertTrue(home.indexOf("Waiting for its number") in 0..<home.indexOf("Last seen"))
+        assertTrue(home.indexOf("Not connected yet") in 0..<home.indexOf("Last seen"))
     }
 
     @Test

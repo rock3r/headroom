@@ -104,7 +104,7 @@ class RedeemSheetHubTest {
     @Test
     fun `after resets that changed the user confirms again`() {
         redeemWith(HubResetProblem.Changed)
-        rule.onNodeWithText("Your resets have changed").assertExists()
+        rule.onNodeWithText("Your spare resets have changed").assertExists()
 
         click("Look again")
 

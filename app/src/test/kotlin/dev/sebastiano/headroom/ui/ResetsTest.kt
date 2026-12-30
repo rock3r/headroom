@@ -94,11 +94,11 @@ class ResetsTest {
         val bell = rule.onNodeWithContentDescription("Reset alert for Grok · Weekly credits")
         bell.assertIsToggleable().assertIsOn().performClick()
         rule.onNodeWithContentDescription("Reset alert for Grok · Weekly credits").assertIsOff()
-        rule.onNodeWithText("Alerts are on for 3 of 5 windows").assertIsDisplayed()
+        rule.onNodeWithText("Alerts are on for 3 of 5 limits").assertIsDisplayed()
 
         rule.onNodeWithContentDescription("Reset alert for Grok · Weekly credits").performClick()
         rule.onNodeWithContentDescription("Reset alert for Grok · Weekly credits").assertIsOn()
-        rule.onNodeWithText("Alerts are on for 4 of 5 windows").assertIsDisplayed()
+        rule.onNodeWithText("Alerts are on for 4 of 5 limits").assertIsDisplayed()
         // The bell does not open the account.
         rule.onNodeWithTag(RESETS_TAG).assertIsDisplayed()
     }
@@ -145,7 +145,7 @@ class ResetsTest {
         )
         assertChartRow("Grok · Weekly credits: 3%, 0% left at past resets, 12% left now")
         assertChartRow("Claude · Weekly · Opus: no past resets yet, 48% left now")
-        rule.onNodeWithText("Left when each window reset").assertExists()
+        rule.onNodeWithText("Left when each limit reset").assertExists()
     }
 
     @Test
@@ -174,7 +174,7 @@ class ResetsTest {
         )
         rule.onNodeWithText("No weekly or monthly limits to show yet.").assertIsDisplayed()
         rule.onNodeWithText("Upcoming").assertDoesNotExist()
-        rule.onNodeWithText("Used when each window reset").assertIsDisplayed()
+        rule.onNodeWithText("Used when each limit reset").assertIsDisplayed()
         assertChartRow(
             "Claude · Weekly · all models: 82%, 95%, 100%, 88%, 100% at past resets, 71% now",
         )
@@ -185,7 +185,7 @@ class ResetsTest {
     fun `the history section is omitted when there are no windows to chart`() {
         showScreen(demoState(accounts = emptyList()))
         rule.onNodeWithText("No weekly or monthly limits to show yet.").assertIsDisplayed()
-        rule.onNodeWithText("Used when each window reset").assertDoesNotExist()
+        rule.onNodeWithText("Used when each limit reset").assertDoesNotExist()
     }
 
     private fun assertChartRow(description: String) {

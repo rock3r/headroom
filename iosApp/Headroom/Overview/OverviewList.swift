@@ -46,7 +46,7 @@ struct OverviewList: View {
                     ContentUnavailableView {
                         Label("No accounts yet", systemImage: "person.crop.circle.badge.plus")
                     } description: {
-                        Text("No accounts yet. Add one to see how much you have left.")
+                        Text("Add one to see how much you have left.")
                     } actions: {
                         Button("Add account") { onAdd(.empty) }
                             .buttonStyle(.borderedProminent)

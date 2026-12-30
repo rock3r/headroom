@@ -45,11 +45,11 @@ struct RedeemSheet: View {
                 ToolbarItem(placement: .principal) {
                     HStack(spacing: 8) {
                         ProviderAvatar(provider: model.provider(id: account.providerId), size: 26)
-                        Text("Resets")
+                        Text("Spare resets")
                             .alloFont(.headline)
                     }
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("Resets for \(account.title)")
+                    .accessibilityLabel("Spare resets for \(account.title)")
                 }
                 ToolbarItem(placement: .cancellationAction) {
                     Button(action: close) {

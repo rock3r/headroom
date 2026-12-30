@@ -79,7 +79,7 @@ class ClaudeResetsTest {
 
         val inCard = hasAnyAncestor(hasTestTag(RESETS_CARD_TAG))
         rule.onAllNodes(inCard and hasText("Launch week")).assertCountEquals(1)
-        rule.onAllNodes(inCard and hasText("Use a reset")).assertCountEquals(1)
+        rule.onAllNodes(inCard and hasText("Use spare reset")).assertCountEquals(1)
     }
 
     @Test

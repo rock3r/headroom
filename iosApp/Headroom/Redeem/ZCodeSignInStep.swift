@@ -57,7 +57,7 @@ struct ZCodeSignInStep: View {
             ContentUnavailableView {
                 Label("Sign in to ZCode", systemImage: "person.badge.key")
             } description: {
-                Text("\(account.providerName) resets need a separate sign-in to ZCode. Your API key cannot see or use resets.")
+                Text("\(account.providerName) spare resets need a separate sign-in to ZCode. Your API key cannot see or use them.")
             } actions: {
                 Button("Sign in to ZCode", action: start)
                     .buttonStyle(.borderedProminent)

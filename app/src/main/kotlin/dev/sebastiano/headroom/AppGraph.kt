@@ -66,6 +66,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
@@ -139,6 +140,8 @@ class AppGraph(
     val resetEvents: ResetEventLog = ResetEventLog.None,
     /** Connects to the user's own hub; null without the data layer. */
     val hub: HubController? = null,
+    /** Whether the accounts are on the user's hub, for all their devices. */
+    private val isOnHub: Flow<Boolean> = flowOf(false),
 ) {
     /** The resets of every account, read through the reset provider. */
     val resets: ResetCenter =
@@ -200,6 +203,7 @@ class AppGraph(
                 renameAccount = renameAccount,
                 removeAccount = removeAccount,
                 reorderAccounts = reorderAccounts,
+                isOnHub = isOnHub,
             )
         }
     }
@@ -236,6 +240,7 @@ class AppGraph(
             val realAccounts: QuotaRepository =
                 data?.repository ?: FakeQuotaRepository(clock, initial = emptyList())
             val demoAccounts = FakeQuotaRepository(clock)
+            val isOnHub = data?.hub?.accounts?.isOnFlow ?: flowOf(false)
             val repository =
                 DemoModeQuotaRepository(
                     real = realAccounts,
@@ -243,7 +248,7 @@ class AppGraph(
                     scope = scope,
                     simulatedLatency = demoLatency,
                     hasHub = { data?.hub?.accounts?.isOn == true },
-                    hubChanges = data?.hub?.accounts?.isOnFlow ?: flowOf(false),
+                    hubChanges = isOnHub,
                 )
             // The app's task is under the browser tab, so this start is allowed; MainActivity is
             // singleTask, so it clears the tab above it.
@@ -329,6 +334,7 @@ class AppGraph(
                 cursorSignIn = cursorSignIn,
                 promptDismissals = data?.promptDismissals ?: PromptDismissals.None,
                 hub = data?.hub?.link?.controller,
+                isOnHub = isOnHub,
             )
         }
 

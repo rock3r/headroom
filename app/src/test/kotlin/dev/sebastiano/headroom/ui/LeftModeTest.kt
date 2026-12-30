@@ -97,6 +97,6 @@ class LeftModeTest {
             "Claude · Weekly · all models: 18%, 5%, 0%, 12%, 0% left at past resets, 29% left now"
         rule.onNodeWithTag(RESETS_TAG).performScrollToNode(hasContentDescription(description))
         rule.onNodeWithContentDescription(description).assertIsDisplayed()
-        rule.onNodeWithText("Left when each window reset").assertExists()
+        rule.onNodeWithText("Left when each limit reset").assertExists()
     }
 }

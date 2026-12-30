@@ -142,21 +142,11 @@ final class NotificationScheduler {
     private func request(_ reminder: ReminderUi) -> UNNotificationRequest {
         let content = UNMutableNotificationContent()
         if reminder.resets.count == 1, let reset = reminder.resets.first {
-            #if os(macOS)
             content.title = String(localized: "Your \(reset.accountName) spare reset expires \(Self.when(reset.expiresAtEpochSeconds))")
-            #else
-            content.title = String(localized: "Your \(reset.accountName) reset expires \(Self.when(reset.expiresAtEpochSeconds))")
-            #endif
             content.body = String(localized: "Use it before then, or it's lost.")
         } else {
             let count = reminder.resets.count
-            #if os(macOS)
             content.title = String(localized: "\(count) spare resets expire soon")
-            #else
-            content.title = count == 1
-                ? String(localized: "1 reset expires soon")
-                : String(localized: "\(count) resets expire soon")
-            #endif
             content.body = reminder.resets
                 .map { String(localized: "\($0.accountName): \(Self.when($0.expiresAtEpochSeconds))") }
                 .joined(separator: "\n")

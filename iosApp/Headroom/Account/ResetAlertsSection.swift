@@ -35,7 +35,7 @@ struct ResetAlertsSection: View {
         if window.alertOn, let resetsAt = window.resetsAtEpochSeconds?.int64Value {
             return String(localized: "Alert at \(Formats.long(Date(epochSeconds: resetsAt + 10)))")
         }
-        if window.kind == "monthly" { return String(localized: "Monthly windows are off by default") }
+        if window.kind == "monthly" { return String(localized: "Off by default for monthly limits") }
         return String(localized: "Off")
     }
 

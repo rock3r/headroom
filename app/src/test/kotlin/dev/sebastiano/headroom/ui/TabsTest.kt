@@ -37,7 +37,7 @@ class TabsTest {
 
         rule.onNodeWithContentDescription("Resets").performClick().assertIsSelected()
         rule.onNodeWithTag(RESETS_TAG).assertIsDisplayed()
-        rule.onNodeWithText("Alerts are on for 4 of 5 windows").assertIsDisplayed()
+        rule.onNodeWithText("Alerts are on for 4 of 5 limits").assertIsDisplayed()
 
         rule.onNodeWithContentDescription("Stats").performClick().assertIsSelected()
         rule.onNodeWithTag(STATS_TAG).assertIsDisplayed()

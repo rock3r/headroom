@@ -51,10 +51,10 @@ struct AvailableResetsRow: View {
                     Button("Use", action: onUse)
                         .buttonStyle(.bordered)
                         .disabled(!resets.pools.contains(where: \.canUseNow))
-                        .accessibilityLabel("Use a reset on \(account.title)")
+                        .accessibilityLabel("Use a spare reset on \(account.title)")
                 }
                 if actions.contains(.ask) {
-                    Button("Ask for a reset card", action: onAsk)
+                    Button("Ask for a spare reset", action: onAsk)
                         .buttonStyle(.bordered)
                 }
             }
