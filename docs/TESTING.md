@@ -12,6 +12,7 @@
 
 | Layer | Where | Runs on | Command |
 |---|---|---|---|
+| [Headroom Desk](../desk/README.md#development) | `desk/` | C++17 and Python host tests, ESP32-S3 build | `make -C desk check` and `make -C desk firmware` |
 | Unit tests | `src/jvmTest` in KMP modules, `src/test` in JVM modules | JVM, JUnit 5 | `./gradlew :core:quota:jvmTest` |
 | Multiplatform tests | `src/commonTest` in multiplatform modules | JVM, JUnit 5 | `./gradlew :core:model:jvmTest` |
 | Multiplatform tests | `src/commonTest` in multiplatform modules | iOS simulator (macOS only) | `./gradlew :core:model:iosSimulatorArm64Test` |

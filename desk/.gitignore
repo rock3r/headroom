@@ -1,0 +1,15 @@
+/test
+/sim
+/preview.mp4
+/device_test
+/firmware/.pio/
+/firmware/faces.bin
+/motion_test
+/replay
+/motion.mp4
+/expressive_test
+/__pycache__/
+/hub_test
+/access_test
+
+/storage_test

@@ -138,6 +138,13 @@ If you cannot see the item, make sure that Headroom is in the `/Applications` fo
 Headroom Hub is an optional server for your own network. It keeps the sign-ins and reads your limits, and your Macs and phones show the result. You do not need it to use Headroom.
 The Mac, Android and iPhone apps can connect to a hub, in a version newer than 1.7.0.
 
+[Headroom Desk](../desk/README.md) shows your remaining quota on a round ESP32-S3 display.
+Turn the knob to change accounts and press it to change quota windows. You can also swipe
+sideways or vertically. For live readings, [pair the dial over USB](../desk/README.md#connect-to-headroom-hub)
+at home. It can display quotas but cannot use resets or edit accounts.
+
+On a Mac, follow these steps.
+
 1. Set up a hub. The [hub's guide](../hub/README.md) explains how.
 2. In the hub's dashboard, add a device and copy the pairing link.
 3. On the Mac, open **Settings**, then **Hub**, and paste the link.
