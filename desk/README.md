@@ -1,7 +1,7 @@
 # Headroom Desk
 
 Headroom Desk is an experimental ESP32-S3 client for a round 466 × 466 AMOLED display.
-[Build the firmware](#esp32-s3-prototype) to try the demo. Live quotas require a
+[Install the prebuilt firmware](#install-the-prebuilt-firmware) to try the demo. Live quotas require a
 [prepared board](#credential-storage) and a Hub that supports read-only devices.
 The expressive face shows remaining quota using 100 rounded ticks, a large percentage and a window pill.
 Turn the knob or swipe sideways to change account. Press, tap or swipe vertically to change window.
@@ -13,6 +13,27 @@ reading that increases the visible quota after its deadline rolls over or a rese
 used triggers a refill and a single burst of confetti. First connection, duplicate readings
 and the countdown reaching zero alone do not qualify. Updates don't wake the display.
 
+| Session | Weekly quota | Reset |
+|---|---|---|
+| ![Claude session with a refresh in progress](../docs/screenshots/desk/dial-1.png) | ![Codex weekly quota](../docs/screenshots/desk/dial-2.png) | ![Refilled quota with confetti](../docs/screenshots/desk/dial-3.png) |
+
+## Install the prebuilt firmware
+
+For the **VIEWE UEDX46460015-MD50ET**, download `headroom-desk-esp32s3-<version>.zip`
+and its `.sha256` file from a [GitHub release](https://github.com/rock3r/headroom/releases)
+that includes Headroom Desk. Older releases have no dial firmware.
+Verify the download from the folder containing both files, replacing `<version>` with
+the release number without the leading `v`.
+
+```sh
+shasum -a 256 -c headroom-desk-esp32s3-<version>.zip.sha256
+```
+
+Extract the ZIP and follow its [flashing instructions](INSTALL.md). The demo uses
+`desk.bin` and needs neither PlatformIO nor a Hub. For encrypted pairing, read
+[Credential storage](#credential-storage) first and select the image for your Desk key.
+The ZIP contains application images only. Check your board layout before flashing.
+
 ## Connect to Headroom Hub
 
 The ESP32 connects directly to [Headroom Hub](../hub/README.md) over 2.4 GHz Wi-Fi.
@@ -21,7 +42,8 @@ The dial starts in demo mode until configured. Pair at home. If upgrading from t
 single-address firmware, pair again because the old configuration did not retain the Hub ID.
 Revoke any obsolete dashboard entry.
 
-Check [credential storage](#credential-storage) before pairing. Run setup on the computer connected to the dial by USB. Add `--onepassword` to the
+Check [credential storage](#credential-storage) before pairing. Run setup on the computer connected to the dial by USB. In the extracted ZIP,
+replace `desk/provision.py` with `provision.py` in the commands below. Add `--onepassword` to the
 pairing or hotspot command to select a Wireless Router item in a local terminal.
 The helper reads only its network name and wireless password fields through private
 subprocess pipes. It does not print the values or put them in command arguments.
@@ -56,7 +78,8 @@ The Wi-Fi driver uses RAM storage. Neither the firmware nor the helper programs 
 
 **Encrypted storage is recommended.** Use a key provisioned specifically for Desk.
 If some or all slots are occupied, leave keys for other applications alone. For example,
-if your board already has a Desk HMAC_UP key in slot 3, build from the repository root with
+if your board already has a Desk HMAC_UP key in slot 3, flash `desk-key3.bin` from the ZIP
+or build from the repository root with
 
 ```sh
 PLATFORMIO_BUILD_FLAGS=-DDESK_KEY_SLOT=3 make -C desk firmware
@@ -127,8 +150,10 @@ The font atlas uses the app's Google Sans Flex. From the repository root run
 make -C desk check
 make -C desk run
 make -C desk motion
+make -C desk screenshots
 ```
 
+`make -C desk screenshots` captures the three demo frames used in the READMEs.
 `motion.mp4` previews the firmware renderer at 60 FPS with compressed idle time.
 The 600-frame replay checks dirty updates against the framebuffer and verifies the refresh
 dots stay within 13 × 3 pixels. The host Hub tests cover ordering, refresh status, reset detection and the 48-window limit.
