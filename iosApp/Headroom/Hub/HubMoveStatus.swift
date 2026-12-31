@@ -53,6 +53,9 @@ private struct HubMoveResult: View {
                     Text(verbatim: accounts.map(\.name).formatted(.list(type: .and)))
                         .alloFont(.subheadline)
                         .foregroundStyle(.secondary)
+                    if let known = HubMoveTexts.known(accounts) {
+                        Text(known).alloFont(.subheadline).foregroundStyle(.secondary)
+                    }
                 }
             } icon: {
                 Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
@@ -74,19 +77,38 @@ private struct HubMoveResult: View {
 struct HubWaitingAccounts: View {
     let move: HubMoveUi
     let onMove: () -> Void
+    @Environment(AppModel.self) private var model
 
     var body: some View {
         Section {
             if let problem = move.problem {
                 HubWarning(text: "Your accounts were not moved. \(HubMoveTexts.reason(problem, account: move.problemAccount))")
             }
-            Text(verbatim: move.waiting.map(\.name).formatted(.list(type: .and)))
-            if move.canStart { Button("Move to hub", systemImage: "arrow.up.forward.app", action: onMove) }
+            Text(verbatim: HubMoveUi.names(move.waiting, onHub: move.isAllOnHub))
+            if !move.isAllOnHub, move.waiting.contains(where: \.isOnHub) {
+                Text("Already on your hub: \(HubMoveUi.names(move.waiting, onHub: true)).")
+                    .alloFont(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            if move.canStart {
+                if move.isAllOnHub {
+                    Button("Remove from this device", systemImage: "iphone.slash", action: remove)
+                } else {
+                    Button("Move to hub", systemImage: "arrow.up.forward.app", action: onMove)
+                }
+            }
         } header: {
             Text("Accounts on this device")
         } footer: {
-            Text("These accounts wait until you move them or leave the hub. Headroom does not refresh them or use their spare resets.")
+            Text(move.isAllOnHub
+                ? "Your hub already has these accounts. Headroom adds their usage history to the hub, removes them from this device, and shows them from the hub."
+                : "These accounts wait until you move them or leave the hub. Headroom does not refresh them or use their spare resets.")
                 .alloFont(.footnote)
         }
+    }
+
+    /// The hub keeps its own sign-ins, so a move only gives it the history.
+    private func remove() {
+        model.headroom.moves.start(accountIds: Set(move.waiting.map(\.id)), handled: [])
     }
 }

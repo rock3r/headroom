@@ -451,6 +451,12 @@ The export must be complete, or it stops with the reason. A locked Keychain or a
 
 ### Accounts that the hub already has
 
+The app knows these accounts before a move, so it does not offer to move them. It says that the hub has them, and that it removes them from this device. If other accounts are new to the hub, the user chooses only among those.
+
+- The hub sends a mark for each account: a hash of its identity, made with the hub's ID. The app makes the same mark from its own sign-in and compares. No sign-in or API key leaves the device for this.
+- An account without a mark on either side counts as new. This is so for Copilot, for an older hub, and for a sign-in that the app cannot read. Read-only devices get no marks.
+- The removal is a normal move, with all the rules below. So the hub also gets the history and the open attempts of these accounts, and none of this is lost.
+
 - The hub **always** keeps its own sign-in, as the epic says. The one from the app is deleted. If the hub's sign-in no longer works, the user signs in again through the hub.
 - Sometimes the hub cannot know if it has the account, for example when both sides have different API keys of one provider. It then adds a new account, marks it as unsure and uses no resets for it, as after a [sign-in](#when-is-it-the-same-account) where the user is not sure.
 - Usage points are merged by window and time.

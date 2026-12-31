@@ -41,6 +41,7 @@ internal fun HubAccount.toMessage(can: Set<String>): LiveAccount {
         isRefreshing = state.isRefreshing,
         can = can,
         attempts = resets.attempts.map { it.toMessage() },
+        mark = mark,
     )
 }
 

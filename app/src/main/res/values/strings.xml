@@ -581,6 +581,10 @@
     <string name="hub_waiting_title">Accounts on this device</string>
     <string name="hub_waiting_body">These accounts wait until you move them or leave the hub. Headroom does not refresh them or use their spare resets.</string>
     <string name="hub_move">Move to hub</string>
+    <string name="hub_known">Already on your hub: %1$s.</string>
+    <string name="hub_known_body">Your hub already has these accounts. Headroom adds their usage history to the hub, removes them from this device, and shows them from the hub.</string>
+    <string name="hub_known_remove">Remove from this device</string>
+    <string name="hub_known_choice">Already on your hub: %1$s. Headroom also removes them from this device, and adds their usage history to the hub.</string>
     <string name="hub_choice_title">Move accounts to your hub</string>
     <string name="hub_choice_body">The hub then refreshes them and looks after their spare resets for all your devices. It also gets their usage history. Headroom removes all accounts from this device.</string>
     <string name="hub_choice_left">Not on the hub, and also removed from this device: %1$s.</string>
@@ -623,7 +627,7 @@
     <string name="hub_moved_unsure">Your hub may have this account twice, so it does not use its spare resets. Look at your accounts in the dashboard.</string>
     <string name="hub_moved_kept_cursor">Your hub had another sign-in to Cursor, and has kept its own.</string>
     <string name="hub_moved_kept_zcode">Your hub had another sign-in to ZCode, and has kept its own.</string>
-    <string name="hub_moved_was_there">Your hub had this account already, and has kept its own sign-in.</string>
+    <string name="hub_moved_was_there">Your hub already had %1$s, and keeps its own sign-in.</string>
     <string name="hub_lost_title">Headroom does not use some spare resets</string>
     <string name="hub_lost_body">You stopped waiting for a hub that may still use your accounts of %1$s. Until it answers, Headroom leaves the resets of these providers alone.</string>
     <string name="hub_lost_off">The hub is off for good</string>

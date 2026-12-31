@@ -35,9 +35,22 @@ public data class HubMoveUi(
     /** The hub does not say how the move ended. */
     val canGiveUp: Boolean
         get() = step == HubMoveStep.Asking && problem != null
+
+    /** Nothing here is new to the hub, so the user has nothing to choose. */
+    val isAllOnHub: Boolean
+        get() = waiting.isNotEmpty() && waiting.all { it.isOnHub }
 }
 
-public data class WaitingAccountUi(val id: String, val providerId: String, val name: String)
+/**
+ * @property isOnHub the hub has this subscription already. A move then only gives it the history,
+ *   and removes the account from this app. False also when nobody knows.
+ */
+public data class WaitingAccountUi(
+    val id: String,
+    val providerId: String,
+    val name: String,
+    val isOnHub: Boolean,
+)
 
 /**
  * @property hubId the account's ID on the hub.

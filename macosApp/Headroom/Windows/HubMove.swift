@@ -59,6 +59,7 @@ struct HubMoveStatus: View {
 struct HubWaitingAccounts: View {
     let move: HubMoveUi
     let onMove: () -> Void
+    @Environment(AppModel.self) private var model
 
     var body: some View {
         Section {
@@ -76,18 +77,34 @@ struct HubWaitingAccounts: View {
                 .fixedSize(horizontal: false, vertical: true)
             }
             LabeledContent {
-                if move.canStart { Button("Move to Hub…", action: onMove) }
+                if move.canStart {
+                    if move.isAllOnHub {
+                        Button("Remove From This Mac", action: remove)
+                    } else {
+                        Button("Move to Hub…", action: onMove)
+                    }
+                }
             } label: {
                 Text("Accounts on this Mac")
-                Text(verbatim: move.waiting.map(\.name).formatted(.list(type: .and)))
+                Text(verbatim: HubMoveUi.names(move.waiting, onHub: move.isAllOnHub))
+                if !move.isAllOnHub, move.waiting.contains(where: \.isOnHub) {
+                    Text("Already on your hub: \(HubMoveUi.names(move.waiting, onHub: true)).")
+                }
             }
         } footer: {
-            Text("These accounts wait until you move them or leave the hub. Headroom does not refresh them or use their spare resets.")
+            Text(move.isAllOnHub
+                ? "Your hub already has these accounts. Headroom adds their usage history to the hub, removes them from this Mac, and shows them from the hub."
+                : "These accounts wait until you move them or leave the hub. Headroom does not refresh them or use their spare resets.")
                 .font(.callout)
                 .foregroundStyle(.quietInk)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+
+    /// The hub keeps its own sign-ins, so a move only gives it the history.
+    private func remove() {
+        model.headroom.moves.start(accountIds: Set(move.waiting.map(\.id)), handled: model.handledResets())
     }
 }
 
@@ -112,7 +129,7 @@ struct HubMoveChoice: View {
             detail: "The hub then refreshes them and looks after their spare resets for all your devices. It also gets their usage history. Headroom removes all accounts from this Mac."
         ) {
             VStack(alignment: .leading, spacing: 10) {
-                ForEach(accounts, id: \.id) { account in
+                ForEach(accounts.filter { !$0.isOnHub }, id: \.id) { account in
                     Toggle(isOn: isOn(account)) {
                         HStack(spacing: 8) {
                             ProviderBadge(provider: model.provider(id: account.providerId), size: 22)
@@ -121,6 +138,12 @@ struct HubMoveChoice: View {
                     }
                     .toggleStyle(.checkbox)
                 }
+            }
+            if accounts.contains(where: \.isOnHub) {
+                Text("Already on your hub: \(HubMoveUi.names(accounts, onHub: true)). Headroom also removes them from this Mac, and adds their usage history to the hub.")
+                    .font(.callout)
+                    .foregroundStyle(.quietInk)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             if !left.isEmpty {
                 Label("Not on the hub, and also removed from this Mac: \(left.formatted(.list(type: .and))).", systemImage: "exclamationmark.triangle.fill")
@@ -170,6 +193,9 @@ private struct HubMoveResult: View {
                     Text(verbatim: accounts.map(\.name).formatted(.list(type: .and)))
                         .font(.callout)
                         .foregroundStyle(.quietInk)
+                    if let known = HubMoveTexts.known(accounts) {
+                        Text(known).font(.callout).foregroundStyle(.quietInk)
+                    }
                 }
             } icon: {
                 Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
@@ -250,6 +276,12 @@ enum HubMoveTexts {
         }
     }
 
+    /// Which of the moved accounts the hub had before.
+    static func known(_ accounts: [MovedAccountUi]) -> LocalizedStringKey? {
+        let names = accounts.filter(\.wasOnHub).map(\.name)
+        return names.isEmpty ? nil : "Your hub already had \(names.formatted(.list(type: .and))), and keeps its own sign-in."
+    }
+
     /// What is special about an account that the hub has now, if anything.
     static func note(_ account: MovedAccountUi) -> LocalizedStringKey? {
         if account.isUnsure {
@@ -258,6 +290,6 @@ enum HubMoveTexts {
         if let link = account.keptLinks.first {
             return "Your hub had another sign-in to \(link == "cursor" ? "Cursor" : "ZCode"), and has kept its own."
         }
-        return account.wasOnHub ? "Your hub had this account already, and has kept its own sign-in." : nil
+        return nil
     }
 }

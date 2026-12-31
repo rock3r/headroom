@@ -8,6 +8,7 @@ import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import org.slf4j.LoggerFactory
@@ -145,9 +146,10 @@ private constructor(
                     )
                 val pairing = Pairing(database.deviceDao(), clock)
                 val firstNumber = firstStateNumber(database.hubDao(), clock)
+                val marks = AccountMarks(accounts.tokens, identity.hubId)
                 val feed =
                     LiveFeed(
-                        accounts.resets.all,
+                        accounts.resets.all.map(marks::mark),
                         settings.values,
                         accounts.notices.last,
                         pairing.known,

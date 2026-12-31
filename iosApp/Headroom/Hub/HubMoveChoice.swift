@@ -14,7 +14,7 @@ struct HubMoveChoice: View {
         NavigationStack {
             Form {
                 Section {
-                    ForEach(accounts, id: \.id) { account in
+                    ForEach(accounts.filter { !$0.isOnHub }, id: \.id) { account in
                         Toggle(isOn: isOn(account)) {
                             HStack(spacing: 10) {
                                 ProviderAvatar(provider: model.provider(id: account.providerId), size: 28)
@@ -27,6 +27,13 @@ struct HubMoveChoice: View {
                         .alloFont(.subheadline)
                         .textCase(nil)
                         .padding(.bottom, 8)
+                }
+                if accounts.contains(where: \.isOnHub) {
+                    Section {
+                        Text("Already on your hub: \(HubMoveUi.names(accounts, onHub: true)). Headroom also removes them from this device, and adds their usage history to the hub.")
+                            .alloFont(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
                 }
                 if !left.isEmpty {
                     Section {

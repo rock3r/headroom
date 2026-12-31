@@ -37,11 +37,14 @@ enum Fixtures {
                           isChecking: false, notice: nil, update: ProtocolHubUpdate(state: state, targetVersion: version, message: message))
     }
 
-    static let waiting = [
-        WaitingAccountUi(id: "claude", providerId: "claude", name: "Claude"),
-        WaitingAccountUi(id: "codex", providerId: "codex", name: "Work"),
-        WaitingAccountUi(id: "zai", providerId: "zai", name: "a-very-long-name-for-an-account@example.com"),
-    ]
+    static let waiting = waiting(onHub: [])
+
+    /// - Parameter onHub: the accounts that the hub has already.
+    static func waiting(onHub: Set<String>) -> [WaitingAccountUi] {
+        [("claude", "Claude"), ("codex", "Work"), ("zai", "a-very-long-name-for-an-account@example.com")].map { id, name in
+            WaitingAccountUi(id: id, providerId: id, name: name, isOnHub: onHub.contains(id))
+        }
+    }
 
     /// Where a move of the accounts to the hub is.
     static func move(

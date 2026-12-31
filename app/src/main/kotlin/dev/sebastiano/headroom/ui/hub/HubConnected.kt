@@ -84,7 +84,7 @@ internal fun HubConnected(
                 HubResetsCheck(device.tasks, device.zone, actions.onResetsAreRight)
             }
             if (update != null) HubUpdateCard(update, state.version, actions.onUpdate)
-            if (hasWaiting) HubWaitingAccounts(move, onMove)
+            if (hasWaiting) HubWaitingAccounts(move, onMove, actions.move.onStart)
             HubOverview(state, isUpdating, actions, clock, onLeave = { asksToLeave = true })
         } else {
             HubCard(trouble, state.address, state.version, state.isChecking) { action ->
@@ -103,7 +103,7 @@ internal fun HubConnected(
             if (state.health == HubHealth.HubTooOld && update?.state == HubUpdateState.Failed) {
                 HubUpdateCard(update, state.version, onUpdate = null)
             }
-            if (hasWaiting) HubWaitingAccounts(move, onMove)
+            if (hasWaiting) HubWaitingAccounts(move, onMove, actions.move.onStart)
         }
         if (asksToLeave) {
             val hasOwn = move?.waiting?.isEmpty() != true

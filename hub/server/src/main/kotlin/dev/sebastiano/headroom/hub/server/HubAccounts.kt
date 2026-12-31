@@ -68,6 +68,7 @@ internal class ProviderAccess(
  * @property wasInterrupted whether the provider refuses the sign-in, and the hub stopped while it
  *   renewed that one.
  * @property resets only [HubResets.all] fills it.
+ * @property mark only [AccountMarks] fills it.
  */
 internal data class HubAccount(
     val state: AccountState,
@@ -75,6 +76,7 @@ internal data class HubAccount(
     val wasInterrupted: Boolean = false,
     val needsCheck: Boolean = false,
     val resets: AccountResets = AccountResets(),
+    val mark: String? = null,
 ) {
     /** The user can only check resets that the hub has read. Before that, none looks like zero. */
     val canCheckResets: Boolean

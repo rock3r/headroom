@@ -138,6 +138,10 @@ private fun HubMoveResult(accounts: List<MovedAccountUi>, onDone: () -> Unit) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 CardTitle(stringResource(R.string.hub_moved_title))
                 Quiet(accounts.map { it.name }.asSentence())
+                val known = accounts.filter { it.wasOnHub }.map { it.name }
+                if (known.isNotEmpty()) {
+                    Quiet(stringResource(R.string.hub_moved_was_there, known.asSentence()))
+                }
                 accounts.forEach { account ->
                     account.note?.let { note ->
                         Column {
@@ -183,20 +187,40 @@ private fun HubLostMove(providers: List<String>, onHubIsOff: () -> Unit) {
 
 /** The accounts that are still on this device while it has a hub. */
 @Composable
-internal fun HubWaitingAccounts(move: HubMoveUi, onMove: () -> Unit) {
+internal fun HubWaitingAccounts(
+    move: HubMoveUi,
+    onMove: () -> Unit,
+    onRemove: (Set<String>) -> Unit,
+) {
     HubSurface {
         move.problem?.let {
             HubWarning(stringResource(R.string.hub_move_failed, reasonOf(it, move.problemAccount)))
         }
         CardTitle(stringResource(R.string.hub_waiting_title))
+        val isAllOnHub = move.isAllOnHub
+        val (known, new) = move.waiting.partition { it.isOnHub }
         Text(
-            text = move.waiting.map { it.name }.asSentence(),
+            text = (if (isAllOnHub) known else new).map { it.name }.asSentence(),
             style = MaterialTheme.typography.bodyLarge,
         )
-        Quiet(stringResource(R.string.hub_waiting_body))
+        if (!isAllOnHub && known.isNotEmpty()) {
+            Quiet(stringResource(R.string.hub_known, known.map { it.name }.asSentence()))
+        }
+        Quiet(
+            stringResource(if (isAllOnHub) R.string.hub_known_body else R.string.hub_waiting_body),
+        )
         if (move.canStart) {
-            Button(onClick = onMove, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.hub_move))
+            Button(
+                onClick = {
+                    if (isAllOnHub) onRemove(known.map { it.id }.toSet()) else onMove()
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    stringResource(
+                        if (isAllOnHub) R.string.hub_known_remove else R.string.hub_move,
+                    ),
+                )
             }
         }
     }
@@ -212,6 +236,8 @@ internal fun HubMoveChoice(
     var staying by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var asksToRemove by rememberSaveable { mutableStateOf(false) }
     val (left, moving) = accounts.partition { it.id in staying }
+    // The hub gets the history of those that it has already, so they are always a part of the move.
+    val (known, new) = accounts.partition { it.isOnHub }
     val move = { onMove(moving.map { it.id }.toSet()) }
     BackHandler(onBack = onClose)
     HubStepColumn(
@@ -219,11 +245,15 @@ internal fun HubMoveChoice(
         detail = stringResource(R.string.hub_choice_body),
     ) {
         Column {
-            accounts.forEach { account ->
+            new.forEach { account ->
                 AccountToggle(account, isOn = account.id !in staying) { isOn ->
                     staying = if (isOn) staying - account.id else staying + account.id
                 }
             }
+        }
+        if (known.isNotEmpty()) {
+            val names = known.map { it.name }.asSentence()
+            Quiet(stringResource(R.string.hub_known_choice, names))
         }
         val names = left.map { it.name }.asSentence()
         if (left.isNotEmpty()) HubWarning(stringResource(R.string.hub_choice_left, names))

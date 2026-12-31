@@ -53,6 +53,5 @@ internal val MovedAccountUi.note: Int?
             isUnsure -> R.string.hub_moved_unsure
             "cursor" in keptLinks -> R.string.hub_moved_kept_cursor
             keptLinks.isNotEmpty() -> R.string.hub_moved_kept_zcode
-            wasOnHub -> R.string.hub_moved_was_there
             else -> null
         }
