@@ -36,6 +36,7 @@ You can try Headroom before you sign in. It shows demo data until you add an acc
 | [Android](#android) | Android 16 or later | Google Play, GitHub or Obtainium |
 | [macOS](#macos) | macOS 26 or later, on Apple silicon | Homebrew or GitHub |
 | [iOS](#ios) | iOS 18 or later, and a Mac with Xcode | Source code only |
+| [Headroom Desk](desk/README.md) | ESP32-S3 with a supported round AMOLED display | Experimental firmware from source |
 
 ### Android
 
@@ -128,6 +129,7 @@ To build Headroom or change the code, start here:
 | [Conventions](docs/CONVENTIONS.md) | Code style and git workflow |
 | [Headroom Hub](hub/README.md) | How to build and run your own server, which keeps the accounts for your devices |
 | [iOS app](iosApp/README.md) and [Mac app](macosApp/README.md) | How to build and test each app |
+| [Headroom Desk](desk/README.md) | Build the ESP32-S3 quota dial, try the demo and pair it with the Hub for live readings |
 | [Releasing](docs/RELEASING.md) | How a new version reaches users |
 
 For the Android app, install JDK 21 and Android SDK platform 37, then run `./gradlew :app:installDebug`.

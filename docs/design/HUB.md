@@ -112,6 +112,13 @@ Unpairing a device closes its stream at once.
 
 Notices, such as "Headroom used a reset", have a growing number and are kept for 30 days. Each app remembers the last number it showed. If the app was away for longer, it says that older messages are gone.
 
+### Headroom Desk
+
+The [ESP32-S3 dial](../../desk/README.md) requests read-only access during pairing.
+It checks the device status before subscribing to live state and stops if write access
+is enabled. On the LAN it reuses the pinned TLS connection for the event stream.
+The dial shows the last reading as offline after 50 seconds without data or heartbeats.
+
 ### Capabilities
 
 The hub sends a list of names for each account, and one for the hub itself.

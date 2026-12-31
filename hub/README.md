@@ -6,6 +6,14 @@ Headroom Hub is a server for your own network. It keeps the sign-ins, reads the 
 
 The Mac app and the Android app can connect to a hub. Headroom 1.7.0 and older have no Hub page, so you also need the next release, or a build from source: see the guide for [macOS](../macosApp/README.md), or [the README](../README.md) for Android.
 
+### Headroom Desk
+
+[Headroom Desk](../desk/README.md) is a read-only ESP32-S3 quota dial. On your home network,
+add a device in the dashboard and copy the pairing link into the
+[USB setup helper](../desk/README.md#connect-to-headroom-hub). The dial needs a reachable
+IPv4 address for the Hub and 2.4 GHz Wi-Fi. Once paired, it receives live readings directly
+over HTTPS. Provider sign-ins stay on the Hub. Keep the device read-only in the dashboard.
+
 ## Build the container image
 
 You need Docker, JDK 21 and the Android SDK, as for the apps. The computer that builds the image can be another one than the computer that runs it.
