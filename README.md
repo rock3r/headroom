@@ -36,7 +36,7 @@ You can try Headroom before you sign in. It shows demo data until you add an acc
 | [Android](#android) | Android 16 or later | Google Play, GitHub or Obtainium |
 | [macOS](#macos) | macOS 26 or later, on Apple silicon | Homebrew or GitHub |
 | [iOS](#ios) | iOS 18 or later, and a Mac with Xcode | Source code only |
-| [Headroom Desk](desk/README.md) | ESP32-S3 with a supported round AMOLED display | Experimental firmware from source |
+| [Headroom Desk](desk/README.md) | VIEWE UEDX46460015-MD50ET (ESP32-S3) | [Prebuilt firmware](desk/README.md#install-the-prebuilt-firmware) or source |
 
 ### Android
 
@@ -115,6 +115,12 @@ All the pictures show demo data.
 | One account in detail, dark | A look ahead to Monday |
 |---|---|
 | ![The panel with the Claude account open](docs/screenshots/mac/panel-account-dark.png) | ![The panel with the timeline moved to Monday evening](docs/screenshots/mac/panel-look-ahead.png) |
+
+### On Headroom Desk
+
+| Session | Weekly quota | Reset |
+|---|---|---|
+| ![Claude session at 72%](docs/screenshots/desk/dial-1.png) | ![Codex weekly limit at 86%](docs/screenshots/desk/dial-2.png) | ![New quota at 100% with confetti](docs/screenshots/desk/dial-3.png) |
 
 ## Learn more
 

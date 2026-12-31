@@ -4,9 +4,31 @@ Pushing a version tag, such as `v1.0.0`, starts the [Release workflow](../.githu
 The workflow builds a minified APK and a Play bundle. It signs both with the release key and checks their signatures.
 An emulator then runs a smoke test on the APK. A failed smoke test stops publication.
 The same workflow first builds, signs and notarizes the macOS app. See [macOS](#macos).
-After success, the workflow attaches both apps and their SHA-256 checksums to the GitHub release, then uploads the bundle to Google Play.
+After success, the workflow attaches both apps, the Desk firmware ZIP and their SHA-256 checksums to the GitHub release, then uploads the bundle to Google Play.
 The same tag also starts the [iOS release workflow](../.github/workflows/ios-release.yml), which uploads an iOS build to TestFlight.
 See [iOS and TestFlight](#ios-and-testflight).
+
+## Headroom Desk
+
+The [Desk workflow](../.github/workflows/desk.yml) builds seven application images for the
+[VIEWE ESP32-S3 dial](../desk/README.md), tests the packaging and bundles the images with
+the USB helper and installation guide. It runs without release secrets. Pull requests
+touching Desk get a preview artifact. Version tags use the tag without the leading `v`.
+
+The release job checks the ZIP checksum, publishes `headroom-desk-esp32s3-<version>.zip`
+and its `.sha256` alongside the apps, and adds download, checksum and setup links to the
+GitHub release notes. This works with handwritten and generated notes. Leave these links
+out of the notes you write. Reruns preserve edits and skip an existing download link.
+The Play Store notes stay separate.
+
+To build a local preview from the repository root, run
+
+```sh
+uv run --python 3.12 --with platformio==6.2.0 --with pillow==11.3.0 desk/release.py v0.0.0-preview
+```
+
+The ZIP and checksum appear in `desk/build/release/`. Check the package contents against
+[the installation guide](../desk/INSTALL.md). Never publish a flash dump.
 
 ## Steps
 

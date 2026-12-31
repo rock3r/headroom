@@ -1,0 +1,42 @@
+name: Headroom Desk
+
+on:
+  workflow_call:
+  pull_request:
+    paths:
+      - "desk/**"
+      - "core/designsystem/src/main/res/font/google_sans_flex.ttf"
+      - ".github/workflows/desk.yml"
+      - ".github/workflows/release.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: ESP32-S3 firmware
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Install firmware build tools
+        run: python -m pip install platformio==6.2.0 pillow==11.3.0
+      - name: Test release packaging and provisioning
+        run: make -C desk setup-check
+      - name: Build application images
+        env:
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || 'v0.0.0-preview' }}
+        run: python desk/release.py "$TAG"
+      - uses: actions/upload-artifact@v5
+        with:
+          name: desk-release
+          path: |
+            desk/build/release/*.zip
+            desk/build/release/*.zip.sha256
+          if-no-files-found: error
+          retention-days: 7

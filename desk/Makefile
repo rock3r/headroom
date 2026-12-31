@@ -23,7 +23,7 @@ firmware/faces.bin: atlas.py ../core/designsystem/src/main/res/font/google_sans_
 	python3 atlas.py
 .PHONY: setup-check
 setup-check:
-	python3 -m unittest test_setup
+	python3 -m unittest test_setup test_release
 expressive_test: expressive_test.cpp feed.h
 	$(CXX) $(CXXFLAGS) expressive_test.cpp -o $@
 check: expressive-check setup-check
@@ -73,3 +73,10 @@ storage_test: storage_test.cpp storage.h
 storage-check: storage_test
 	./storage_test
 check: storage-check
+
+.PHONY: screenshots
+screenshots: replay
+	mkdir -p ../docs/screenshots/desk
+	./replay movie | ffmpeg -loglevel error -y -f rawvideo -pixel_format rgb565le -video_size 466x466 -framerate 60 -i - \
+	  -vf "select='eq(n,10)+eq(n,145)+eq(n,339)',format=rgba,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='255*clip(233.5-hypot(X-232.5,Y-232.5),0,1)'" \
+	  -fps_mode passthrough ../docs/screenshots/desk/dial-%d.png

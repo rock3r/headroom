@@ -1,7 +1,7 @@
 name: Release
 
 # Pushing a tag such as v1.0.0 builds a minified APK signed with the release key, smoke-tests it on
-# an emulator, and attaches it to a GitHub release for that tag, together with the macOS app. Then it
+# an emulator, and attaches it to a GitHub release for that tag, with the macOS app and Desk firmware. Then it
 # uploads the Play build to Google Play. See docs/RELEASING.md.
 on:
   push:
@@ -16,6 +16,11 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  desk:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/desk.yml
+
   macos:
     name: macOS app
     permissions:
@@ -89,7 +94,7 @@ jobs:
   # newest GitHub release, and would find none in a release without it.
   release:
     name: Build, sign and publish
-    needs: [macos, hub]
+    needs: [macos, hub, desk]
     runs-on: ubuntu-latest
     timeout-minutes: 75
     env:
@@ -261,6 +266,12 @@ jobs:
           name: hub-release
           path: ${{ runner.temp }}/hub
 
+      - name: Get the Desk firmware
+        uses: actions/download-artifact@v5
+        with:
+          name: desk-release
+          path: ${{ runner.temp }}/desk
+
       - name: Publish the release
         env:
           HUB: ${{ needs.hub.outputs.ready == 'true' && format('{0}/hub', runner.temp) || '' }}
@@ -269,7 +280,9 @@ jobs:
           APK: ${{ steps.apk.outputs.name }}
           MAC: ${{ runner.temp }}/mac
         run: |
-          files=("$APK" "$APK.sha256" "$MAC"/*)
+          desk="headroom-desk-esp32s3-$VERSION.zip"
+          (cd "$RUNNER_TEMP/desk" && sha256sum --check "$desk.sha256")
+          files=("$APK" "$APK.sha256" "$MAC"/* "$RUNNER_TEMP/desk/$desk" "$RUNNER_TEMP/desk/$desk.sha256")
           if [ -n "$HUB" ]; then
             # Hubs that run already look for exactly these names.
             mkdir hub-files
@@ -281,14 +294,25 @@ jobs:
             files+=(hub-files/*)
           fi
           notes="docs/release-notes/$VERSION.md"
-          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+          combined="$RUNNER_TEMP/release-notes.md"
+          existing="$RUNNER_TEMP/existing-notes.md"
+          add_desk() {
+            python3 desk/release.py "$GITHUB_REF_NAME" --notes-for "$GITHUB_REPOSITORY" > "$combined"
+          }
+          if gh release view "$GITHUB_REF_NAME" --json body --jq .body > "$existing"; then
             gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber
+            add_desk < "$existing"
+            if ! cmp -s "$existing" "$combined"; then
+              gh release edit "$GITHUB_REF_NAME" --notes-file "$combined"
+            fi
           elif [ -f "$notes" ]; then
+            add_desk < "$notes"
             gh release create "$GITHUB_REF_NAME" "${files[@]}" \
-              --verify-tag --title "Headroom $VERSION" --notes-file "$notes"
+              --verify-tag --title "Headroom $VERSION" --notes-file "$combined"
           else
+            add_desk < /dev/null
             gh release create "$GITHUB_REF_NAME" "${files[@]}" \
-              --verify-tag --title "Headroom $VERSION" --generate-notes
+              --verify-tag --title "Headroom $VERSION" --generate-notes --notes "$(cat "$combined")"
           fi
 
       # The bundle built above, signed with the same key, goes to the track in the PLAY_TRACK
