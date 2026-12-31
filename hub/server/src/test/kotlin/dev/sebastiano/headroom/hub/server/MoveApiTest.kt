@@ -1,5 +1,9 @@
 package dev.sebastiano.headroom.hub.server
 
+import dev.sebastiano.headroom.auth.CredentialExtras
+import dev.sebastiano.headroom.auth.CredentialKind
+import dev.sebastiano.headroom.auth.StoredCredential
+import dev.sebastiano.headroom.auth.markFor
 import dev.sebastiano.headroom.hub.protocol.HubJson
 import dev.sebastiano.headroom.hub.protocol.HubMovePaths
 import dev.sebastiano.headroom.hub.protocol.HubResetPaths
@@ -12,6 +16,7 @@ import dev.sebastiano.headroom.hub.protocol.MoveState
 import dev.sebastiano.headroom.hub.protocol.MovedAccount
 import dev.sebastiano.headroom.hub.protocol.MovedPoint
 import dev.sebastiano.headroom.hub.protocol.MovedSignIn
+import dev.sebastiano.headroom.model.Provider
 import java.net.http.HttpResponse
 import java.nio.file.Files
 import java.nio.file.Path
@@ -19,6 +24,7 @@ import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 import org.junit.jupiter.api.io.TempDir
@@ -83,6 +89,33 @@ class MoveApiTest {
     }
 
     @Test
+    fun `a device can recognise its own account, and a read-only one gets no mark`() =
+        withOwner { owner ->
+            val device = Device(owner, owner.connect())
+            device.send("PUT", HubMovePaths.move(MOVE), json()).answer()
+            device.send("POST", HubMovePaths.commit(MOVE)).answer()
+            owner.stream(device.token).use { stream ->
+                val state = stream.next { it.accounts.isNotEmpty() }
+                val own =
+                    StoredCredential(
+                        Provider.Claude,
+                        "mac-1",
+                        CredentialKind.OAuth,
+                        "newer",
+                        refreshToken = null,
+                        expiresAt = null,
+                        providerAccountId = "user-1",
+                        extras = mapOf(CredentialExtras.CLAUDE_ORGANIZATION_ID to "org-1"),
+                    )
+                assertEquals(own.markFor(owner.hub.identity.hubId), state.accounts.single().mark)
+            }
+            val display = owner.connect(readOnly = true)
+            owner.stream(display).use { stream ->
+                assertNull(stream.next { it.accounts.isNotEmpty() }.accounts.single().mark)
+            }
+        }
+
+    @Test
     fun `the user confirms the resets in the dashboard`() = withOwner { owner ->
         val device = Device(owner, owner.connect())
         device.send("PUT", HubMovePaths.move(MOVE), json()).answer()
@@ -114,7 +147,14 @@ class MoveApiTest {
     }
 
     private fun json(label: String = "mac@example.com"): String {
-        val signIn = MovedSignIn(MovedSignIn.OAUTH, SECRET, "$SECRET-refresh")
+        val signIn =
+            MovedSignIn(
+                MovedSignIn.OAUTH,
+                SECRET,
+                "$SECRET-refresh",
+                providerAccountId = "user-1",
+                extras = mapOf(CredentialExtras.CLAUDE_ORGANIZATION_ID to "org-1"),
+            )
         val points = List(3_000) { MovedPoint("weekly", it.toLong(), 1.0) }
         val account = MovedAccount("mac-1", "claude", label, signIn, points = points)
         return HubJson.encodeToString(MoveRequest(listOf(account)))

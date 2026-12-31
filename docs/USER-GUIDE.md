@@ -155,6 +155,7 @@ The phone's own accounts wait on the phone until you move them to the hub or lea
 
 You can move the accounts of your Mac or your phone to the hub. They then leave that device, and the hub is the only one that uses their sign-ins and resets.
 On the phone, open **Settings**, then **Headroom Hub**, and select **Move to hub**. Accounts that you do not choose are removed too: Headroom tells you which ones before it starts.
+If the hub already has an account, you do not have to choose it. Headroom adds the usage history to the hub, then removes the account from the device. If the hub already has all of them, the button is **Remove from this device**, or **Remove From This Mac**.
 A backup of the phone from before the move can still contain the old sign-ins. If you restore it, remove these accounts from the phone.
 
 Leave the hub before you delete Headroom from an iPhone. iOS keeps the connection, and Headroom uses it again if you install it later.

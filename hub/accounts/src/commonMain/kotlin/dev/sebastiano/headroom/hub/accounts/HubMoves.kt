@@ -1,11 +1,13 @@
 package dev.sebastiano.headroom.hub.accounts
 
+import dev.sebastiano.headroom.auth.markFor
 import dev.sebastiano.headroom.data.AccountsRepository
 import dev.sebastiano.headroom.hub.client.HubLive
 import dev.sebastiano.headroom.hub.client.HubMoveStep
 import dev.sebastiano.headroom.hub.client.HubMoveUi
 import dev.sebastiano.headroom.hub.client.MovedAccountUi
 import dev.sebastiano.headroom.hub.client.WaitingAccountUi
+import dev.sebastiano.headroom.model.AccountState
 import dev.sebastiano.headroom.model.AlertPreferences
 import dev.sebastiano.headroom.model.Provider
 import dev.sebastiano.headroom.model.displayName
@@ -14,9 +16,15 @@ import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.onStart
+import kotlinx.io.IOException
 
 /**
  * What a move needs of the app.
@@ -97,14 +105,39 @@ public class HubMoves(
         mover.moved.value = emptyList()
     }
 
+    /** The waiting accounts, with the IDs of those that the hub has already. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun waiting(): Flow<Pair<List<AccountState>, Set<String>>> {
+        val marks =
+            live.view.map { view -> view?.state?.accounts.orEmpty().mapNotNull { it.mark }.toSet() }
+        val ids = parts.accounts.loadedAccounts().map { all -> all.map { it.account.id } }
+        val known =
+            combine(ids.distinctUntilChanged(), marks.distinctUntilChanged(), ::Pair)
+                .mapLatest { (mine, onHub) ->
+                    // An older hub sends no marks. Then there is no reason to read a sign-in.
+                    if (onHub.isEmpty()) emptySet() else mine.filter { markOf(it) in onHub }.toSet()
+                }
+                .flowOn(parts.compute)
+                .onStart { emit(emptySet()) }
+        return combine(parts.accounts.loadedAccounts(), known, ::Pair)
+    }
+
+    /** An account that nobody can read now counts as new. The move then says what is wrong. */
+    private suspend fun markOf(accountId: String): String? =
+        try {
+            live.pairedHubId?.let { parts.records.signInQuietly(accountId)?.markFor(it) }
+        } catch (_: IOException) {
+            null
+        }
+
     private fun ui(): Flow<HubMoveUi> =
         combine(
                 keeper.current,
-                parts.accounts.loadedAccounts(),
+                waiting(),
                 live.view,
                 mover.trouble,
                 mover.moved,
-            ) { move, all, view, trouble, moved ->
+            ) { move, (all, known), view, trouble, moved ->
                 val accounts = all.without(move?.removing.orEmpty())
                 HubMoveUi(
                     step = move.step,
@@ -117,6 +150,7 @@ public class HubMoves(
                                     it.account.id,
                                     it.account.provider.id,
                                     it.displayName(accounts),
+                                    isOnHub = it.account.id in known,
                                 )
                             },
                     problem = trouble?.problem,

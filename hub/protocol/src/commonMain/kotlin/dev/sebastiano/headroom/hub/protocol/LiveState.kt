@@ -104,6 +104,9 @@ public data class LiveSettings(
  *   day.
  * @property needsCheck whether an app that moved the account here may have used a reset that the
  *   hub does not know. The hub uses none by itself until the user has looked at them.
+ * @property mark which subscription this is, as a hash. An app makes the same one from its own
+ *   sign-in, and so knows which of its accounts the hub has already. Null when the hub does not
+ *   know, when it is older, or when the device is read-only.
  */
 @Serializable
 public data class LiveAccount(
@@ -121,6 +124,7 @@ public data class LiveAccount(
     val can: Set<String> = emptySet(),
     val attempts: List<LiveAttempt> = emptyList(),
     val needsCheck: Boolean = false,
+    val mark: String? = null,
 )
 
 /** What the last sync that worked found. */

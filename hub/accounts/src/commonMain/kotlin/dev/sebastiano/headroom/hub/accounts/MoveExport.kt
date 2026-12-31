@@ -35,6 +35,12 @@ public interface AccountRecords {
     /** @param id of an account, or of its second sign-in. Null when there is none. */
     public suspend fun signIn(id: String): StoredCredential?
 
+    /**
+     * The same as [signIn], but also null when it cannot be read now. Use it for all that the user
+     * did not ask for, because [signIn] can make the system ask for a password.
+     */
+    public suspend fun signInQuietly(id: String): StoredCredential?
+
     public suspend fun history(accountId: String): StoredHistory
 
     public suspend fun attempts(accountId: String): List<ResetAttempt>
@@ -43,6 +49,8 @@ public interface AccountRecords {
 /** For an app that cannot give its accounts away. */
 public object NoRecords : AccountRecords {
     override suspend fun signIn(id: String): StoredCredential? = null
+
+    override suspend fun signInQuietly(id: String): StoredCredential? = null
 
     override suspend fun history(accountId: String): StoredHistory =
         StoredHistory(emptyList(), emptyList())

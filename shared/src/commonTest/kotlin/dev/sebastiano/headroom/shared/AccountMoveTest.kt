@@ -1,11 +1,13 @@
 package dev.sebastiano.headroom.shared
 
+import dev.sebastiano.headroom.auth.CredentialExtras
 import dev.sebastiano.headroom.auth.CredentialKind
 import dev.sebastiano.headroom.auth.InMemoryTokenStore
 import dev.sebastiano.headroom.auth.StoredCredential
 import dev.sebastiano.headroom.auth.TokenSet
 import dev.sebastiano.headroom.auth.TokenStore
 import dev.sebastiano.headroom.auth.ZCodeCredential
+import dev.sebastiano.headroom.auth.markFor
 import dev.sebastiano.headroom.data.StoredHistory
 import dev.sebastiano.headroom.hub.accounts.AccountRecords
 import dev.sebastiano.headroom.hub.accounts.ForgetfulHubMemory
@@ -23,6 +25,7 @@ import dev.sebastiano.headroom.hub.client.HubMoveRequest
 import dev.sebastiano.headroom.hub.client.HubMoveStep
 import dev.sebastiano.headroom.hub.client.HubMoveUi
 import dev.sebastiano.headroom.hub.client.HubState
+import dev.sebastiano.headroom.hub.protocol.LiveAccount
 import dev.sebastiano.headroom.hub.protocol.LiveCapability
 import dev.sebastiano.headroom.hub.protocol.LiveSettings
 import dev.sebastiano.headroom.hub.protocol.LiveState
@@ -498,6 +501,42 @@ class AccountMoveTest {
         assertNull(disk.saved)
     }
 
+    @Test
+    fun `the app knows which accounts the hub has already`() = runTest {
+        addAccounts()
+        val saved = checkNotNull(signIns.load("mine"))
+        val whose =
+            saved.copy(
+                providerAccountId = "user-1",
+                extras = mapOf(CredentialExtras.CLAUDE_ORGANIZATION_ID to "org-1"),
+            )
+        signIns.save(whose, expectedRevision = saved.revision)
+        val app = connected()
+        settle()
+        assertEquals(emptyList(), movesOf(app).waiting.filter { it.isOnHub })
+
+        val onHub = LiveAccount("h", "claude", "Claude", "me", mark = whose.markFor("hub-1"))
+        send(accounts = listOf(onHub), number = 2)
+        settle()
+        val waiting = movesOf(app).waiting
+        assertEquals(
+            mapOf("mine" to true, "other" to false),
+            waiting.associate { it.id to it.isOnHub },
+        )
+        // Nobody asked for a move, so the system must not ask for a password.
+        assertEquals(emptyList(), records.readForSure)
+    }
+
+    @Test
+    fun `an account that the app cannot read counts as new`() = runTest {
+        addAccounts()
+        records.locked += "mine"
+        val app = connected()
+        send(accounts = listOf(LiveAccount("h", "claude", "Claude", "me", mark = "x")), number = 2)
+        settle()
+        assertFalse(movesOf(app).waiting.any { it.isOnHub })
+    }
+
     private suspend fun addAccounts() {
         listOf(
                 Account("mine", Provider.Claude, "me@example.com"),
@@ -588,9 +627,11 @@ class AccountMoveTest {
 
     private suspend fun TestScope.send(
         can: Set<String> = setOf(LiveCapability.MOVE_ACCOUNTS),
+        accounts: List<LiveAccount> = emptyList(),
+        number: Long = 1,
     ) {
         val settings = LiveSettings(syncMinutes = 15, keepLongHistory = true)
-        hub.states.emit(HubAnswer.Ok(LiveState(1, emptyList(), settings, can = can)))
+        hub.states.emit(HubAnswer.Ok(LiveState(number, accounts, settings, can = can)))
         runCurrent()
     }
 
@@ -653,10 +694,17 @@ internal class TestRecords(private val signIns: TokenStore) : AccountRecords {
     var history = StoredHistory(emptyList(), emptyList())
     var attempts = emptyList<ResetAttempt>()
 
+    /** The sign-ins for which the system could have asked the user. */
+    val readForSure = mutableListOf<String>()
+
     override suspend fun signIn(id: String): StoredCredential? {
+        readForSure += id
         if (id in locked) throw IOException("Locked")
         return signIns.load(id)
     }
+
+    override suspend fun signInQuietly(id: String): StoredCredential? =
+        if (id in locked) null else signIns.load(id)
 
     override suspend fun history(accountId: String): StoredHistory = history
 

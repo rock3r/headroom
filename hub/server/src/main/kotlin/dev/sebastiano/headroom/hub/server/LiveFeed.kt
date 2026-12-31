@@ -85,7 +85,12 @@ internal class LiveFeed(
         )
 
     private fun LiveAccount.withoutActions(): LiveAccount =
-        copy(can = emptySet(), attempts = attempts.map { it.copy(can = emptySet()) })
+        copy(
+            can = emptySet(),
+            attempts = attempts.map { it.copy(can = emptySet()) },
+            // It has no accounts that it could give to the hub.
+            mark = null,
+        )
 
     companion object {
         private val HubAccount.capabilities: Set<String>

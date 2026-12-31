@@ -140,6 +140,27 @@ class HubScreenshotTest {
     @Test fun waiting() = capture("waiting", connected(HubHealth.Fine), move = waitingMove)
 
     @Test
+    fun known() =
+        capture(
+            "known",
+            connected(HubHealth.Fine),
+            move = waitingMove.copy(waiting = waitingMove.waiting.map { it.copy(isOnHub = true) }),
+        )
+
+    @Test
+    fun choiceKnown() =
+        capture(
+            "choice-known",
+            connected(HubHealth.Fine),
+            move =
+                waitingMove.copy(
+                    waiting = waitingMove.waiting.map { it.copy(isOnHub = it.id != "b") },
+                ),
+        ) {
+            rule.onNodeWithText("Move to hub").performClick()
+        }
+
+    @Test
     fun choice() =
         capture("choice", connected(HubHealth.Fine), move = waitingMove) {
             rule.onNodeWithText("Move to hub").performClick()

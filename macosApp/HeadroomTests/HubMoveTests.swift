@@ -64,8 +64,18 @@ struct HubMoveTests {
 
     @Test func onlySomeMovedAccountsNeedANote() {
         #expect(HubMoveTexts.note(Fixtures.moved("a")) == nil)
-        for account in [Fixtures.moved("a", wasOnHub: true), Fixtures.moved("a", isUnsure: true), Fixtures.moved("a", keptLinks: ["cursor"])] {
+        for account in [Fixtures.moved("a", isUnsure: true), Fixtures.moved("a", keptLinks: ["cursor"])] {
             #expect(HubMoveTexts.note(account) != nil)
         }
+        #expect(HubMoveTexts.known([Fixtures.moved("a")]) == nil)
+        #expect(HubMoveTexts.known([Fixtures.moved("a", wasOnHub: true)]) != nil)
+    }
+
+    @Test func onlyAccountsThatAreNewToTheHubCanBeChosen() {
+        #expect(Fixtures.move(waiting: Fixtures.waiting(onHub: ["claude", "codex", "zai"])).isAllOnHub)
+        let some = Fixtures.waiting(onHub: ["claude", "zai"])
+        #expect(!Fixtures.move(waiting: some).isAllOnHub)
+        #expect(HubMoveUi.names(some, onHub: false) == "Work")
+        #expect(!Fixtures.move(waiting: []).isAllOnHub)
     }
 }

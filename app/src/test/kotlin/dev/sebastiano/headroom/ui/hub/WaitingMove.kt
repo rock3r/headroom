@@ -11,9 +11,9 @@ internal val waitingMove =
         canStart = true,
         waiting =
             listOf(
-                WaitingAccountUi("a", "claude", "Claude"),
-                WaitingAccountUi("b", "grok", "Grok"),
-                WaitingAccountUi("c", "zai", "Z.AI"),
+                WaitingAccountUi("a", "claude", "Claude", isOnHub = false),
+                WaitingAccountUi("b", "grok", "Grok", isOnHub = false),
+                WaitingAccountUi("c", "zai", "Z.AI", isOnHub = false),
             ),
         problem = null,
         problemAccount = null,

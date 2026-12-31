@@ -114,6 +114,29 @@ class HubMovingTest {
     }
 
     @Test
+    fun `accounts that the hub has already are only removed here`() {
+        show(waitingMove.copy(waiting = waitingMove.waiting.map { it.copy(isOnHub = true) }))
+        sees("Your hub already has these accounts.")
+        rule.onNodeWithText("Move to hub").assertDoesNotExist()
+        click("Remove from this device")
+        assertEquals(listOf("move [a, b, c]"), done)
+    }
+
+    @Test
+    fun `the user chooses only among the accounts that are new to the hub`() {
+        show(
+            waitingMove.copy(waiting = waitingMove.waiting.map { it.copy(isOnHub = it.id != "b") }),
+        )
+        sees("Already on your hub: Claude and Z.AI.")
+        click("Move to hub")
+        sees("Already on your hub: Claude and Z.AI. Headroom also removes them")
+        rule.onNode(hasText("Claude") and hasClickAction()).assertDoesNotExist()
+
+        click("Move")
+        assertEquals(listOf("move [a, b, c]"), done)
+    }
+
+    @Test
     fun `an older hub gets no button`() {
         show(waitingMove.copy(canStart = false))
         sees("Accounts on this device")
@@ -188,7 +211,7 @@ class HubMovingTest {
             ),
         )
         sees("Claude and Grok")
-        sees("Your hub had this account already")
+        sees("Your hub already had Grok, and keeps its own sign-in.")
         click("Done")
         assertEquals(listOf("done"), done)
 

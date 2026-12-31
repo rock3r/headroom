@@ -203,6 +203,8 @@ enum WindowScenes {
             ("done-notes", Fixtures.move(waiting: [], moved: [
                 Fixtures.moved("Claude", wasOnHub: true), Fixtures.moved("Work", isUnsure: true), Fixtures.moved("Z.AI", keptLinks: ["zcode"]),
             ]), 560),
+            ("known", Fixtures.move(waiting: Fixtures.waiting(onHub: ["claude", "codex", "zai"])), 500),
+            ("some-known", Fixtures.move(waiting: Fixtures.waiting(onHub: ["claude", "zai"])), 520),
             ("lost", Fixtures.move(waiting: [], lost: ["Claude", "ChatGPT Codex"]), 460),
         ]
         scenes += moves.map { name, move, height in
@@ -217,6 +219,8 @@ enum WindowScenes {
             let choice = Form { HubMoveChoice(accounts: Fixtures.waiting, off: off) {} }.formStyle(.grouped)
             scenes.append(Scene(name: "move-\(name)", size: CGSize(width: 500, height: 380), view: framed(choice, Fixtures.onHub([]))))
         }
+        let someKnown = Form { HubMoveChoice(accounts: Fixtures.waiting(onHub: ["claude", "zai"])) {} }.formStyle(.grouped)
+        scenes.append(Scene(name: "move-choice-known", size: CGSize(width: 500, height: 340), view: framed(someKnown, Fixtures.onHub([]))))
         scenes += [("general", CGSize(width: 500, height: 600), AnyView(GeneralSettings())),
                    ("accounts", CGSize(width: 500, height: 420), AnyView(AccountsSettings(onAdd: {}, onSignIn: { _ in })))].map { name, size, view in
             Scene(name: "settings-\(name)-hub", size: size, view: framed(view, Fixtures.onHub(Fixtures.typical())))

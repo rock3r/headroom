@@ -21,6 +21,8 @@ public class StoredRecords(
 ) : AccountRecords {
     override suspend fun signIn(id: String): StoredCredential? = signIns.loadForSure(id)
 
+    override suspend fun signInQuietly(id: String): StoredCredential? = signIns.load(id)
+
     override suspend fun history(accountId: String): StoredHistory = storage.historyOf(accountId)
 
     override suspend fun attempts(accountId: String): List<ResetAttempt> {
