@@ -33,6 +33,15 @@ constexpr uint32_t remaining(uint32_t start, uint32_t now) {
 inline unsigned retry(unsigned seconds) {
   return seconds ? std::min(60u, seconds * 2) : 1;
 }
+struct FragmentedFixture {
+  const char *data;
+  size_t read(uint8_t *dst, size_t capacity) {
+    size_t n = std::min({capacity, size_t(7), strlen(data)});
+    memcpy(dst, data, n);
+    data += n;
+    return n;
+  }
+};
 struct Identity {
   // http_parser can split fields and values at any byte boundary.
   char key[14]{}, id[66]{};

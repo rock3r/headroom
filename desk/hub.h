@@ -96,8 +96,13 @@ struct HubState {
           bool rolled = old.fetched < old.deadline &&
                         old.deadline <= item.fetched &&
                         (!item.deadline || item.deadline > old.deadline);
-          r.celebrate = !stale && item.fetched > old.fetched &&
-                        old.r.pct >= 0 && old.r.pct < r.pct &&
+          // A used attempt can precede its delayed quota refresh. Keep the
+          // last confirmed marker until a fresh reading consumes the change.
+          if (stale || item.fetched <= old.fetched) {
+            item.attempt = old.attempt;
+            continue;
+          }
+          r.celebrate = old.r.pct >= 0 && old.r.pct < r.pct &&
                         (rolled || (attempt && attempt != old.attempt));
         }
       }

@@ -298,16 +298,6 @@ struct Client {
   // Unpaired diagnostic. Exercise the same HTTP chunk decoder and SSE path
   // with deliberately fragmented reads, without displaying fixture data.
   bool selfTest() {
-    struct Mock {
-      const char *data;
-      int available() { return std::min(7, int(strlen(data))); }
-      bool connected() { return available() != 0; }
-      int read(uint8_t *dst, int n) {
-        memcpy(dst, data, n);
-        data += n;
-        return n;
-      }
-    };
     const char *event =
         R"(ta: {"number":1,"accounts":[{"id":"fixture","providerName":"Codex","isRefreshing":true,"quota":{"windows":[{"id":"w","label":"Week","usedPercent":38}]}}]})"
         "\n\n";
@@ -317,7 +307,7 @@ struct Client {
              "chunked\r\nHeadroom-Hub: "
              "fixture\r\n\r\n2\r\nda\r\n%x\r\n%s\r\n0\r\n\r\n",
              unsigned(strlen(event)), event);
-    Mock mock{wire};
+    FragmentedFixture mock{wire};
     strcpy(cfg.id, "fixture");
     reset(true);
     testing = true;
@@ -332,11 +322,11 @@ struct Client {
                       "HTTP/1.1 403 Forbidden\r\nHeadroom-Hub: wrong\r\n\r\n",
                       "HTTP/1.1 302 Found\r\nLocation: "
                       "https://elsewhere.example\r\n\r\n"}) {
-      Mock rejected{wire};
+      FragmentedFixture rejected{wire};
       reset(false);
       ok &= receive(rejected, {millis(), 2000}) == Unavailable;
     }
-    Mock removed{"HTTP/1.1 401 Unauthorized\r\nHeadroom-Hub: fixture\r\n\r\n"};
+    FragmentedFixture removed{"HTTP/1.1 401 Unauthorized\r\nHeadroom-Hub: fixture\r\n\r\n"};
     reset(false);
     ok &= receive(removed, {millis(), 2000}) == Removed;
     testing = false;

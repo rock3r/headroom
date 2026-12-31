@@ -4,6 +4,13 @@
 
 int main() {
   using namespace accessPolicy;
+  FragmentedFixture stream{"0123456789"};
+  uint8_t bytes[1024]{};
+  assert(stream.read(bytes, sizeof bytes) == 7);
+  assert(!memcmp(bytes, "0123456", 7));
+  assert(stream.read(bytes, 2) == 2 && !memcmp(bytes, "78", 2));
+  assert(stream.read(bytes, sizeof bytes) == 1 && bytes[0] == '9');
+  assert(stream.read(bytes, sizeof bytes) == 0);
   struct Radio {
     int mode = 2;
     int getSleep() { return mode; }

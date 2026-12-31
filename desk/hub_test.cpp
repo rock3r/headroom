@@ -7,6 +7,21 @@ int main() {
   auto send = [&](std::string json) {
     return hub.update(json.data()) && f.apply(hub.render(1000));
   };
+  auto reset = [&](int seq, int fetched, int used, bool applied) {
+    std::string json = R"({"accounts":[{"id":"test","providerName":"Codex",)";
+    if (applied)
+      json += R"("attempts":[{"key":"reset","state":"used"}],)";
+    json += R"("quota":{"windows":[{"id":"w","usedPercent":)" +
+            std::to_string(used) + R"(}],"fetchedAt":)" +
+            std::to_string(fetched) + R"(}}],"number":)" + std::to_string(seq) + "}";
+    assert(send(json));
+    return f.current().celebrate;
+  };
+  assert(!reset(1, 100, 92, false));
+  assert(!reset(2, 100, 92, true));
+  assert(!reset(3, 100, 92, true));
+  assert(reset(4, 200, 1, true));
+  assert(!reset(5, 300, 0, true));
   assert(!send("{}"));
   assert(send(
       R"({"number":42,"accounts":[{"id":"a","nickname":"private alias","email":"private@example.invalid","providerName":"Codex","isRefreshing":true,"quota":{"fetchedAt":900,"windows":[{"id":"w","label":"Weekly","usedPercent":81,"resetsAt":61000}]}}]})"));
