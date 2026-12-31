@@ -110,6 +110,9 @@ class AccountMoveTest {
         val ui = movesOf(app)
         assertEquals(HubMoveStep.None, ui.step)
         assertEquals(listOf("hub-mine"), ui.moved.map { it.hubId })
+        assertEquals(listOf(Provider.Claude.id), ui.moved.map { it.providerId })
+        assertTrue(ui.isDone && ui.fillsPage)
+        assertEquals(emptyList(), ui.moving)
         assertNull(ui.problem)
         assertEquals(mapOf("mine" to "hub-mine"), newIds)
     }
@@ -181,6 +184,8 @@ class AccountMoveTest {
         settle()
         app.moves.tryAgain()
         assertTrue(movesOf(app).canCancel)
+        // Not the other one, which the user did not choose.
+        assertEquals(1, movesOf(app).moving.size)
 
         app.moves.cancel()
         settle()

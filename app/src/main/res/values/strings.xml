@@ -563,7 +563,12 @@
     <string name="hub_leave_body_none">No accounts are left on this device, so you must sign in to them again. To use the hub again, you must connect this device again.</string>
     <string name="hub_check_title">Check the spare resets</string>
     <string name="hub_check_body">A device may have used one of these just before you moved its account. If you see one that you used already, wait until it is gone from this list. Until you confirm, the hub uses no reset of these accounts by itself.</string>
-    <string name="hub_check_none">No spare resets</string>
+    <plurals name="hub_check_none">
+        <item quantity="one">%1$d account without spare resets</item>
+        <item quantity="other">%1$d accounts without spare resets</item>
+    </plurals>
+    <string name="hub_check_open">Expanded</string>
+    <string name="hub_check_closed">Collapsed</string>
     <!-- The kind of reset, and how many there are -->
     <string name="hub_check_pool">%1$s: %2$d</string>
     <string name="hub_check_queued">%1$s: %2$d, queued</string>
@@ -630,11 +635,13 @@
     <string name="hub_move_too_late">The hub waited too long and cancelled the move. Try again.</string>
     <string name="hub_move_lost_track">The hub did not say what became of the move. Try again.</string>
     <string name="hub_moved_title">Your hub has your accounts</string>
+    <string name="hub_moved_body">You now see them on this device through your hub. It also has their usage history.</string>
+    <string name="hub_move_removed_title">Accounts removed from this device</string>
+    <string name="hub_move_removed_body">You still see them through your hub. It now has the usage history from this device too.</string>
     <string name="hub_moved_done">Done</string>
     <string name="hub_moved_unsure">Your hub may have this account twice, so it does not use its spare resets. Look at your accounts in the dashboard.</string>
     <string name="hub_moved_kept_cursor">Your hub had another sign-in to Cursor, and has kept its own.</string>
     <string name="hub_moved_kept_zcode">Your hub had another sign-in to ZCode, and has kept its own.</string>
-    <string name="hub_moved_was_there">Your hub already had %1$s, and keeps its own sign-in.</string>
     <string name="hub_lost_title">Headroom does not use some spare resets</string>
     <string name="hub_lost_body">You stopped waiting for a hub that may still use your accounts of %1$s. Until it answers, Headroom leaves the resets of these providers alone.</string>
     <string name="hub_lost_off">The hub is off for good</string>

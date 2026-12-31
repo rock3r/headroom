@@ -193,16 +193,19 @@ enum WindowScenes {
         }
         let moves: [(String, HubMoveUi, Double)] = [
             ("waiting", Fixtures.move(), 620),
-            ("sending", Fixtures.move(.sending), 260),
-            ("asking", Fixtures.move(.asking), 260),
+            ("sending", Fixtures.move(.sending), 380),
+            ("asking", Fixtures.move(.asking), 380),
             ("asking-stuck", Fixtures.move(.asking, problem: .unreachable), 260),
             ("removing", Fixtures.move(.removing, waiting: []), 340),
             ("removing-stuck", Fixtures.move(.removing, problem: .couldnotremove, waiting: []), 420),
             ("not-moved", Fixtures.move(problem: .couldnotread, account: "Claude"), 500),
             ("done", Fixtures.move(waiting: [], moved: [Fixtures.moved("Claude")]), 420),
             ("done-notes", Fixtures.move(waiting: [], moved: [
-                Fixtures.moved("Claude", wasOnHub: true), Fixtures.moved("Work", isUnsure: true), Fixtures.moved("Z.AI", keptLinks: ["zcode"]),
+                Fixtures.moved("Claude", wasOnHub: true), Fixtures.moved("Work", provider: "codex", isUnsure: true), Fixtures.moved("Z.AI", provider: "zai", keptLinks: ["zcode"]),
             ]), 560),
+            ("done-known", Fixtures.move(waiting: [], moved: [
+                Fixtures.moved("Claude", wasOnHub: true), Fixtures.moved("Work", provider: "codex", wasOnHub: true),
+            ]), 420),
             ("known", Fixtures.move(waiting: Fixtures.waiting(onHub: ["claude", "codex", "zai"])), 620),
             ("some-known", Fixtures.move(waiting: Fixtures.waiting(onHub: ["claude", "zai"])), 660),
             ("lost", Fixtures.move(waiting: [], lost: ["Claude", "ChatGPT Codex"]), 460),

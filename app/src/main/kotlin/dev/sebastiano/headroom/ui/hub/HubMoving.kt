@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -23,7 +22,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -33,47 +31,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.sebastiano.headroom.R
-import dev.sebastiano.headroom.designsystem.HeadroomIcons
 import dev.sebastiano.headroom.designsystem.ProviderAvatar
 import dev.sebastiano.headroom.hub.client.HubMoveStep
 import dev.sebastiano.headroom.hub.client.HubMoveUi
-import dev.sebastiano.headroom.hub.client.MovedAccountUi
 import dev.sebastiano.headroom.hub.client.WaitingAccountUi
 import dev.sebastiano.headroom.model.Provider
 
-/** Until it is clear who has the accounts, the user can do nothing else with the hub. */
-internal val HubMoveUi.isUnderway: Boolean
-    get() = step == HubMoveStep.Sending || step == HubMoveStep.Asking
-
-/** The accounts are on their way. */
-@Composable
-internal fun HubMoveProgress(move: HubMoveUi, actions: HubMoveActions) {
-    val problem = move.problem
-    if (move.step == HubMoveStep.Asking && problem != null) {
-        HubMoveOpen(stringResource(problem.waiting), move.canGiveUp, actions)
-        return
-    }
-    HubStepColumn(
-        title = stringResource(R.string.hub_move_running_title),
-        detail = stringResource(R.string.hub_move_running_body),
-    ) {
-        val isSending = move.step == HubMoveStep.Sending
-        HubWaiting(
-            stringResource(if (isSending) R.string.hub_move_sending else R.string.hub_move_asking),
-        )
-        TextButton(
-            onClick = actions.onCancel,
-            enabled = move.canCancel,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(stringResource(R.string.hub_cancel))
-        }
-    }
-}
-
 /** The hub does not say whether it has the accounts. */
 @Composable
-private fun HubMoveOpen(why: String, canGiveUp: Boolean, actions: HubMoveActions) {
+internal fun HubMoveOpen(why: String, canGiveUp: Boolean, actions: HubMoveActions) {
     var asksToGiveUp by rememberSaveable { mutableStateOf(false) }
     HubColumn {
         HubTroubleText(
@@ -108,56 +74,17 @@ private fun HubMoveOpen(why: String, canGiveUp: Boolean, actions: HubMoveActions
 /** What a move that is over still has to say, above the page of the hub. */
 @Composable
 internal fun HubMoveAftermath(move: HubMoveUi, actions: HubMoveActions) {
-    if (move.step == HubMoveStep.Removing) {
-        if (move.problem == null) {
-            HubWaiting(stringResource(R.string.hub_move_removing))
-        } else {
-            HubTroubleText(
-                HubTrouble.Tone.Caution,
-                stringResource(R.string.hub_move_left_title),
-                stringResource(R.string.hub_move_left_body),
-            )
-            Button(onClick = actions.onTryAgain, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.hub_try_again))
-            }
+    if (move.step == HubMoveStep.Removing && move.problem != null) {
+        HubTroubleText(
+            HubTrouble.Tone.Caution,
+            stringResource(R.string.hub_move_left_title),
+            stringResource(R.string.hub_move_left_body),
+        )
+        Button(onClick = actions.onTryAgain, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.hub_try_again))
         }
-    }
-    if (move.step == HubMoveStep.None && move.moved.isNotEmpty()) {
-        HubMoveResult(move.moved, actions.onDone)
     }
     if (move.lostProviders.isNotEmpty()) HubLostMove(move.lostProviders, actions.onHubIsOff)
-}
-
-@Composable
-private fun HubMoveResult(accounts: List<MovedAccountUi>, onDone: () -> Unit) {
-    HubSurface {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Icon(
-                painter = painterResource(HeadroomIcons.Check),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-            )
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                CardTitle(stringResource(R.string.hub_moved_title))
-                Quiet(accounts.map { it.name }.asSentence())
-                val known = accounts.filter { it.wasOnHub }.map { it.name }
-                if (known.isNotEmpty()) {
-                    Quiet(stringResource(R.string.hub_moved_was_there, known.asSentence()))
-                }
-                accounts.forEach { account ->
-                    account.note?.let { note ->
-                        Column {
-                            Text(account.name, style = MaterialTheme.typography.titleSmall)
-                            Quiet(stringResource(note))
-                        }
-                    }
-                }
-            }
-        }
-        TextButton(onClick = onDone, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.hub_moved_done))
-        }
-    }
 }
 
 /** A hub that nobody can ask may still have accounts of these providers. */

@@ -36,9 +36,11 @@ struct HubMoveTests {
         #expect(model.hubNeedsUser)
     }
 
-    @Test func theUserCannotLeaveTheHubWhileNobodyKnowsWhoHasTheAccounts() {
-        for step in [HubMoveStep.sending, .asking] { #expect(Fixtures.move(step).isUnderway) }
-        for step in [HubMoveStep.none, .removing] { #expect(!Fixtures.move(step).isUnderway) }
+    @Test func aMoveHasThePageForItselfUntilTheUserHasSeenTheResult() {
+        for step in [HubMoveStep.sending, .asking, .removing] { #expect(Fixtures.move(step).fillsPage) }
+        #expect(Fixtures.move(moved: [Fixtures.moved("a")]).fillsPage)
+        #expect(!Fixtures.move().fillsPage)
+        #expect(!Fixtures.move(.removing, problem: .couldnotremove).fillsPage)
     }
 
     @Test func resetsThatAnotherHubMayUseHaveNoButton() throws {
@@ -74,8 +76,10 @@ struct HubMoveTests {
         for account in [Fixtures.moved("a", isUnsure: true), Fixtures.moved("a", keptLinks: ["cursor"])] {
             #expect(HubMoveTexts.note(account) != nil)
         }
-        #expect(HubMoveTexts.known([Fixtures.moved("a")]) == nil)
-        #expect(HubMoveTexts.known([Fixtures.moved("a", wasOnHub: true)]) != nil)
+        let old = Fixtures.moved("a", wasOnHub: true)
+        #expect(HubMoveTexts.note(old, in: Fixtures.move(moved: [old, Fixtures.moved("b")])) != nil)
+        // The title says it about all of them.
+        #expect(HubMoveTexts.note(old, in: Fixtures.move(moved: [old])) == nil)
     }
 
     @Test func onlyAccountsThatAreNewToTheHubCanBeChosen() {

@@ -12,8 +12,8 @@ struct HubView: View {
     var body: some View {
         Form {
             if let move = model.hubMove { HubMoveStatus(move: move) { question = $0 } }
-            // Until the hub has the accounts, there is nothing else to do here.
-            if model.hubMove?.isUnderway != true { connection }
+            // From the first step of a move to its result, there is nothing else to do here.
+            if model.hubMove?.fillsPage != true { connection }
         }
         .scrollContentBackground(.hidden)
         .background(palette.canvas)

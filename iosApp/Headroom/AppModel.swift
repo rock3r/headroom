@@ -20,8 +20,6 @@ final class AppModel {
     /// What the hub sends, or nil while the accounts are on this device.
     private(set) var hubLive: HubLiveUi?
     private(set) var hubMove: HubMoveUi?
-    /// The end of a move that the user has read about.
-    var seenMove: [MovedAccountUi] = []
     let providers: [ProviderUi]
     let delights = DelightCenter()
     /// Where a notification tap asked to go, until the overview goes there.

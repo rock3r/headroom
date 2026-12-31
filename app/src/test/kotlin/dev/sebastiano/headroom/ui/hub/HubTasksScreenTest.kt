@@ -80,7 +80,11 @@ class HubTasksScreenTest {
         show(hub, tasksToCheck)
         sees("Full reset: 2")
         sees("Weekly reset: 1, queued")
-        sees("No spare resets")
+        seesNo("No spare resets")
+        val empty = tasksToCheck.toCheck.first { it.account.id == "a" }.account
+        seesNo(empty.name)
+        button("1 account without spare resets").performScrollTo().performClick()
+        sees(empty.name)
 
         button("The list is right").performScrollTo().performClick()
 

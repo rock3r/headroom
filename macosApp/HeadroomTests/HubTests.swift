@@ -58,7 +58,9 @@ struct HubTests {
         #expect(Fixtures.model(accounts).uncheckedAccounts.isEmpty)
         let model = Fixtures.onHub(accounts, unchecked: [accounts[1].id, "not in this list"])
         #expect(model.uncheckedAccounts.map(\.id) == [accounts[1].id])
-        #expect(HubResetsCheck.ordered([accounts[0], accounts[1]]).map(\.id) == [accounts[1].id, accounts[0].id])
+        let (holding, empty) = HubResetsCheck.split([accounts[0], accounts[1]])
+        #expect(holding.map(\.id) == [accounts[1].id])
+        #expect(empty.map(\.id) == [accounts[0].id])
         #expect(SpareResetTexts.summary(Fixtures.launchResets()) == "1 ready, 3 queued")
     }
 

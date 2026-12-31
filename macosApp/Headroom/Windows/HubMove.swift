@@ -16,9 +16,7 @@ struct HubMoveStatus: View {
             } message: {
                 Text("Your hub may have the accounts already, so Headroom cannot use them here any more. It removes them from this Mac, and you must sign in to them again.")
             }
-        if move.step == .none, !move.moved.isEmpty, move.moved != model.seenMove {
-            HubMoveResult(accounts: move.moved) { model.seenMove = move.moved }
-        }
+        if move.isDone { HubMoveResult(move: move, onClose: moves.forgetResult) }
         if !move.lostProviders.isEmpty {
             HubCard(trouble: .lost(move.lostProviders), address: nil) { _ in asksIfOff = true }
                 .confirmationDialog("Is the hub off for good?", isPresented: $asksIfOff) {
@@ -36,19 +34,26 @@ struct HubMoveStatus: View {
             HubCard(trouble: trouble, address: nil) { action in
                 if action == .giveUp { asksToGiveUp = true } else { moves.tryAgain() }
             }
-        } else if move.isUnderway {
+        } else if move.step != .none {
             HubStep(
                 title: "Moving your accounts to the hub",
                 detail: "Headroom does not refresh them in the meantime. If you quit Headroom now, it continues or cancels the move when you open it again."
             ) {
-                WaitingLine(text: move.step == .sending ? "Sending the accounts" : "Waiting for the hub to take them over")
+                HubMoveRows(rows: move.moving.map { HubMoveRow(providerId: $0.providerId, name: $0.name) })
+                WaitingLine(text: waiting)
             } buttons: {
                 Button("Cancel", role: .cancel, action: moves.cancel)
                     .keyboardShortcut(.cancelAction)
                     .disabled(!move.canCancel)
             }
-        } else if move.step == .removing {
-            Section { WaitingLine(text: "Removing the old sign-ins from this Mac") }
+        }
+    }
+
+    private var waiting: LocalizedStringKey {
+        switch move.step {
+        case .sending: "Sending the accounts"
+        case .removing: "Removing the old sign-ins from this Mac"
+        default: "Waiting for the hub to take them over"
         }
     }
 
@@ -207,40 +212,60 @@ struct HubMoveChoice: View {
     }
 }
 
-/// The hub has the accounts, and what the user should know about some of them.
+/// How the move ended. After it, the user is back on the page of the hub.
 private struct HubMoveResult: View {
-    let accounts: [MovedAccountUi]
+    let move: HubMoveUi
     let onClose: () -> Void
 
     var body: some View {
-        Section {
-            Label {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Your hub has your accounts")
-                    Text(verbatim: accounts.map(\.name).formatted(.list(type: .and)))
-                        .font(.callout)
-                        .foregroundStyle(.quietInk)
-                    if let known = HubMoveTexts.known(accounts) {
-                        Text(known).font(.callout).foregroundStyle(.quietInk)
+        HubStep(
+            title: move.hadHubAll ? "Accounts removed from this Mac" : "Your hub has your accounts",
+            detail: move.hadHubAll
+                ? "You still see them through your hub. It now has the usage history from this Mac too."
+                : "You now see them on this Mac through your hub. It also has their usage history."
+        ) {
+            HubMoveRows(rows: move.moved.map { account in
+                HubMoveRow(providerId: account.providerId, name: account.name, note: HubMoveTexts.note(account, in: move), isDone: !account.isUnsure)
+            })
+        } buttons: {
+            Button("Done", action: onClose).keyboardShortcut(.defaultAction)
+        }
+    }
+}
+
+/// An account of the move. The progress and the result show the same rows.
+private struct HubMoveRow {
+    let providerId: String
+    let name: String
+    var note: LocalizedStringKey?
+    var isDone = false
+}
+
+private struct HubMoveRows: View {
+    let rows: [HubMoveRow]
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                HStack(spacing: 8) {
+                    ProviderBadge(provider: model.provider(id: row.providerId), size: 22)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(verbatim: row.name).lineLimit(1).truncationMode(.middle)
+                        if let note = row.note {
+                            Text(note)
+                                .font(.callout)
+                                .foregroundStyle(.quietInk)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
+                    Spacer(minLength: 0)
+                    // The title says it already.
+                    if row.isDone { Image(systemName: "checkmark").foregroundStyle(.green).accessibilityHidden(true) }
                 }
-            } icon: {
-                Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-            }
-            ForEach(Array(accounts.enumerated()), id: \.offset) { _, account in
-                if let note = HubMoveTexts.note(account) {
-                    LabeledContent {} label: {
-                        Text(verbatim: account.name)
-                        Text(note)
-                    }
-                }
-            }
-            HStack {
-                Spacer()
-                Button("Done", action: onClose).keyboardShortcut(.defaultAction)
+                .accessibilityElement(children: .combine)
             }
         }
-        .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -303,10 +328,9 @@ enum HubMoveTexts {
         }
     }
 
-    /// Which of the moved accounts the hub had before.
-    static func known(_ accounts: [MovedAccountUi]) -> LocalizedStringKey? {
-        let names = accounts.filter(\.wasOnHub).map(\.name)
-        return names.isEmpty ? nil : "Your hub already had \(names.formatted(.list(type: .and))), and keeps its own sign-in."
+    /// What the result says about one of its accounts, if anything.
+    static func note(_ account: MovedAccountUi, in move: HubMoveUi) -> LocalizedStringKey? {
+        note(account) ?? (account.wasOnHub && !move.hadHubAll ? "Already on your hub" : nil)
     }
 
     /// What is special about an account that the hub has now, if anything.

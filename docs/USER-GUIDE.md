@@ -163,7 +163,7 @@ Your devices can also reach the hub from other networks, through Cloudflare. [Us
 
 Leave the hub before you delete Headroom from an iPhone. iOS keeps the connection, and Headroom uses it again if you install it later.
 
-After a move, the hub and your apps ask you once to check the spare resets of these accounts. Select **Check now** and confirm the list. Until then, the hub uses none of them by itself.
+After a move, the hub and your apps ask you once to check the spare resets of these accounts. Select **Check now** and confirm the list, in the dashboard or in one of your apps. Accounts without spare resets are in one line, which you can open. Until then, the hub uses none of them by itself.
 
 When a new version of the hub is ready, you can start the update in the hub's dashboard, on the Mac or on a phone. In the apps, it is on the page of the hub in **Settings**.
 

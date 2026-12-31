@@ -8,8 +8,17 @@ struct HubResetsCheck: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
+        let (holding, empty) = Self.split(accounts)
         Section {
-            ForEach(Self.ordered(accounts), content: resets)
+            ForEach(holding, content: resets)
+            // There is nothing to check about these, so they are one line until the user opens it.
+            if !empty.isEmpty {
+                DisclosureGroup {
+                    ForEach(empty, content: name)
+                } label: {
+                    Text("^[\(empty.count) account](inflect: true) without spare resets").foregroundStyle(.quietInk)
+                }
+            }
             HStack {
                 Spacer()
                 Button("The List Is Right") { model.confirmResets(accounts) }
@@ -29,7 +38,7 @@ struct HubResetsCheck: View {
     private func resets(_ account: AccountUi) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             LabeledContent {
-                Text(Self.holdsNone(account) ? "No spare resets" : account.resets.map(SpareResetTexts.summary) ?? "")
+                Text(account.resets.map(SpareResetTexts.summary) ?? "")
             } label: {
                 Text(verbatim: account.title)
                 if account.label != account.title { Text(verbatim: account.label) }
@@ -40,9 +49,16 @@ struct HubResetsCheck: View {
         }
     }
 
-    /// The accounts with something to check come first.
-    static func ordered(_ accounts: [AccountUi]) -> [AccountUi] {
-        accounts.filter { !holdsNone($0) } + accounts.filter(holdsNone)
+    private func name(_ account: AccountUi) -> some View {
+        LabeledContent {} label: {
+            Text(verbatim: account.title)
+            if account.label != account.title { Text(verbatim: account.label) }
+        }
+    }
+
+    /// The accounts with something to check, and those without.
+    static func split(_ accounts: [AccountUi]) -> (holding: [AccountUi], empty: [AccountUi]) {
+        (accounts.filter { !holdsNone($0) }, accounts.filter(holdsNone))
     }
 
     private static func holdsNone(_ account: AccountUi) -> Bool { account.resets?.holdsNone ?? true }
