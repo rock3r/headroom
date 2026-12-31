@@ -1,15 +1,21 @@
 package dev.sebastiano.headroom.designsystem
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertRangeInfoEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.unit.height
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -27,6 +33,20 @@ class QuotaBarTest {
             }
         }
         rule.onNode(indicatorIn("bar")).assert(isIndicator(IndicatorStyle.Wavy))
+    }
+
+    @Test
+    fun `the wave is as tall as in Material`() {
+        rule.setContent {
+            HeadroomTheme(dynamicColor = false) {
+                Column {
+                    LinearWavyProgressIndicator({ 0.71f }, Modifier.testTag("Material"))
+                    QuotaBar(progress = 0.71f, wavy = true, modifier = Modifier.testTag("bar"))
+                }
+            }
+        }
+        val material = rule.onNodeWithTag("Material").getUnclippedBoundsInRoot().height
+        rule.onNode(indicatorIn("bar")).assertHeightIsEqualTo(material)
     }
 
     @Test
