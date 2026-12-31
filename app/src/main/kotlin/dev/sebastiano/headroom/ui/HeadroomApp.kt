@@ -226,6 +226,7 @@ private fun SettingsPage(
         tileSubtitle = tileSubtitle ?: TileSubtitleMode.NextReset,
         debugEntry = debugEntry,
         hub = graph.hub?.state?.collectAsStateWithLifecycle()?.value,
+        hubNeedsUser = rememberHubNeedsUser(graph),
         scrollToTile = tileScroll.pending,
         onScrollToTileFinish = { tileScroll.pending = false },
     )

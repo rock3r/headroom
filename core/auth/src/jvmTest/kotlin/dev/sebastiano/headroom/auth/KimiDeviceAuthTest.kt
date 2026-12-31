@@ -137,6 +137,20 @@ class KimiDeviceAuthTest {
     }
 
     @Test
+    fun `the access token says who signed in`() = runTest {
+        server.enqueue(
+            MockResponse(
+                code = 200,
+                body = """{"access_token":"$KIMI_TOKEN","refresh_token":"kr","expires_in":900}""",
+            ),
+        )
+
+        val tokens = (kimi.poll(grant()) as DevicePoll.Authorized).tokens
+
+        assertEquals("test-user-0001", tokens.providerAccountId)
+    }
+
+    @Test
     fun `refresh posts the refresh token and keeps at least thirty seconds`() = runTest {
         server.enqueue(
             MockResponse(

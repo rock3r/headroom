@@ -22,7 +22,7 @@ const showProblem = (field, ...parts) => {
 for (const form of document.querySelectorAll("form")) {
   const button = form.querySelector("button[type=submit]");
   const fields = [...form.querySelectorAll(".field input")];
-  const password = form.querySelector("input[type=password]");
+  const password = form.querySelector("input[type=password]:not([data-secret])");
   const text = button.textContent;
   let busy = 0;
   let countdown = 0;
@@ -113,7 +113,11 @@ for (const form of document.querySelectorAll("form")) {
     // Another page than this one, for example because the hub is set up already.
     if (!field) return form.submit();
     setBusy(false);
-    fields.forEach(clearProblem);
+    for (const old of fields) {
+      // A saved secret stays only with the token that it belongs to.
+      old.placeholder = page.getElementById(old.id)?.placeholder ?? old.placeholder;
+      clearProblem(old);
+    }
     showProblem(field, ...page.getElementById(`${field.id}-help`).childNodes);
     document.title = page.title;
     const wait = form.querySelector("[data-wait]");

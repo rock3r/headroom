@@ -133,6 +133,12 @@ private constructor(
                 val accounts =
                     HubAccounts(database, box, providers, settings.values, clock.asClock())
                 opened += AutoCloseable { runBlocking { accounts.stop() } }
+                MissingIdentities(
+                        database.credentialDao(),
+                        accounts.tokens,
+                        AccountIdentity(box),
+                    )
+                    .find()
                 accounts.resets.recover()
                 val signIns = ProviderSignIns(providers, accounts, clock)
                 opened += AutoCloseable { runBlocking { signIns.stop() } }
@@ -169,7 +175,7 @@ private constructor(
                 val parts =
                     listOf(
                         accountPages::install,
-                        DashboardSettings(guard, settings)::install,
+                        DashboardSettings(guard, settings, outside)::install,
                         DashboardOutside(guard, outside)::install,
                         reset::install,
                         DashboardUpdate(guard, updates, clock.asClock())::install,

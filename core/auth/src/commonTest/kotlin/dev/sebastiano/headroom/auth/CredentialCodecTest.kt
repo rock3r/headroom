@@ -38,6 +38,16 @@ class CredentialCodecTest {
     }
 
     @Test
+    fun `an older Kimi sign-in gets the user from its token`() {
+        val decoded =
+            CredentialCodec.decode(
+                """{"provider":"kimi","accountId":"k","kind":"OAuth","accessToken":"$KIMI_TOKEN"}""",
+            )
+        assertEquals("test-user-0001", decoded.providerAccountId)
+        assertEquals("kimi\naccount\ntest-user-0001", decoded.subscription)
+    }
+
+    @Test
     fun `unreadable data is an invalid response`() {
         assertFailsWith<AuthException.InvalidResponse> { CredentialCodec.decode("{") }
         assertFailsWith<AuthException.InvalidResponse> {

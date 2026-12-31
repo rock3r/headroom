@@ -43,10 +43,12 @@ internal class DashboardOutside(
     private suspend fun ApplicationCall.turnOn(form: Parameters) {
         val typed =
             OutsideAccess(
-                host = form[HOST].orEmpty().hostOnly(),
-                clientId = form[ID].orEmpty().withoutHeader(OutsideAccess.ID_HEADER),
-                clientSecret = form[SECRET].orEmpty().withoutHeader(OutsideAccess.SECRET_HEADER),
-            )
+                    host = form[HOST].orEmpty().hostOnly(),
+                    clientId = form[ID].orEmpty().withoutHeader(OutsideAccess.ID_HEADER),
+                    clientSecret =
+                        form[SECRET].orEmpty().withoutHeader(OutsideAccess.SECRET_HEADER),
+                )
+                .withSavedSecret()
         val problem = typed.mistake() ?: outside.turnOn(typed).problem()
         if (problem == null) goTo(PATH)
         else {
@@ -54,6 +56,13 @@ internal class DashboardOutside(
                 outsidePage(outside.access, typed, problem)
             }
         }
+    }
+
+    /** The page shows dots for a saved secret. Nothing typed over them means that it stays. */
+    private fun OutsideAccess.withSavedSecret(): OutsideAccess {
+        val saved = outside.access?.takeIf { it.clientId == clientId }
+        return if (clientSecret.isEmpty() && saved != null) copy(clientSecret = saved.clientSecret)
+        else this
     }
 
     companion object {
@@ -131,7 +140,7 @@ private fun HTML.outsidePage(
                     +"Read how to set it up"
                 }
             }
-            outsideForm(typed, problem, "Check and turn on")
+            outsideForm(typed, problem, "Check and turn on", hasSecret = false)
         } else {
             p("evidence") {
                 +"Your devices use ${current.host} when they cannot reach the hub directly. "
@@ -140,7 +149,9 @@ private fun HTML.outsidePage(
             turnOff()
             section {
                 h2 { +"Change the name or the token" }
-                outsideForm(typed ?: current, problem, "Check and save")
+                val values = typed ?: current
+                val hasSecret = values.clientId == current.clientId
+                outsideForm(values, problem, "Check and save", hasSecret)
             }
         }
         p("after") { a(href = DashboardSettings.PATH) { +"Back to the settings" } }
@@ -163,6 +174,7 @@ private fun FlowContent.outsideForm(
     values: OutsideAccess?,
     problem: FieldProblem?,
     button: String,
+    hasSecret: Boolean,
 ) =
     form(action = DashboardOutside.PATH, method = FormMethod.post) {
         field(
@@ -187,9 +199,15 @@ private fun FlowContent.outsideForm(
             DashboardOutside.SECRET,
             "Client secret",
             problem,
-            "The hub checks everything before it saves it.",
+            if (hasSecret) "Saved. To replace it, enter a new one."
+            else "The hub checks everything before it saves it.",
         ) {
-            required = true
+            required = !hasSecret
+            if (hasSecret) {
+                placeholder = "•".repeat(DOTS)
+                attributes["data-saved"] = ""
+            }
+            attributes["data-secret"] = ""
             attributes["autocomplete"] = "off"
         }
         submit(button, "Checking…")
@@ -204,4 +222,5 @@ private fun INPUT.plainText(text: String?) {
     attributes["spellcheck"] = "false"
 }
 
+private const val DOTS = 24
 private const val GUIDE = "https://github.com/rock3r/headroom/blob/main/docs/HUB-AWAY-FROM-HOME.md"

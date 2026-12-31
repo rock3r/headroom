@@ -76,29 +76,56 @@ struct HubWaitingAccounts: View {
                 }
                 .fixedSize(horizontal: false, vertical: true)
             }
-            LabeledContent {
-                if move.canStart {
-                    if move.isAllOnHub {
-                        Button("Remove From This Mac", action: remove)
-                    } else {
-                        Button("Move to Hub…", action: onMove)
+            group("Not on your hub yet", onHub: false)
+            group("Already on your hub", onHub: true)
+            if move.canStart {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(outcome)
+                        .fixedSize(horizontal: false, vertical: true)
+                    HStack {
+                        Spacer()
+                        if move.isAllOnHub {
+                            Button("Remove From This Mac", action: remove)
+                        } else {
+                            Button(move.isMixed ? "Move and Remove…" : "Move to Hub…", action: onMove)
+                        }
                     }
                 }
-            } label: {
-                Text("Accounts on this Mac")
-                Text(verbatim: HubMoveUi.names(move.waiting, onHub: move.isAllOnHub))
-                if !move.isAllOnHub, move.waiting.contains(where: \.isOnHub) {
-                    Text("Already on your hub: \(HubMoveUi.names(move.waiting, onHub: true)).")
-                }
             }
+        } header: {
+            Text("Accounts on this Mac")
         } footer: {
-            Text(move.isAllOnHub
-                ? "Your hub already has these accounts. Headroom adds their usage history to the hub, removes them from this Mac, and shows them from the hub."
-                : "These accounts wait until you move them or leave the hub. Headroom does not refresh them or use their spare resets.")
+            Text("Paused while this Mac uses a hub. Headroom does not refresh them or use their spare resets.")
                 .font(.callout)
                 .foregroundStyle(.quietInk)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    /// What the button does. It stands next to it.
+    private var outcome: LocalizedStringKey {
+        if move.isMixed {
+            "Your hub gets the new accounts that you choose, and the usage history. Headroom then removes all accounts from this Mac."
+        } else if move.isAllOnHub {
+            "Headroom adds their usage history to the hub, then removes them from this Mac. You still see them through the hub."
+        } else {
+            "Your hub gets the accounts that you choose, with their usage history. Headroom then removes all accounts from this Mac."
+        }
+    }
+
+    @ViewBuilder private func group(_ title: LocalizedStringKey, onHub: Bool) -> some View {
+        let accounts = move.waiting.filter { $0.isOnHub == onHub }
+        if !accounts.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(title).font(.callout).foregroundStyle(.quietInk).accessibilityAddTraits(.isHeader)
+                ForEach(accounts, id: \.id) { account in
+                    HStack(spacing: 8) {
+                        ProviderBadge(provider: model.provider(id: account.providerId), size: 22)
+                        Text(verbatim: account.name).lineLimit(1).truncationMode(.middle)
+                    }
+                }
+            }
         }
     }
 

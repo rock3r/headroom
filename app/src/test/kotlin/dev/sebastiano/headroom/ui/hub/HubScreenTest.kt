@@ -86,8 +86,13 @@ class HubScreenTest {
     fun `away from home the page shows the public name and no dashboard`() {
         show(connected(HubHealth.Fine))
         rule.onNodeWithText("Open dashboard").assertExists()
+        rule.onNodeWithText("Away from home: not set up").assertExists()
 
-        change(connected(HubHealth.Fine).copy(outside = "hub.example.com"))
+        val known = connected(HubHealth.Fine).copy(publicName = "hub.example.com")
+        change(known)
+        rule.onNodeWithText("Away from home: hub.example.com").assertExists()
+
+        change(known.copy(outside = "hub.example.com"))
 
         rule.onNodeWithText("hub.example.com").assertExists()
         rule.onNodeWithText(ADDRESS).assertDoesNotExist()

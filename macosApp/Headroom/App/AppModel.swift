@@ -139,6 +139,11 @@ final class AppModel {
         return version
     }
 
+    /// Something waits for the user on the page about the hub, so the way there has a badge.
+    var hubNeedsUser: Bool {
+        HubAttentionKt.hubNeedsUser(state: hubState, move: hubMove, hasResetsToCheck: !uncheckedAccounts.isEmpty)
+    }
+
     /// A hub that nobody can ask may still use this account's resets, so Headroom does not.
     func isHeld(_ account: AccountUi) -> Bool {
         !isHub && hubMove?.lostProviders.contains(account.providerName) == true

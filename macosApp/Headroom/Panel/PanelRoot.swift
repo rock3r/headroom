@@ -196,7 +196,8 @@ private struct PanelFooter: View {
                     .help("Add account (⌘N)")
             }
             Button("Settings", systemImage: "gearshape", action: state.actions.openSettings)
-                .help("Settings (⌘,)")
+                .modifier(ActionBadge(isShown: model.hubNeedsUser))
+                .help(model.hubNeedsUser ? "Settings (⌘,): your hub needs you" : "Settings (⌘,)")
         }
         .buttonStyle(IconButtonStyle())
         .labelStyle(.iconOnly)

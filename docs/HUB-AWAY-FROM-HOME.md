@@ -46,7 +46,7 @@ When the token ends, your devices cannot reach the hub from outside until you en
 
 ### 4. Tell the hub
 
-1. Open the hub's dashboard at home. Select **Settings**, then **Use the hub away from home**.
+1. Open the hub's dashboard at home. Select **Settings**. Under **Away from home**, select **Set up**.
 2. Enter the public name, the client ID and the client secret.
 3. Select **Check and turn on**.
 

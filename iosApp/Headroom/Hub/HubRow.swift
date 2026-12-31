@@ -18,7 +18,13 @@ struct HubRow: View {
                     .alloFont(.footnote)
                     .foregroundStyle(.secondary)
             }
+            if model.hubNeedsUser {
+                Spacer(minLength: 0)
+                ActionDot()
+            }
         }
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(model.hubNeedsUser ? Text("Action needed") : Text(verbatim: ""))
     }
 
     static func summary(_ state: (any HubState)?) -> LocalizedStringKey {

@@ -42,6 +42,8 @@ public object CredentialCodec {
         val provider =
             Provider.fromId(surrogate.provider)
                 ?: throw AuthException.InvalidResponse("Unknown provider ${surrogate.provider}")
+        // An earlier Headroom did not save it.
+        val kimiUser = if (provider == Provider.Kimi) kimiUserId(surrogate.accessToken) else null
         return StoredCredential(
             provider = provider,
             accountId = surrogate.accountId,
@@ -49,7 +51,7 @@ public object CredentialCodec {
             accessToken = surrogate.accessToken,
             refreshToken = surrogate.refreshToken,
             expiresAt = surrogate.expiresAtMillis?.let(Instant::fromEpochMilliseconds),
-            providerAccountId = surrogate.providerAccountId,
+            providerAccountId = kimiUser ?: surrogate.providerAccountId,
             label = surrogate.label,
             extras = surrogate.extras,
             revision = surrogate.revision,

@@ -177,7 +177,7 @@ enum WindowScenes {
         }
         hub += HubFailure.entries.map { ("failed-\($0.name)", HubStateFailed(address: near, reason: $0, hubVersion: "1.8.0")) }
         hub += HubHealth.entries.map {
-            ("connected-\($0.name)", HubStateConnected(address: near, version: "1.8.0", health: $0, checkedAt: checked, isChecking: false, notice: nil, update: nil, outside: nil))
+            ("connected-\($0.name)", HubStateConnected(address: near, version: "1.8.0", health: $0, checkedAt: checked, isChecking: false, notice: nil, update: nil, outside: nil, publicName: $0 == .fine ? "hub.example.com" : nil))
         }
         hub += [
             ("update-ready", Fixtures.hub(.idle)), ("update-downloading", Fixtures.hub(.downloading)),
@@ -192,7 +192,7 @@ enum WindowScenes {
             return Scene(name: "hub-\(name)", size: CGSize(width: 500, height: name == "remove-in-dashboard" || name.hasPrefix("update-") ? 460 : 330), view: framed(HubSettings(), model))
         }
         let moves: [(String, HubMoveUi, Double)] = [
-            ("waiting", Fixtures.move(), 420),
+            ("waiting", Fixtures.move(), 620),
             ("sending", Fixtures.move(.sending), 260),
             ("asking", Fixtures.move(.asking), 260),
             ("asking-stuck", Fixtures.move(.asking, problem: .unreachable), 260),
@@ -203,8 +203,8 @@ enum WindowScenes {
             ("done-notes", Fixtures.move(waiting: [], moved: [
                 Fixtures.moved("Claude", wasOnHub: true), Fixtures.moved("Work", isUnsure: true), Fixtures.moved("Z.AI", keptLinks: ["zcode"]),
             ]), 560),
-            ("known", Fixtures.move(waiting: Fixtures.waiting(onHub: ["claude", "codex", "zai"])), 500),
-            ("some-known", Fixtures.move(waiting: Fixtures.waiting(onHub: ["claude", "zai"])), 520),
+            ("known", Fixtures.move(waiting: Fixtures.waiting(onHub: ["claude", "codex", "zai"])), 620),
+            ("some-known", Fixtures.move(waiting: Fixtures.waiting(onHub: ["claude", "zai"])), 660),
             ("lost", Fixtures.move(waiting: [], lost: ["Claude", "ChatGPT Codex"]), 460),
         ]
         scenes += moves.map { name, move, height in
@@ -215,6 +215,16 @@ enum WindowScenes {
         let typical = Fixtures.typical() + [Fixtures.account("claude", title: "Work", limits: [], resets: Fixtures.launchResets())]
         scenes.append(Scene(name: "hub-check-resets", size: CGSize(width: 500, height: 860),
                             view: framed(HubSettings(), Fixtures.onHub(typical, unchecked: [typical[0].id, typical[1].id, typical[typical.count - 1].id]))))
+        let waiting = Fixtures.onHub(Fixtures.typical())
+        waiting.hubMove = Fixtures.move()
+        let selection = TabSelection()
+        let tabs = HStack(spacing: 4) {
+            ForEach(SettingsTab.allCases, id: \.self) { TabButton(tab: $0, selection: selection, model: waiting) {} }
+        }
+        let panel = PanelState(model: waiting)
+        panel.isShown = true
+        scenes.append(Scene(name: "panel-badge", size: CGSize(width: 420, height: 900), view: framed(PanelRoot().environment(panel), waiting)))
+        scenes.append(Scene(name: "settings-tabs-badge", size: CGSize(width: 500, height: 80), view: framed(tabs, waiting)))
         for (name, off) in [("choice", Set<String>()), ("choice-some", ["codex", "zai"])] {
             let choice = Form { HubMoveChoice(accounts: Fixtures.waiting, off: off) {} }.formStyle(.grouped)
             scenes.append(Scene(name: "move-\(name)", size: CGSize(width: 500, height: 380), view: framed(choice, Fixtures.onHub([]))))

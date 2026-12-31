@@ -29,6 +29,13 @@ struct HubMoveTests {
         #expect(model.hubTrouble != nil)
     }
 
+    @Test func accountsThatWaitPutABadgeOnSettings() {
+        let model = Fixtures.onHub(Fixtures.typical())
+        #expect(!model.hubNeedsUser)
+        model.hubMove = Fixtures.move()
+        #expect(model.hubNeedsUser)
+    }
+
     @Test func theUserCannotLeaveTheHubWhileNobodyKnowsWhoHasTheAccounts() {
         for step in [HubMoveStep.sending, .asking] { #expect(Fixtures.move(step).isUnderway) }
         for step in [HubMoveStep.none, .removing] { #expect(!Fixtures.move(step).isUnderway) }

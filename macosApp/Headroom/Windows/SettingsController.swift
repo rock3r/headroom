@@ -29,13 +29,14 @@ enum SettingsTab: Int, CaseIterable {
 /// The Settings window: a toolbar of tabs, as in Apple's own apps.
 @MainActor
 final class SettingsController {
-    private let tabs = SettingsTabs()
+    private let tabs: SettingsTabs
     private(set) var window: NSWindow?
 
     init(
         model: AppModel, updates: Updates?, surroundings: Surroundings, addAccount: @escaping () -> Void,
         signIn: @escaping (AccountUi) -> Void
     ) {
+        tabs = SettingsTabs(model: model)
         tabs.tabStyle = .toolbar
         tabs.transitionOptions = []
         for tab in SettingsTab.allCases {
@@ -132,6 +133,15 @@ private final class SettingsPage: NSViewController {
 private final class SettingsTabs: NSTabViewController {
     static let width = 500.0
     private let selection = TabSelection()
+    private let model: AppModel
+
+    init(model: AppModel) {
+        self.model = model
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("Headroom has no nibs") }
 
     /// AppKit writes the selected tab in the user's accent colour as it is, and yellow on white is no
     /// text to read. So the tabs draw themselves, and look the same otherwise.
@@ -144,7 +154,7 @@ private final class SettingsTabs: NSTabViewController {
         guard let index = tabViewItems.firstIndex(where: { $0.identifier as? String == identifier.rawValue }),
               let tab = SettingsTab(rawValue: index)
         else { return item }
-        let button = NSHostingView(rootView: TabButton(tab: tab, selection: selection) { [weak self] in
+        let button = NSHostingView(rootView: TabButton(tab: tab, selection: selection, model: model) { [weak self] in
             self?.selectedTabViewItemIndex = tab.rawValue
         })
         button.sizingOptions = .intrinsicContentSize
@@ -218,13 +228,14 @@ private final class SettingsTabs: NSTabViewController {
 
 @MainActor
 @Observable
-private final class TabSelection {
+final class TabSelection {
     var tab = SettingsTab.general
 }
 
-private struct TabButton: View {
+struct TabButton: View {
     let tab: SettingsTab
     let selection: TabSelection
+    let model: AppModel
     let action: () -> Void
     @Environment(\.appearsActive) private var appearsActive
 
@@ -235,6 +246,7 @@ private struct TabButton: View {
                 Image(systemName: tab.symbol)
                     .font(.system(size: 19))
                     .frame(height: 24)
+                    .modifier(ActionBadge(isShown: needsUser, offset: CGSize(width: 4, height: -1)))
                 Text(tab.title)
                     .font(.system(size: 11))
                     .fixedSize()
@@ -248,5 +260,8 @@ private struct TabButton: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityValue(needsUser ? Text("Action needed") : Text(verbatim: ""))
     }
+
+    private var needsUser: Bool { tab == .hub && model.hubNeedsUser }
 }

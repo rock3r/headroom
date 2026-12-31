@@ -13,6 +13,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material3.Badge
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -25,6 +26,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -181,22 +183,27 @@ private const val CLOSE_TURN_DEGREES = -90f
 
 /**
  * The overview's settings button. It records where it is for [reveal], and becomes Settings' close
- * button.
+ * button. The badge says that something in Settings waits for the user.
  */
 @Composable
 internal fun SettingsButton(
     onClick: () -> Unit,
     reveal: PageReveal?,
     modifier: Modifier = Modifier,
+    needsUser: Boolean = false,
 ) {
     val settings = reveal?.reveal
     RevealButton(
         icon = HeadroomIcons.SettingsFilled,
-        label = stringResource(R.string.action_settings),
+        label =
+            stringResource(
+                if (needsUser) R.string.action_settings_needed else R.string.action_settings,
+            ),
         onClick = onClick,
         reveal = reveal,
         hiddenTurn = COG_TURN_DEGREES,
         titleOrigin = true,
+        hasBadge = needsUser,
         modifier = modifier.onGloballyPositioned { settings?.origin = it.boundsInRoot().center },
     )
 }
@@ -243,6 +250,7 @@ private fun RevealButton(
     hiddenTurn: Float,
     titleOrigin: Boolean,
     modifier: Modifier = Modifier,
+    hasBadge: Boolean = false,
 ) {
     val turn = rememberTurn(reveal, hiddenTurn)
     val shared = rememberRevealElement(reveal, BUTTON_KEY)
@@ -255,6 +263,7 @@ private fun RevealButton(
                 modifier = Modifier.sharedReveal(shared).graphicsLayer { rotationZ = turn.value },
             )
             Spacer(Modifier.matchParentSize().sharedReveal(title))
+            if (hasBadge) Badge(Modifier.align(Alignment.TopEnd))
         }
     }
 }

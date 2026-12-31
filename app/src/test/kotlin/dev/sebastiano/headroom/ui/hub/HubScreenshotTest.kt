@@ -147,17 +147,21 @@ class HubScreenshotTest {
             move = waitingMove.copy(waiting = waitingMove.waiting.map { it.copy(isOnHub = true) }),
         )
 
+    private val mixedMove =
+        waitingMove.copy(waiting = waitingMove.waiting.map { it.copy(isOnHub = it.id != "b") })
+
+    @Test
+    fun someKnown() =
+        capture(
+            "some-known",
+            connected(HubHealth.Fine).copy(publicName = "hub.example.com"),
+            move = mixedMove,
+        )
+
     @Test
     fun choiceKnown() =
-        capture(
-            "choice-known",
-            connected(HubHealth.Fine),
-            move =
-                waitingMove.copy(
-                    waiting = waitingMove.waiting.map { it.copy(isOnHub = it.id != "b") },
-                ),
-        ) {
-            rule.onNodeWithText("Move to hub").performClick()
+        capture("choice-known", connected(HubHealth.Fine), move = mixedMove) {
+            rule.onNodeWithText("Move and remove").performClick()
         }
 
     @Test

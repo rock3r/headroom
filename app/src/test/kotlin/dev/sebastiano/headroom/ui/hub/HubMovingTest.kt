@@ -80,7 +80,7 @@ class HubMovingTest {
     @Test
     fun `all accounts go without another question`() {
         show(waitingMove)
-        sees("Claude, Grok, and Z.AI")
+        listOf("Claude", "Grok", "Z.AI").forEach(::sees)
 
         click("Move to hub")
         click("Move")
@@ -116,7 +116,9 @@ class HubMovingTest {
     @Test
     fun `accounts that the hub has already are only removed here`() {
         show(waitingMove.copy(waiting = waitingMove.waiting.map { it.copy(isOnHub = true) }))
-        sees("Your hub already has these accounts.")
+        sees("Already on your hub")
+        rule.onNodeWithText("Not on your hub yet").assertDoesNotExist()
+        sees("then removes them from this device")
         rule.onNodeWithText("Move to hub").assertDoesNotExist()
         click("Remove from this device")
         assertEquals(listOf("move [a, b, c]"), done)
@@ -127,8 +129,12 @@ class HubMovingTest {
         show(
             waitingMove.copy(waiting = waitingMove.waiting.map { it.copy(isOnHub = it.id != "b") }),
         )
-        sees("Already on your hub: Claude and Z.AI.")
-        click("Move to hub")
+        sees("Not on your hub yet")
+        sees("Already on your hub")
+        listOf("Claude", "Grok", "Z.AI").forEach(::sees)
+        sees("removes all accounts from this device")
+        rule.onNodeWithText("Move to hub").assertDoesNotExist()
+        click("Move and remove")
         sees("Already on your hub: Claude and Z.AI. Headroom also removes them")
         rule.onNode(hasText("Claude") and hasClickAction()).assertDoesNotExist()
 
@@ -140,6 +146,7 @@ class HubMovingTest {
     fun `an older hub gets no button`() {
         show(waitingMove.copy(canStart = false))
         sees("Accounts on this device")
+        rule.onNodeWithText("Your hub gets", substring = true).assertDoesNotExist()
         rule.onNodeWithText("Move to hub").assertDoesNotExist()
     }
 

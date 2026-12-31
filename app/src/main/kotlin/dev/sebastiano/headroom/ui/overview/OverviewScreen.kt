@@ -134,7 +134,9 @@ fun OverviewScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                fullWidth("header") { OverviewHeader(state, onOpenSettings, settingsReveal) }
+                fullWidth("header") {
+                    OverviewHeader(state, onOpenSettings, settingsReveal, hub.needsUser)
+                }
                 if (state.isDemo) {
                     fullWidth("demo") { DemoBanner(onAddAccount = onOpenAccounts) }
                 }
@@ -234,6 +236,7 @@ private fun OverviewHeader(
     state: HomeUiState,
     onOpenSettings: () -> Unit,
     settingsReveal: PageReveal?,
+    needsUser: Boolean,
 ) {
     val accounts =
         pluralStringResource(R.plurals.overview_accounts, state.accounts.size, state.accounts.size)
@@ -246,7 +249,7 @@ private fun OverviewHeader(
                 syncedText(state.lastSyncedAt, state.now),
             ),
     ) {
-        SettingsButton(onClick = onOpenSettings, reveal = settingsReveal)
+        SettingsButton(onOpenSettings, settingsReveal, needsUser = needsUser)
     }
 }
 

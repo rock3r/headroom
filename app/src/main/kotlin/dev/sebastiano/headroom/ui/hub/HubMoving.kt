@@ -1,11 +1,13 @@
 package dev.sebastiano.headroom.ui.hub
 
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -197,29 +199,68 @@ internal fun HubWaitingAccounts(
             HubWarning(stringResource(R.string.hub_move_failed, reasonOf(it, move.problemAccount)))
         }
         CardTitle(stringResource(R.string.hub_waiting_title))
-        val isAllOnHub = move.isAllOnHub
+        Quiet(stringResource(R.string.hub_waiting_body))
         val (known, new) = move.waiting.partition { it.isOnHub }
-        Text(
-            text = (if (isAllOnHub) known else new).map { it.name }.asSentence(),
-            style = MaterialTheme.typography.bodyLarge,
-        )
-        if (!isAllOnHub && known.isNotEmpty()) {
-            Quiet(stringResource(R.string.hub_known, known.map { it.name }.asSentence()))
-        }
-        Quiet(
-            stringResource(if (isAllOnHub) R.string.hub_known_body else R.string.hub_waiting_body),
-        )
+        AccountGroup(R.string.hub_new_group, new)
+        AccountGroup(R.string.hub_known_group, known)
         if (move.canStart) {
+            Text(
+                text =
+                    stringResource(
+                        when {
+                            move.isMixed -> R.string.hub_mixed_outcome
+                            move.isAllOnHub -> R.string.hub_known_outcome
+                            else -> R.string.hub_new_outcome
+                        },
+                    ),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(top = 8.dp),
+            )
             Button(
                 onClick = {
-                    if (isAllOnHub) onRemove(known.map { it.id }.toSet()) else onMove()
+                    if (move.isAllOnHub) onRemove(known.map { it.id }.toSet()) else onMove()
                 },
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(
                     stringResource(
-                        if (isAllOnHub) R.string.hub_known_remove else R.string.hub_move,
+                        when {
+                            move.isMixed -> R.string.hub_mixed_move
+                            move.isAllOnHub -> R.string.hub_known_remove
+                            else -> R.string.hub_move
+                        },
                     ),
+                )
+            }
+        }
+    }
+}
+
+/** The accounts for which the same happens, one below the other. */
+@Composable
+private fun AccountGroup(@StringRes title: Int, accounts: List<WaitingAccountUi>) {
+    if (accounts.isEmpty()) return
+    Column(
+        modifier = Modifier.padding(top = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(
+            text = stringResource(title),
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.semantics { heading() },
+        )
+        accounts.forEach { account ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Provider.fromId(account.providerId)?.let { ProviderAvatar(it, size = 32.dp) }
+                Text(
+                    text = account.name,
+                    style = MaterialTheme.typography.bodyLarge,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }

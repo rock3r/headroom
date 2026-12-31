@@ -54,6 +54,8 @@ public sealed interface HubState {
      * @property outside the public name through which the app reaches the hub now, or null in the
      *   hub's own network. The [address] is always one in that network, and the dashboard opens
      *   only there.
+     * @property publicName where the app looks for the hub when it is not at home, or null when it
+     *   has learned no such name.
      */
     public data class Connected(
         val address: String,
@@ -64,6 +66,7 @@ public sealed interface HubState {
         val notice: HubNotice? = null,
         val update: HubUpdate? = null,
         val outside: String? = null,
+        val publicName: String? = null,
     ) : HubState {
         /** The address that the app uses now. */
         val usedAddress: String

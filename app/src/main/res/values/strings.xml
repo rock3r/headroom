@@ -11,6 +11,7 @@
     <string name="action_back">Back</string>
     <string name="action_cancel">Cancel</string>
     <string name="action_settings">Settings</string>
+    <string name="action_settings_needed">Settings, action needed</string>
     <string name="action_close_settings">Close settings</string>
 
     <!-- Overview -->
@@ -545,6 +546,8 @@
         <item quantity="one">Checked %1$d minute ago</item>
         <item quantity="other">Checked %1$d minutes ago</item>
     </plurals>
+    <string name="hub_public_name">Away from home: %1$s</string>
+    <string name="hub_no_public_name">Away from home: not set up</string>
     <string name="hub_version">Version %1$s</string>
     <string name="hub_overview_body">Headroom shows the accounts of your hub.</string>
     <string name="hub_check_now">Check now</string>
@@ -579,10 +582,14 @@
     <string name="hub_update_failed_body">Your hub still runs version %1$s.</string>
     <string name="hub_update_did_not_begin">The hub did not say that it began the update. Try again.</string>
     <string name="hub_waiting_title">Accounts on this device</string>
-    <string name="hub_waiting_body">These accounts wait until you move them or leave the hub. Headroom does not refresh them or use their spare resets.</string>
+    <string name="hub_waiting_body">Paused while this device uses a hub. Headroom does not refresh them or use their spare resets.</string>
+    <string name="hub_new_group">Not on your hub yet</string>
+    <string name="hub_known_group">Already on your hub</string>
+    <string name="hub_new_outcome">Your hub gets the accounts that you choose, with their usage history. Headroom then removes all accounts from this device.</string>
+    <string name="hub_known_outcome">Headroom adds their usage history to the hub, then removes them from this device. You still see them through the hub.</string>
+    <string name="hub_mixed_outcome">Your hub gets the new accounts that you choose, and the usage history. Headroom then removes all accounts from this device.</string>
+    <string name="hub_mixed_move">Move and remove</string>
     <string name="hub_move">Move to hub</string>
-    <string name="hub_known">Already on your hub: %1$s.</string>
-    <string name="hub_known_body">Your hub already has these accounts. Headroom adds their usage history to the hub, removes them from this device, and shows them from the hub.</string>
     <string name="hub_known_remove">Remove from this device</string>
     <string name="hub_known_choice">Already on your hub: %1$s. Headroom also removes them from this device, and adds their usage history to the hub.</string>
     <string name="hub_choice_title">Move accounts to your hub</string>
@@ -675,6 +682,7 @@
     <string name="redeem_changed_title">Your spare resets have changed</string>
     <string name="redeem_changed_body">No spare reset was used. Look at the new numbers before you decide again.</string>
     <string name="redeem_look_again">Look again</string>
+    <string name="settings_hub_needed">Action needed</string>
     <string name="settings_hub_none">Let a computer of your own look after your accounts</string>
     <string name="settings_hub_connected">Connected to %1$s</string>
     <string name="settings_hub_away">Your hub does not answer</string>
