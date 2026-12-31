@@ -113,7 +113,10 @@ public class HubMoves(
         val ids = parts.accounts.loadedAccounts().map { all -> all.map { it.account.id } }
         val known =
             combine(ids.distinctUntilChanged(), marks.distinctUntilChanged(), ::Pair)
-                .mapLatest { (mine, onHub) -> mine.filter { markOf(it) in onHub }.toSet() }
+                .mapLatest { (mine, onHub) ->
+                    // An older hub sends no marks. Then there is no reason to read a sign-in.
+                    if (onHub.isEmpty()) emptySet() else mine.filter { markOf(it) in onHub }.toSet()
+                }
                 .flowOn(parts.compute)
                 .onStart { emit(emptySet()) }
         return combine(parts.accounts.loadedAccounts(), known, ::Pair)
@@ -122,7 +125,7 @@ public class HubMoves(
     /** An account that nobody can read now counts as new. The move then says what is wrong. */
     private suspend fun markOf(accountId: String): String? =
         try {
-            live.pairedHubId?.let { parts.records.signIn(accountId)?.markFor(it) }
+            live.pairedHubId?.let { parts.records.signInQuietly(accountId)?.markFor(it) }
         } catch (_: IOException) {
             null
         }

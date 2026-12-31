@@ -217,6 +217,9 @@ private class FakeRecords(private val signIns: TokenStore) : AccountRecords {
         return signIns.load(id)
     }
 
+    override suspend fun signInQuietly(id: String): StoredCredential? =
+        if (id in locked) null else signIns.load(id)
+
     override suspend fun history(accountId: String): StoredHistory = history
 
     override suspend fun attempts(accountId: String): List<ResetAttempt> = attempts

@@ -523,6 +523,8 @@ class AccountMoveTest {
             mapOf("mine" to true, "other" to false),
             waiting.associate { it.id to it.isOnHub },
         )
+        // Nobody asked for a move, so the system must not ask for a password.
+        assertEquals(emptyList(), records.readForSure)
     }
 
     @Test
@@ -692,10 +694,17 @@ internal class TestRecords(private val signIns: TokenStore) : AccountRecords {
     var history = StoredHistory(emptyList(), emptyList())
     var attempts = emptyList<ResetAttempt>()
 
+    /** The sign-ins for which the system could have asked the user. */
+    val readForSure = mutableListOf<String>()
+
     override suspend fun signIn(id: String): StoredCredential? {
+        readForSure += id
         if (id in locked) throw IOException("Locked")
         return signIns.load(id)
     }
+
+    override suspend fun signInQuietly(id: String): StoredCredential? =
+        if (id in locked) null else signIns.load(id)
 
     override suspend fun history(accountId: String): StoredHistory = history
 
