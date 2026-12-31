@@ -5,6 +5,12 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @State private var showsHub: Bool
+
+    /// Opens at the page of the hub, for a pairing link or a banner about the hub.
+    init(opensHub: Bool = false) {
+        _showsHub = State(initialValue: opensHub)
+    }
 
     var body: some View {
         NavigationStack {
@@ -15,6 +21,7 @@ struct SettingsView: View {
                     ProgressView()
                 }
             }
+            .navigationDestination(isPresented: $showsHub) { HubView() }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

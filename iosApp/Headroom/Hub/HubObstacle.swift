@@ -1,9 +1,9 @@
 import Foundation
 import Network
 
-/// Something on this Mac that keeps Headroom from a hub that does not answer.
+/// Something on this device that keeps Headroom from a hub that does not answer.
 enum HubObstacle {
-    /// This Mac has no network at all.
+    /// This device has no network at all.
     case offline
     /// The user has not allowed Headroom to reach the local network.
     case denied
@@ -15,7 +15,7 @@ enum HubObstacle {
             if path.status == .unsatisfied { return .offline }
             break
         }
-        // macOS has no question for this permission. It only gives the reason when a connection fails.
+        // Apple has no question for this permission. It only gives the reason when a connection fails.
         let connection = NWConnection(host: host, port: port, using: .tcp)
         connection.start(queue: .global())
         defer { connection.cancel() }

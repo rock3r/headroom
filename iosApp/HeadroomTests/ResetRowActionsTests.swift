@@ -76,7 +76,7 @@ struct ResetRowActionsTests {
             .appending(path: "headroom-test-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let secrets = KeychainStore(service: "dev.sebastiano.headroom.tests.\(UUID().uuidString)")
-        let headroom = OpenHeadroomKt.openHeadroom(
+        let headroom = Headroom.testing(
             directory: directory.path(percentEncoded: false),
             secrets: secrets
         )

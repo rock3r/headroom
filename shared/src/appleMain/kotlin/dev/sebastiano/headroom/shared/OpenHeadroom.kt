@@ -8,7 +8,6 @@ import dev.sebastiano.headroom.data.prefs.FileResetAttemptStore
 import dev.sebastiano.headroom.hub.accounts.AuthRemoteSignInSteps
 import dev.sebastiano.headroom.hub.accounts.FileHubState
 import dev.sebastiano.headroom.hub.accounts.FileMoveStore
-import dev.sebastiano.headroom.hub.accounts.ForgetfulHubMemory
 import dev.sebastiano.headroom.hub.accounts.HubLink
 import dev.sebastiano.headroom.hub.accounts.StoredRecords
 import dev.sebastiano.headroom.hub.client.NetworkHubConnector
@@ -22,6 +21,7 @@ import kotlin.time.Clock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.io.IOException
 import okio.IOException as FileException
@@ -30,21 +30,31 @@ import okio.Path.Companion.toPath
 /**
  * Opens Headroom with its files in [directory], such as Application Support, and the sign-ins in
  * [secrets], the Keychain. Callbacks arrive on the main thread.
+ *
+ * @param deviceDirectory for the files that belong to this device only, so no backup may contain
+ *   it: an old copy could say that the hub has not got the accounts yet.
+ * @param onNewIds gets the IDs that moved accounts have on the hub, by their old ones. It can come
+ *   more than once for the same accounts.
  */
-public fun openHeadroom(directory: String, secrets: SecureValueStore): Headroom =
-    openHeadroom(directory, secrets, AppSettings(), canUseHub = false)
+public fun openHeadroom(
+    directory: String,
+    deviceDirectory: String,
+    secrets: SecureValueStore,
+    onNewIds: (Map<String, String>) -> Unit,
+): Headroom = openHeadroom(directory, deviceDirectory, secrets, AppSettings(), onNewIds)
 
 /** [openHeadroom] for the Mac app, which shows what is left until the user chooses otherwise. */
 public fun openMacHeadroom(directory: String, secrets: SecureValueStore): Headroom =
-    openHeadroom(directory, secrets, MacDefaults, canUseHub = true)
+    openHeadroom(directory, directory, secrets, MacDefaults, onNewIds = {})
 
 internal val MacDefaults: AppSettings = AppSettings(quotaDisplay = QuotaDisplay.Left)
 
 private fun openHeadroom(
     directory: String,
+    deviceDirectory: String,
     secrets: SecureValueStore,
     defaults: AppSettings,
-    canUseHub: Boolean,
+    onNewIds: (Map<String, String>) -> Unit,
 ): Headroom {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     val storage = openHeadroomStorage(directory, scope, defaults)
@@ -64,6 +74,7 @@ private fun openHeadroom(
         }
     val attemptStore = FileResetAttemptStore(directory.toPath() / "reset-attempts.json")
     val attempts = ResetAttempts(store = attemptStore)
+    val follows = MutableStateFlow(true)
     val parts =
         HeadroomParts(
             repository = repository,
@@ -84,15 +95,18 @@ private fun openHeadroom(
             startZCode = { AuthSignInSteps(authMethods).startZCode() },
             startCursor = { AuthSignInSteps(authMethods).startCursor() },
             records = StoredRecords(tokenStore, storage, attempts) { attemptStore.checkForMove() },
-            moveStore = FileMoveStore(directory.toPath() / "move.json"),
+            moveStore = FileMoveStore(deviceDirectory.toPath() / "move.json"),
             openHub = {
                 HubLink(
                     NetworkHubConnector(),
-                    if (canUseHub) SecureHubMemory(secrets) else ForgetfulHubMemory(),
-                    FileHubState(directory.toPath() / "hub-state.json"),
+                    SecureHubMemory(secrets),
+                    FileHubState(deviceDirectory.toPath() / "hub-state.json"),
                     it,
+                    follows,
                 )
             },
+            follows = follows,
+            onNewIds = onNewIds,
             onClose = storage::close,
         )
     return Headroom(parts, scope)

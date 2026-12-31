@@ -30,6 +30,8 @@ struct ZCodeSignInStep: View {
         switch model.zCodeStep {
         case is ServiceSignInUiStarting, is ServiceSignInUiDone:
             ProgressView()
+        case is ServiceSignInUiReading:
+            ProgressView("Signed in. Getting your spare resets…")
         case is ServiceSignInUiWaiting:
             ContentUnavailableView {
                 Label("Sign in to ZCode", systemImage: "person.badge.key")
@@ -43,7 +45,7 @@ struct ZCodeSignInStep: View {
                 Label("Sign in to ZCode", systemImage: "exclamationmark.triangle")
             } description: {
                 Text(
-                    RedeemTexts.zCodeError(
+                    HubTexts.signInError(failed.error) ?? RedeemTexts.zCodeError(
                         failed.error,
                         otherAccount: failed.otherAccount,
                         expectedAccount: failed.expectedAccount

@@ -67,6 +67,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -80,6 +81,7 @@ import kotlinx.datetime.TimeZone
 class HubModeTest {
     private val now = Instant.parse("2026-12-27T12:00:00Z")
     private val hub = FakeHub()
+    private val follows = MutableStateFlow(true)
     private val own = MemoryAccountsRepository()
     private val ownSettings = InMemorySettingsRepository()
     private val resets = CountingResetProvider { now }
@@ -132,6 +134,32 @@ class HubModeTest {
         )
         assertEquals(emptyList(), own.refreshes)
         assertEquals(listOf("mine"), own.accounts.value.map { it.account.id })
+    }
+
+    @Test
+    fun `an app that nobody looks at reads the hub once and asks for no sync`() = runTest {
+        val app = headroom(this)
+        app.connect(this)
+        send(state(account("theirs", used = 40.0)))
+
+        app.hub.isFollowed = false
+        settle()
+        assertEquals(false, latest(this) { app.hub.watchLive(it) }?.isLive)
+        assertEquals(0, hub.states.subscriptionCount.value)
+
+        send(state(account("theirs", used = 90.0)))
+        assertEquals(40.0, app.overview(this).accounts.single().windows.single().usedPercent)
+        app.refreshAll()
+        assertEquals(
+            90.0,
+            app.overview(this).accounts.single().windows.single().usedPercent,
+        )
+        assertEquals(0, hub.states.subscriptionCount.value)
+        assertEquals(emptyList(), hub.requests)
+
+        app.hub.isFollowed = true
+        settle()
+        assertEquals(1, hub.states.subscriptionCount.value)
     }
 
     @Test
@@ -597,7 +625,10 @@ class HubModeTest {
                 clock = { now },
                 zone = { TimeZone.UTC },
                 compute = StandardTestDispatcher(scope.testScheduler),
-                openHub = { HubLink(hub, ForgetfulHubMemory(), ForgetfulHubState(), it) },
+                openHub = {
+                    HubLink(hub, ForgetfulHubMemory(), ForgetfulHubState(), it, follows)
+                },
+                follows = follows,
             ),
             scope.backgroundScope,
         )

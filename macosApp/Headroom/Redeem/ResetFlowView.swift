@@ -188,9 +188,9 @@ private struct FinishedStep: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            StepTitle(Text(SpareResetTexts.outcomeTitle(step.outcome)), symbol: symbol, isWarning: isWarning, takesFocus: true)
+            StepTitle(Text(RedeemTexts.outcomeTitle(step.outcome)), symbol: symbol, isWarning: isWarning, takesFocus: true)
             if !succeeded || step.resetsLeft != nil {
-                ResetDetail(Text(cannotSignIn ? SpareResetTexts.zCodeOnHub : SpareResetTexts.outcomeBody(step, provider: account.providerName)))
+                ResetDetail(Text(cannotSignIn ? RedeemTexts.zCodeOnHub : RedeemTexts.outcomeBody(step, provider: account.providerName)))
             }
             if let retry = step.retryAfterEpochSeconds?.int64Value {
                 ResetDetail(Text("Try again after \(Formats.long(Date(epochSeconds: retry)))."))
@@ -243,7 +243,7 @@ private struct AnsweredStep: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             StepTitle(Text(RedeemTexts.answerTitle(step.answer)), symbol: granted ? "gift" : "info.circle", takesFocus: true)
-            ResetDetail(Text(cannotSignIn ? SpareResetTexts.zCodeOnHub : RedeemTexts.answerBody(step.answer, provider: account.providerName)))
+            ResetDetail(Text(cannotSignIn ? RedeemTexts.zCodeOnHub : RedeemTexts.answerBody(step.answer, provider: account.providerName)))
             if let retry = step.retryAfterEpochSeconds?.int64Value {
                 ResetDetail(Text("Ask again after \(Date(epochSeconds: retry), format: .dateTime.weekday().hour().minute())."))
             }

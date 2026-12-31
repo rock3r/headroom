@@ -27,7 +27,7 @@ import kotlinx.html.ul
 internal fun FlowContent.devicesSection(list: DeviceList, isNext: Boolean) = section {
     if (list.all.isEmpty() && list.open == null) {
         h2 { +"Devices" }
-        p { +"Connect a Mac or an Android phone, and Headroom there can use this hub." }
+        p { +"Connect a Mac or a phone, and Headroom there can use this hub." }
         addDeviceForm("Add device", if (isNext) "primary" else "secondary")
     } else {
         div("heading") {
@@ -114,7 +114,7 @@ internal fun HTML.linkPage(open: Invitation.Open, link: String, warnAbout: Strin
                 }
             }
             section {
-                h2 { +"An Android phone" }
+                h2 { +"A phone" }
                 p { +"In Headroom on the phone, open Settings, then Headroom Hub. Scan this code." }
                 qrCode(link, "QR code with the pairing link")
             }

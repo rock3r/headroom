@@ -11,6 +11,7 @@ extension DeepLink {
         case ("signin", let id?, _): return .signIn(accountId: id)
         case ("resets", _, _): return .resetsTab
         case ("stats", _, _): return .statsTab
+        case ("hub", _, _): return .hub
         default: return nil
         }
     }

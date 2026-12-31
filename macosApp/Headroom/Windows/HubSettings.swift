@@ -249,7 +249,7 @@ private struct HubNumber: View {
         ) {
             HubField(title: "Number", problem: problem) {
                 HStack(spacing: 12) {
-                    TextField("Number", text: $number, prompt: Text(verbatim: "000 000"))
+                    TextField("Number", text: $number, prompt: Text(verbatim: "000000"))
                         .font(.title2.monospaced())
                         .frame(width: 130)
                         .focused($isFocused)
@@ -271,8 +271,9 @@ private struct HubNumber: View {
         }
         .onAppear { isFocused = true }
         .onChange(of: number) { old, new in
-            number = HubDigits.shown(new, count: count)
-            if isComplete, HubDigits.only(old) != HubDigits.only(number) { send() }
+            let kept = HubDigits.kept(new, count: count)
+            if kept != new { number = kept }
+            if isComplete, HubDigits.only(old) != HubDigits.only(kept) { send() }
         }
         .onChange(of: state.isChecking) {
             guard !state.isChecking else { return }
@@ -297,17 +298,6 @@ private struct HubNumber: View {
 
     private func send() {
         if isComplete, !state.isChecking { hub.enter(number: number) }
-    }
-}
-
-/// The number as the dashboard shows it, in two groups.
-enum HubDigits {
-    static func only(_ text: String) -> String { text.filter { $0.isASCII && $0.isNumber } }
-
-    static func shown(_ text: String, count: Int) -> String {
-        let digits = String(only(text).prefix(count))
-        let half = count / 2
-        return digits.count > half ? "\(digits.prefix(half)) \(digits.dropFirst(half))" : digits
     }
 }
 

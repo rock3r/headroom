@@ -26,6 +26,11 @@ struct DeepLinkTests {
         #expect(DeepLink.route(URL(string: "headroom://somewhere")!) == nil)
     }
 
+    @Test func `a pairing link opens the page of the hub`() {
+        #expect(DeepLink.route(URL(string: "headroom://hub?v=1&id=abc")!) == .hub)
+        #expect(DeepLink.route(URL(string: "headroom://hub")!) == .hub)
+    }
+
     @Test func `account ids with spaces survive the link`() {
         #expect(DeepLink.route(DeepLink.account("my account")) == .account("my account"))
     }

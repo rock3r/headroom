@@ -71,6 +71,8 @@ enum RedeemTexts {
         case "rateLimited": "Too many requests"
         case "signInAgain": "Sign in again"
         case "unsupported": "Spare resets are not available"
+        case "hubAway": "Your hub does not answer"
+        case "changed": "Your spare resets have changed"
         default: "Could not reset"
         }
     }
@@ -97,6 +99,8 @@ enum RedeemTexts {
         case "rateLimited": "\(provider) asked Headroom to slow down. Nothing was used."
         case "signInAgain": "\(provider) no longer accepts your sign-in. Sign in again, then try the spare reset."
         case "unsupported": "This account cannot use spare resets."
+        case "hubAway": "No spare reset was used, so you can try again."
+        case "changed": "No spare reset was used. Look at the new numbers before you decide again."
         default:
             "Something went wrong with \(provider). No spare reset was used, so you can try again."
         }
@@ -111,6 +115,11 @@ enum RedeemTexts {
         } else {
             "\(provider) did not confirm the reset, so it may have been used. Look at your usage before you use another one."
         }
+    }
+
+    /// The hub does not let this device renew its sign-in to ZCode.
+    static var zCodeOnHub: LocalizedStringKey {
+        "ZCode no longer accepts the sign-in on your hub. No spare reset was used. Sign in to ZCode again in the dashboard of your hub."
     }
 
     static func answerTitle(_ id: String) -> LocalizedStringKey {

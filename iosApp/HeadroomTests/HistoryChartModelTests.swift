@@ -28,7 +28,7 @@ struct HistoryChartModelTests {
     @MainActor @Test func `the history chart keeps at least one limit on`() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let headroom = OpenHeadroomKt.openHeadroom(directory: directory.path,
+        let headroom = Headroom.testing(directory: directory.path,
             secrets: KeychainStore(service: "dev.headroom.tests.\(UUID().uuidString)"))
         let model = HistoryChartModel()
         defer {

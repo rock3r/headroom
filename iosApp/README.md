@@ -39,7 +39,8 @@ iosApp/scripts/test.sh
 
 The script generates the project and runs `HeadroomTests` and `HeadroomUITests`.
 Unit tests cover the SVG path parser and Keychain store.
-UI tests cover the demo overview, tabs, account details, Settings and sign-in screens.
+UI tests cover the demo overview, tabs, account details, Settings, sign-in and hub screens.
+The hub in these tests is made up: `-hubMoment connected-fine` opens the app at one moment of a hub, and nothing goes over the network.
 Sign-in tests stop before contacting a provider.
 `./gradlew check` separately tests the shared Kotlin code on the JVM and iOS simulator.
 
@@ -57,8 +58,11 @@ Sign-in tests stop before contacting a provider.
   ZCode sign-in for Z.AI opens in the browser sheet used by other sign-ins.
 - `watchDelights` uses the shared reset tracker to trigger refresh shimmer, reset confetti and post-redemption gloss once each.
   Reduced motion in the app or device settings disables those effects.
+- `Headroom/Hub` connects the app to a [Headroom Hub](../docs/design/HUB.md#the-ios-app). The Mac app compiles the files there that are the same for both.
+  While there is a hub, all screens and widgets show its accounts, and sign-ins and resets run on it.
 - Widgets and notifications use `headroom://` links.
   Routes open an account (`account/<id>`), its resets (`account/<id>/resets`), sign-in (`signin/<id>`) or a tab (`resets`, `stats`).
+  A pairing link (`hub?…`) opens the page of the hub, which asks before the app contacts anything.
   Debug builds also accept `-openURL <link>` at launch for UI tests and screenshots.
 - Settings > Open-source licences lists HeadroomKit's libraries.
   The build runs AboutLibraries' `:shared:exportLibraryDefinitions` and copies its output into the app.

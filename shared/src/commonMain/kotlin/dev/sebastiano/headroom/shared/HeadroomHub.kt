@@ -14,6 +14,7 @@ import dev.sebastiano.headroom.hub.protocol.PairingLink
 import dev.sebastiano.headroom.hub.protocol.SettingsChange
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -25,6 +26,7 @@ internal constructor(
     link: HubLink,
     private val scope: CoroutineScope,
     private val moves: MoveKeeper = MoveKeeper(),
+    private val follows: MutableStateFlow<Boolean> = MutableStateFlow(true),
 ) {
     private val controller = link.controller
     private val live = link.live
@@ -45,6 +47,12 @@ internal constructor(
             live.view.map { it?.toUi(live.hubId.orEmpty()) }.distinctUntilChanged(),
             onChange,
         )
+
+    /**
+     * Whether the app stays connected to the hub: not while nobody looks at a phone.
+     * [Headroom.refreshAll] then reads the newest state once.
+     */
+    public var isFollowed: Boolean by follows::value
 
     /** Connects again now, for example after the computer slept or changed its network. */
     public fun wake() {

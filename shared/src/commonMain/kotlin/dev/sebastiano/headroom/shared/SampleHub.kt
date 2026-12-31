@@ -18,6 +18,7 @@ import dev.sebastiano.headroom.hub.protocol.HubDevice
 import dev.sebastiano.headroom.hub.protocol.HubHello
 import dev.sebastiano.headroom.hub.protocol.HubProtocol
 import dev.sebastiano.headroom.hub.protocol.LiveAccount
+import dev.sebastiano.headroom.hub.protocol.LiveCapability
 import dev.sebastiano.headroom.hub.protocol.LiveHistory
 import dev.sebastiano.headroom.hub.protocol.LiveQuota
 import dev.sebastiano.headroom.hub.protocol.LiveSettings
@@ -273,5 +274,6 @@ private fun sampleState(): LiveState {
                 account("sample-codex", "codex", "ChatGPT Codex", used = 18.0, days = 5),
             ),
         settings = LiveSettings(syncMinutes = 15, keepLongHistory = true),
+        can = setOf(LiveCapability.MOVE_ACCOUNTS),
     )
 }

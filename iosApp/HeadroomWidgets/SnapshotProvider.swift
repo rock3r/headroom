@@ -15,15 +15,19 @@ struct SnapshotProvider: AppIntentTimelineProvider {
     func snapshot(for configuration: AccountsConfiguration, in context: Context) async -> SnapshotEntry {
         let snapshot = WidgetSnapshot.load().at(.now)
         let shown = context.isPreview && snapshot.accounts.isEmpty ? .preview : snapshot
-        return SnapshotEntry(date: .now, snapshot: shown.selecting(configuration.accounts?.map(\.id)))
+        return SnapshotEntry(date: .now, snapshot: shown.selecting(chosen(configuration)))
     }
 
     func timeline(for configuration: AccountsConfiguration, in context: Context) async -> Timeline<SnapshotEntry> {
-        let snapshot = WidgetSnapshot.load().selecting(configuration.accounts?.map(\.id))
+        let snapshot = WidgetSnapshot.load().selecting(chosen(configuration))
         var next = Date.now.addingTimeInterval(30 * 60)
         if let reset = snapshot.nextReset?.resetsAt, reset > .now, reset < next {
             next = reset
         }
         return Timeline(entries: [SnapshotEntry(date: .now, snapshot: snapshot)], policy: .after(next))
+    }
+
+    private func chosen(_ configuration: AccountsConfiguration) -> [String]? {
+        configuration.accounts.map { MovedAccounts.load().current($0.map(\.id)) }
     }
 }

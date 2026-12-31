@@ -13,7 +13,7 @@ struct RedeemFinished: View {
         VStack(alignment: .leading, spacing: 12) {
             Label(RedeemTexts.outcomeTitle(step.outcome), systemImage: symbol)
                 .alloFont(.title2, weight: 700)
-            Text(RedeemTexts.outcomeBody(step, provider: account.providerName))
+            Text(cannotSignIn ? RedeemTexts.zCodeOnHub : RedeemTexts.outcomeBody(step, provider: account.providerName))
             if let retry = step.retryAfterEpochSeconds?.int64Value {
                 Text("Try again after \(Formats.long(Date(epochSeconds: retry))).")
                     .foregroundStyle(.secondary)
@@ -27,7 +27,7 @@ struct RedeemFinished: View {
             HStack {
                 Spacer()
                 Button(step.outcome == "success" ? "Done" : "Close", action: onClose)
-                if step.outcome == "signInAgain" {
+                if step.outcome == "signInAgain", !cannotSignIn {
                     Button("Sign in again", action: onSignIn)
                         .buttonStyle(.borderedProminent)
                 }
@@ -36,7 +36,7 @@ struct RedeemFinished: View {
                         .buttonStyle(.borderedProminent)
                 }
                 if step.canTryAgain {
-                    Button("Try again", action: model.headroom.resets.redeem.tryAgain)
+                    Button(step.outcome == "changed" ? "Look again" : "Try again", action: model.headroom.resets.redeem.tryAgain)
                         .buttonStyle(.borderedProminent)
                 }
                 if step.canCheckAgain {
@@ -47,6 +47,8 @@ struct RedeemFinished: View {
             .padding(.top, 8)
         }
     }
+
+    private var cannotSignIn: Bool { step.outcome == "signInAgain" && account.signsInToZCodeElsewhere }
 
     private func ask() {
         model.headroom.resets.redeem.start(accountId: account.id, askForMore: true)

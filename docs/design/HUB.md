@@ -4,7 +4,7 @@
 The product decisions are in the epic, [rock3r/headroom#122](https://github.com/rock3r/headroom/issues/122). This document says how to build its first milestone.
 
 Milestone 1 is a hub on Linux that owns the accounts, reads the quotas and uses the resets, and a Mac app that connects to it over the local network or Tailscale.
-The Android app is the first part of milestone 2: see [The Android app](#the-android-app). iOS, Cloudflare Access and push come later.
+The phones are the first part of milestone 2: see [The Android app](#the-android-app) and [The iOS app](#the-ios-app). Cloudflare Access and push come later.
 
 ## Summary
 
@@ -530,6 +530,19 @@ The phone moves its own accounts to the hub in the same steps as the Mac app, wi
 ### Limits of the first version
 
 - **Resets:** the Android app never uses a reset by itself, with or without a hub. So the accounts that wait on the phone do not compete with the hub.
+
+## The iOS app
+
+The iOS app does the same as the Android app, with the same shared code. It has its own screens in `iosApp/Headroom/Hub/`. This section says what is different on iOS.
+
+- **Scanning:** the scanner is part of iOS and uses the camera of the app. So Headroom asks for the camera when the user selects **Scan the code**, not earlier. After a no, or on a device that cannot scan, the user pastes the link.
+- **Local network:** iOS asks the user when the app first contacts the hub. An app cannot read the answer. It learns about a no only when a connection fails. Then it names the permission and opens the app's settings.
+- **Connection:** the app follows the live state until it goes to the background. A background sync reads the hub's state once, when iOS lets it run.
+- **Files of this device:** the state of a move and the last state of the hub are in a folder that no backup contains. The token of the hub is in the Keychain, for this device only.
+- **Backups:** the Keychain items work only on the device that made them. So a new iPhone gets no old sign-ins from a backup. The same iPhone can get them back from a backup from before the move. Then remove these accounts from the phone.
+- **Deleting the app:** iOS keeps the Keychain items of a deleted app. So Headroom is still connected to the hub after the user installs it again on the same device. To end the connection, the user leaves the hub in the app, or removes the device in the dashboard.
+- **Widgets:** iOS does not let the app change which accounts a widget shows. So the app gives the widgets a list of the old and new IDs.
+- **Resets:** the iOS app never uses a reset by itself, with or without a hub.
 
 ## Updates
 
