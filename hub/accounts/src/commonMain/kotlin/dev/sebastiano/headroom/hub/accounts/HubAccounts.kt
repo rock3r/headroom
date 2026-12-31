@@ -49,6 +49,10 @@ public class HubAccounts(private val live: HubLive, scope: CoroutineScope) : Acc
     internal val isLive: Boolean
         get() = live.view.value?.isLive == true
 
+    /** Whether the app follows the hub, or tries to while the hub does not answer. */
+    internal val isFollowing: Boolean
+        get() = live.isFollowing
+
     /** Who does a sign-in that the user starts on this device. */
     public val signInPlace: SignInPlace
         get() = signInPlace(live.view.value)
@@ -60,9 +64,24 @@ public class HubAccounts(private val live: HubLive, scope: CoroutineScope) : Acc
 
     override suspend fun current(): List<AccountState> = accountsOf(live.view.value)
 
+    /**
+     * Returns when the hub has synced. Its answer says only that it will, and the sync itself shows
+     * in what it sends after that. Away from home, the user would see two refreshes without this.
+     */
     override suspend fun refresh(accountId: String?) {
-        live.send(HubRequest.Refresh(accountId))
+        fun HubView.isSyncing() = state?.accounts.orEmpty().any { it.isRefreshing }
+        val before = live.view.value?.state?.number ?: 0
+        if (!live.send(HubRequest.Refresh(accountId))) return
+        // Only a live view says something about this sync. The others have an older state.
+        withTimeoutOrNull(longestStart) {
+            live.view.first { it == null || it.isLive && (it.isSyncing() || it.isAfter(before)) }
+        } ?: return
+        withTimeoutOrNull(longestSync) {
+            live.view.first { it == null || !it.isLive || !it.isSyncing() }
+        }
     }
+
+    private fun HubView.isAfter(number: Long) = (state?.number ?: 0) > number
 
     /** Reads the accounts once, for an app that does not follow the hub now. */
     public suspend fun catchUp(): Boolean = live.catchUp()
@@ -151,6 +170,9 @@ public class HubAccounts(private val live: HubLive, scope: CoroutineScope) : Acc
         val shortestPause = 1.seconds
         val longestPause = 60.seconds
         val longestSync = 30.seconds
+
+        /** Enough to find the hub again after the device changed its network. */
+        val longestStart = 10.seconds
     }
 }
 

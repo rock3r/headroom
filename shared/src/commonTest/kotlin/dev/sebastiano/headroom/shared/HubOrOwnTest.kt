@@ -36,8 +36,10 @@ import dev.sebastiano.headroom.model.ResetEventKind
 import dev.sebastiano.headroom.model.ResetEventLog
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -45,6 +47,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -126,6 +129,76 @@ class HubOrOwnTest {
         settle()
         assertEquals(3, accounts.resetsLeft())
         assertEquals(emptyList(), hub.requests)
+    }
+
+    @Test
+    fun `a refresh lasts until the hub has synced`() = runTest {
+        val link = link()
+        val accounts =
+            HubOrOwnAccounts(own, HubAccounts(link.live, backgroundScope), backgroundScope)
+        connect(link)
+        show(pool(1, "first"))
+
+        val refresh = launch { accounts.refresh() }
+        settle()
+        assertEquals(listOf<HubRequest>(HubRequest.Refresh(null)), hub.requests)
+        assertTrue(refresh.isActive, "The hub has only said that it will sync")
+        show(pool(1, "first"), isRefreshing = true)
+        assertTrue(refresh.isActive, "The hub still syncs")
+        show(pool(1, "first"))
+        assertFalse(refresh.isActive)
+    }
+
+    @Test
+    fun `a refresh ends when the hub goes away during the sync`() = runTest {
+        val link = link()
+        val accounts =
+            HubOrOwnAccounts(own, HubAccounts(link.live, backgroundScope), backgroundScope)
+        connect(link)
+        show(pool(1, "first"))
+        val refresh = launch { accounts.refresh() }
+        settle()
+        show(pool(1, "first"), isRefreshing = true)
+        assertTrue(refresh.isActive)
+
+        hub.goAway()
+        settle()
+        settle()
+        assertEquals(false, link.live.view.value?.isLive)
+        assertFalse(refresh.isActive)
+    }
+
+    @Test
+    fun `a refresh ends when the hub never says that it syncs`() = runTest {
+        val link = link()
+        val accounts =
+            HubOrOwnAccounts(own, HubAccounts(link.live, backgroundScope), backgroundScope)
+        connect(link)
+        show(pool(1, "first"))
+
+        val refresh = launch { accounts.refresh() }
+        settle()
+        assertTrue(refresh.isActive)
+        advanceTimeBy(10.seconds)
+        assertFalse(refresh.isActive)
+    }
+
+    @Test
+    fun `a refresh asks for a sync while the app looks for the hub again`() = runTest {
+        val link = link()
+        val accounts =
+            HubOrOwnAccounts(own, HubAccounts(link.live, backgroundScope), backgroundScope)
+        connect(link)
+        show(pool(1, "first"))
+        hub.goAway()
+        settle()
+        settle()
+        assertEquals(false, link.live.view.value?.isLive)
+
+        hub.isAway = false
+        backgroundScope.launch { accounts.refresh() }
+        runCurrent()
+        assertEquals(listOf<HubRequest>(HubRequest.Refresh(null)), hub.requests)
     }
 
     @Test
@@ -228,7 +301,7 @@ class HubOrOwnTest {
 
     private var number = 0L
 
-    private suspend fun TestScope.show(pool: LiveResetPool) {
+    private suspend fun TestScope.show(pool: LiveResetPool, isRefreshing: Boolean = false) {
         val account =
             LiveAccount(
                 id = "theirs",
@@ -236,6 +309,7 @@ class HubOrOwnTest {
                 providerName = "Grok",
                 label = "alex@example.com",
                 quota = LiveQuota(fetchedAt = 1, resets = LiveResets(listOf(pool))),
+                isRefreshing = isRefreshing,
                 can = setOf(LiveCapability.USE_RESET),
             )
         val settings = LiveSettings(syncMinutes = 15, keepLongHistory = true)
