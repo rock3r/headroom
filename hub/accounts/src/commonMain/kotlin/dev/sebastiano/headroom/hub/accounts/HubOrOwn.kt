@@ -68,7 +68,7 @@ public class HubOrOwnAccounts(
     override suspend fun refresh(accountId: String?) {
         when {
             !hub.isOn -> own.refresh(accountId)
-            hub.isLive -> onHub { refresh(accountId) }
+            hub.isLive || hub.isFollowing -> onHub { refresh(accountId) }
             else -> onHub { catchUp() }
         }
     }

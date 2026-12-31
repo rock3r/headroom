@@ -64,6 +64,10 @@ public class HubLive(
     /** Null while there is no hub. */
     public val view: StateFlow<HubView?> = mutableView.asStateFlow()
 
+    /** Whether somebody looks at the app, so that it stays connected or tries to. */
+    public val isFollowing: Boolean
+        get() = follows.value
+
     init {
         scope.launch {
             // The address can change while the app is connected. That is still the same hub.

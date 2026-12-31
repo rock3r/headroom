@@ -7,6 +7,7 @@ import dev.sebastiano.headroom.hub.client.HubView
 import dev.sebastiano.headroom.hub.protocol.LiveCapability
 import dev.sebastiano.headroom.hub.protocol.LivePoint
 import dev.sebastiano.headroom.hub.protocol.LiveSettings
+import dev.sebastiano.headroom.hub.protocol.LiveState
 import dev.sebastiano.headroom.hub.protocol.SettingsChange
 import dev.sebastiano.headroom.model.Account
 import dev.sebastiano.headroom.model.AccountState
@@ -49,6 +50,10 @@ public class HubAccounts(private val live: HubLive, scope: CoroutineScope) : Acc
     internal val isLive: Boolean
         get() = live.view.value?.isLive == true
 
+    /** Whether the app follows the hub, or tries to while the hub does not answer. */
+    internal val isFollowing: Boolean
+        get() = live.isFollowing
+
     /** Who does a sign-in that the user starts on this device. */
     public val signInPlace: SignInPlace
         get() = signInPlace(live.view.value)
@@ -60,9 +65,21 @@ public class HubAccounts(private val live: HubLive, scope: CoroutineScope) : Acc
 
     override suspend fun current(): List<AccountState> = accountsOf(live.view.value)
 
+    /**
+     * Returns when the hub has synced. Its answer says only that it will, and the sync itself shows
+     * in what it sends after that. Away from home, the user would see two refreshes without this.
+     */
     override suspend fun refresh(accountId: String?) {
-        live.send(HubRequest.Refresh(accountId))
+        fun isSyncing(state: LiveState?) = state?.accounts.orEmpty().any { it.isRefreshing }
+        val before = live.view.value?.state?.number ?: 0
+        if (!live.send(HubRequest.Refresh(accountId))) return
+        withTimeoutOrNull(longestStart) {
+            live.view.first { it == null || isSyncing(it.state) || it.isAfter(before) }
+        } ?: return
+        withTimeoutOrNull(longestSync) { live.view.first { !isSyncing(it?.state) } }
     }
+
+    private fun HubView.isAfter(number: Long) = (state?.number ?: 0) > number
 
     /** Reads the accounts once, for an app that does not follow the hub now. */
     public suspend fun catchUp(): Boolean = live.catchUp()
@@ -151,6 +168,9 @@ public class HubAccounts(private val live: HubLive, scope: CoroutineScope) : Acc
         val shortestPause = 1.seconds
         val longestPause = 60.seconds
         val longestSync = 30.seconds
+
+        /** Enough to find the hub again after the device changed its network. */
+        val longestStart = 10.seconds
     }
 }
 
