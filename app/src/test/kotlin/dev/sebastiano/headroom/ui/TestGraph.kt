@@ -21,9 +21,12 @@ import dev.sebastiano.headroom.appdata.RepositoryUsageHistory
 import dev.sebastiano.headroom.designsystem.IndicatorStyle
 import dev.sebastiano.headroom.designsystem.IndicatorStyleKey
 import dev.sebastiano.headroom.hub.accounts.HubTasks
+import dev.sebastiano.headroom.hub.client.HubConnection
+import dev.sebastiano.headroom.hub.client.HubConnector
 import dev.sebastiano.headroom.hub.client.HubController
 import dev.sebastiano.headroom.hub.client.HubMemory
 import dev.sebastiano.headroom.hub.protocol.HubAddress
+import dev.sebastiano.headroom.hub.protocol.OutsideAccess
 import dev.sebastiano.headroom.hub.protocol.PairingLink
 import dev.sebastiano.headroom.island.ResetIslandAccess
 import dev.sebastiano.headroom.model.AccountState
@@ -135,7 +138,15 @@ fun testGraph(
 
 /** No hub yet, and no network to reach one. A link still leads to the question before that. */
 fun testHub(scope: CoroutineScope = CoroutineScope(Dispatchers.Unconfined)): HubController =
-    HubController({ _, _ -> error("Tests have no network") }, NothingSaved, scope)
+    HubController(NoNetwork, NothingSaved, scope)
+
+private object NoNetwork : HubConnector {
+    override fun connect(address: HubAddress, fingerprint: String): HubConnection =
+        error("Tests have no network")
+
+    override fun connect(outside: OutsideAccess, hubId: String): HubConnection =
+        error("Tests have no network")
+}
 
 private object NothingSaved : HubMemory {
     override fun load(): String? = null

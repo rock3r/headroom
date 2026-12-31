@@ -1,5 +1,11 @@
 import Foundation
+import HeadroomKit
 import SwiftUI
+
+extension HubStateConnected {
+    /// Nil while the app reaches the hub through the internet. That way is only for the apps.
+    var dashboard: URL? { outside == nil ? HubTexts.dashboard(address) : nil }
+}
 
 /// What every Apple app says about a hub in the same words.
 enum HubTexts {

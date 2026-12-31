@@ -145,6 +145,7 @@ public class HubController(
         mutableState.value =
             shown.copy(
                 address = known.addresses.first().toString(),
+                outside = paired.outsideHost.takeIf { checked.health == HubHealth.Fine },
                 version = checked.version ?: known.version,
                 health = checked.health,
                 checkedAt = clock.seconds(),
@@ -230,7 +231,7 @@ public class HubController(
     private suspend fun introduce(current: Attempt): End? {
         val link = current.link
         val found =
-            when (val found = connector.find(link.addresses, link.fingerprint, link.hubId)) {
+            when (val found = connector.findAt(link.addresses, link.fingerprint, link.hubId)) {
                 is Found.Hub -> found
                 is Found.Nothing -> return End(found.reason, found.old?.version)
             }
@@ -293,7 +294,7 @@ private fun connected(hub: SavedHub, health: HubHealth) =
 
 /** Tells [hub] that this device leaves. False when the hub may still have it in its list. */
 private suspend fun HubConnector.removeFrom(hub: SavedHub): Boolean {
-    val found = find(hub.addresses, hub.fingerprint, hub.hubId)
+    val found = find(hub)
     if (found !is Found.Hub) return false
     val answer = found.connection.use { it.leave(hub.token) }
     return answer is HubAnswer.Ok || answer == HubAnswer.UnknownDevice

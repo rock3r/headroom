@@ -83,6 +83,18 @@ class HubScreenTest {
         HubState.Connected(ADDRESS, "1.7.0", health, FIXED_NOW.epochSeconds, notice = notice)
 
     @Test
+    fun `away from home the page shows the public name and no dashboard`() {
+        show(connected(HubHealth.Fine))
+        rule.onNodeWithText("Open dashboard").assertExists()
+
+        change(connected(HubHealth.Fine).copy(outside = "hub.example.com"))
+
+        rule.onNodeWithText("hub.example.com").assertExists()
+        rule.onNodeWithText(ADDRESS).assertDoesNotExist()
+        rule.onNodeWithText("Open dashboard").assertDoesNotExist()
+    }
+
+    @Test
     fun `without a hub the user can scan the code`() {
         show(HubState.NotConnected())
 

@@ -14,13 +14,22 @@ internal fun withHub(
     clock: InstantSource = InstantSource.system(),
     providers: ProviderAccess = ProviderAccess.real(),
     updater: Updater? = null,
+    outsideCheck: OutsideCheck = OutsideCheck { _, _ -> OutsideResult.NoAnswer },
     test: (Hub) -> Unit,
 ) {
     val key = folder.resolve("key")
     Files.writeString(key, Base64.getEncoder().encodeToString(ByteArray(MASTER_KEY_BYTES) { 1 }))
     val config =
         HubConfig(folder.resolve("data"), key, "127.0.0.1", 0, addresses = setOf("added.example"))
-    runBlocking { Hub.start(config, clock = clock, providers = providers, updater = updater) }
+    runBlocking {
+            Hub.start(
+                config,
+                clock = clock,
+                providers = providers,
+                updater = updater,
+                outsideCheck = outsideCheck,
+            )
+        }
         .use(test)
 }
 

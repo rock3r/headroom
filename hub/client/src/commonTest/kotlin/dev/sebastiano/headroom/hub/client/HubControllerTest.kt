@@ -1,9 +1,11 @@
 package dev.sebastiano.headroom.hub.client
 
+import dev.sebastiano.headroom.hub.protocol.OutsideAccess
 import dev.sebastiano.headroom.hub.protocol.PairRefusal
 import dev.sebastiano.headroom.hub.protocol.ProtocolVersion
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -302,6 +304,51 @@ class HubControllerTest {
     }
 
     @Test
+    fun `the app learns the way from outside and uses it only when it must`() = runTest {
+        hub.outside = OutsideAccess(PUBLIC, "id", "secret")
+        val controller = connectedController(this)
+        hub.hellos += "$PUBLIC:443" to HubAnswer.Ok(hub.hello)
+        hub.calls.clear()
+        controller.check()
+        settle()
+        assertEquals(connected(), controller.state.value)
+        controller.check()
+        settle()
+        assertEquals(connected(), controller.state.value)
+        // The two addresses in the network each time, and nothing outside.
+        assertEquals(4, hub.calls.count { it == "hello" })
+
+        hub.hellos = mapOf("$PUBLIC:443" to HubAnswer.Ok(hub.hello))
+        controller.check()
+        settle()
+        assertEquals(connected().copy(outside = PUBLIC), controller.state.value)
+        assertFalse("secret" in SavedHub("h", emptyList(), "", TOKEN, "1", hub.outside).toString())
+
+        hub.outside = null
+        controller.check()
+        settle()
+        hub.hellos = emptyMap()
+        controller.check()
+        settle()
+        assertEquals(connected(HubHealth.Unreachable), controller.state.value)
+        assertFalse(PUBLIC in memory.text.orEmpty())
+    }
+
+    @Test
+    fun `an address that is silent does not hold up the way from outside`() = runTest {
+        hub.outside = OutsideAccess(PUBLIC, "id", "secret")
+        val controller = connectedController(this)
+        controller.check()
+        settle()
+        hub.silent = NEAR
+        hub.hellos = mapOf("$PUBLIC:443" to HubAnswer.Ok(hub.hello))
+        controller.check()
+        advanceTimeBy(2.seconds)
+        runCurrent()
+        assertEquals(PUBLIC, assertIs<HubState.Connected>(controller.state.value).outside)
+    }
+
+    @Test
     fun `a device that was removed can use a new link`() = runTest {
         val controller = connectedController(this)
         hub.knowsDevice = false
@@ -453,4 +500,8 @@ class HubControllerTest {
 
     private fun connected(health: HubHealth = HubHealth.Fine) =
         HubState.Connected(NEAR, "1.8.0", health, NOW.takeIf { health != HubHealth.Unknown })
+
+    private companion object {
+        const val PUBLIC = "hub.example.com"
+    }
 }

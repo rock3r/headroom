@@ -6,6 +6,7 @@ import dev.sebastiano.headroom.hub.client.HubFailure
 import dev.sebastiano.headroom.hub.client.HubHealth
 import dev.sebastiano.headroom.hub.client.HubState
 import dev.sebastiano.headroom.hub.protocol.HubAddress
+import dev.sebastiano.headroom.hub.protocol.OutsideAccess
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -45,9 +46,18 @@ class SampleHubTest {
     @Test
     fun `a critique reaches only a hub on this computer`() = runTest {
         class Asked : Exception()
-        val connector = LocalOnlyConnector(HubConnector { _, _ -> throw Asked() })
+        val connector =
+            LocalOnlyConnector(
+                object : HubConnector {
+                    override fun connect(address: HubAddress, fingerprint: String) = throw Asked()
+
+                    override fun connect(outside: OutsideAccess, hubId: String) = throw Asked()
+                },
+            )
         val far = connector.connect(HubAddress("192.168.1.5", 8750), "")
         assertEquals(HubAnswer.Unreachable, far.hello())
+        val outside = connector.connect(OutsideAccess("hub.example.com", "id", "secret"), "hub")
+        assertEquals(HubAnswer.Unreachable, outside.hello())
         listOf("localhost", "127.0.0.1", "::1").forEach {
             assertFailsWith<Asked> { connector.connect(HubAddress(it, 8750), "") }
         }

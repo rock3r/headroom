@@ -58,6 +58,9 @@ internal interface HubDao {
 
     @Upsert suspend fun upsertSecrets(secrets: List<SecretEntity>)
 
+    @Query("DELETE FROM secrets WHERE type = :type AND id = :id")
+    suspend fun deleteSecret(type: String, id: String)
+
     /** Like [insertAll], but takes the place of what has the same key. */
     @Transaction
     suspend fun replaceAll(values: List<HubValueEntity>, secrets: List<SecretEntity>) {

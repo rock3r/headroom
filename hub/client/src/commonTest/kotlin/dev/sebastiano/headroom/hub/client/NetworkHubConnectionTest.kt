@@ -12,6 +12,7 @@ import dev.sebastiano.headroom.hub.protocol.LiveAttemptState
 import dev.sebastiano.headroom.hub.protocol.LiveNotices
 import dev.sebastiano.headroom.hub.protocol.LiveSettings
 import dev.sebastiano.headroom.hub.protocol.LiveState
+import dev.sebastiano.headroom.hub.protocol.OutsideAccess
 import dev.sebastiano.headroom.hub.protocol.ResetRefusalReason
 import dev.sebastiano.headroom.hub.protocol.SignInChoice
 import dev.sebastiano.headroom.hub.protocol.SignInProgress
@@ -26,6 +27,7 @@ import io.ktor.client.request.HttpRequestData
 import io.ktor.client.request.HttpResponseData
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -52,6 +54,35 @@ class NetworkHubConnectionTest {
                 HttpClient(MockEngine { respond("", HttpStatusCode.Unauthorized) }) { configure() }
             }
         assertEquals(listOf(HubAnswer.UnknownDevice), connection.use { it.live("token").toList() })
+    }
+
+    @Test
+    fun `only an answer of the hub itself counts outside`() = runTest {
+        val access = OutsideAccess("hub.example.com", "the id", "the secret")
+        var hubId: String? = "hub-1"
+        val connection =
+            NetworkHubConnection(access.address, isOutside = true) { _, configure ->
+                val engine = MockEngine { request ->
+                    assertEquals("the id", request.headers["CF-Access-Client-Id"])
+                    assertEquals("the secret", request.headers["CF-Access-Client-Secret"])
+                    val headers = hubId?.let { headersOf("Headroom-Hub", it) } ?: headersOf()
+                    respond("", HttpStatusCode.Unauthorized, headers)
+                }
+                HttpClient(engine) {
+                    configure()
+                    goThrough(access, "hub-1")
+                }
+            }
+        connection.use {
+            assertEquals(HubAnswer.UnknownDevice, it.device("token"))
+            // Cloudflare Access, a hotel's sign-in page, or another hub.
+            for (other in listOf(null, "hub-2")) {
+                hubId = other
+                assertEquals(HubAnswer.Unreachable, it.device("token"))
+                assertEquals(listOf(HubAnswer.Unreachable), it.live("token").toList())
+                assertEquals(HubAnswer.Unreachable, it.send("token", HubRequest.Refresh(null)))
+            }
+        }
     }
 
     @Test

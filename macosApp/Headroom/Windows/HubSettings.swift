@@ -456,7 +456,7 @@ private struct HubConnected: View {
                         .foregroundStyle(state.health == .fine ? AnyShapeStyle(.green) : AnyShapeStyle(.quietInk))
                 }
             }
-            LabeledContent("Address") { Text(verbatim: state.address).textSelection(.enabled) }
+            LabeledContent("Address") { Text(verbatim: state.usedAddress).textSelection(.enabled) }
             LabeledContent("Version") { Text(verbatim: state.version) }
         } footer: {
             Text("Headroom shows the accounts of your hub.")
@@ -471,7 +471,7 @@ private struct HubConnected: View {
         }
         Section {
             HStack {
-                if let url = HubTexts.dashboard(state.address) {
+                if let url = state.dashboard {
                     Button("Open Dashboard") { openURL(url) }
                 }
                 Spacer()

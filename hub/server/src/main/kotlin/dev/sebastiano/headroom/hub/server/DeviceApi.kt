@@ -22,13 +22,15 @@ import io.ktor.server.routing.post
 import kotlinx.serialization.SerializationException
 
 /** What the apps call. It uses no cookies, so a browser cannot do anything here for its user. */
-internal class DeviceApi(private val pairing: Pairing) {
+internal class DeviceApi(private val pairing: Pairing, private val outside: HubOutside) {
     fun install(route: Route) {
         with(route) {
             post(HubDevicePaths.PAIR) { call.pair() }
             get(HubDevicePaths.DEVICE) {
                 call.withDevice {
-                    call.json(HubDevice(it.name, paired = it.number == null, it.readOnly))
+                    val isPaired = it.number == null
+                    val way = if (isPaired) outside.access else null
+                    call.json(HubDevice(it.name, isPaired, it.readOnly, way))
                 }
             }
             post(HubDevicePaths.NUMBER) { call.confirm() }

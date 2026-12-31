@@ -16,6 +16,8 @@ internal enum class SecretType(val key: String) {
     Credential("credential"),
     /** The accounts of one move, while it is prepared. */
     Move("move"),
+    /** The public name of this hub, and the service token for it. */
+    Outside("outside"),
 }
 
 /**

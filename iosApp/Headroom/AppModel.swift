@@ -147,7 +147,7 @@ final class AppModel {
 
     /// Where the user looks after the hub.
     var hubDashboard: URL? {
-        isHub ? (hubState as? HubStateConnected).flatMap { HubTexts.dashboard($0.address) } : nil
+        isHub ? (hubState as? HubStateConnected)?.dashboard : nil
     }
 
     /// Why the hub sends nothing, or nil when it does.

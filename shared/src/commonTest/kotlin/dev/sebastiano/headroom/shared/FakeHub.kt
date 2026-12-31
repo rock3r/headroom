@@ -17,6 +17,7 @@ import dev.sebastiano.headroom.hub.protocol.LiveHistory
 import dev.sebastiano.headroom.hub.protocol.LiveNotices
 import dev.sebastiano.headroom.hub.protocol.LiveState
 import dev.sebastiano.headroom.hub.protocol.NumberAnswer
+import dev.sebastiano.headroom.hub.protocol.OutsideAccess
 import dev.sebastiano.headroom.hub.protocol.PairAnswer
 import dev.sebastiano.headroom.hub.protocol.PairRequest
 import dev.sebastiano.headroom.hub.protocol.PairingLink
@@ -56,6 +57,9 @@ internal class FakeHub : HubConnector {
         isAway = true
         states.emit(HubAnswer.Unreachable)
     }
+
+    override fun connect(outside: OutsideAccess, hubId: String): HubConnection =
+        connect(outside.address, "")
 
     override fun connect(address: HubAddress, fingerprint: String): HubConnection =
         object : HubConnection {

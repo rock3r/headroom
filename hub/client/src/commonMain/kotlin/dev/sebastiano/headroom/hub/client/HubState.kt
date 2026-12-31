@@ -51,6 +51,9 @@ public sealed interface HubState {
      * @property update how far the hub is with updating itself, as the app heard it last. Idle with
      *   a target version means that the version is ready. Null when the hub cannot update itself,
      *   or when it has not said yet.
+     * @property outside the public name through which the app reaches the hub now, or null in the
+     *   hub's own network. The [address] is always one in that network, and the dashboard opens
+     *   only there.
      */
     public data class Connected(
         val address: String,
@@ -60,7 +63,12 @@ public sealed interface HubState {
         val isChecking: Boolean = false,
         val notice: HubNotice? = null,
         val update: HubUpdate? = null,
-    ) : HubState
+        val outside: String? = null,
+    ) : HubState {
+        /** The address that the app uses now. */
+        val usedAddress: String
+            get() = outside ?: address
+    }
 
     public data object Leaving : HubState
 }

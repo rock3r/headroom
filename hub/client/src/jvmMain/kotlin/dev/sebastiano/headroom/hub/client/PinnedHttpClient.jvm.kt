@@ -37,6 +37,18 @@ internal actual fun pinnedHttpClient(
     }
 }
 
+internal actual fun publicHttpClient(configure: HttpClientConfig<*>.() -> Unit): HttpClient =
+    HttpClient(OkHttp) {
+        configure()
+        engine {
+            config {
+                followRedirects(false)
+                followSslRedirects(false)
+                retryOnConnectionFailure(false)
+            }
+        }
+    }
+
 // Lint warns because most own trust managers accept too much. This one accepts one certificate.
 @Suppress("CustomX509TrustManager")
 private class PinnedTrustManager(

@@ -56,7 +56,7 @@ struct HubConnected: View {
                         .buttonStyle(.borderless)
                 }
             }
-            LabeledContent("Address") { Text(verbatim: state.address).textSelection(.enabled) }
+            LabeledContent("Address") { Text(verbatim: state.usedAddress).textSelection(.enabled) }
             LabeledContent("Version") { Text(verbatim: state.version) }
         } footer: {
             Text("Headroom shows the accounts of your hub.").alloFont(.footnote)
@@ -66,7 +66,7 @@ struct HubConnected: View {
             HubWaitingAccounts(move: move) { ask(.move) }
         }
         Section {
-            if let url = HubTexts.dashboard(state.address) {
+            if let url = state.dashboard {
                 Button("Open dashboard", systemImage: "safari") { openURL(url) }
             }
             Button("Leave hub", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) { ask(.leave) }

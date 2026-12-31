@@ -26,7 +26,7 @@ enum Fixtures {
     /// The same accounts on a hub.
     static func onHub(_ accounts: [AccountUi], health: HubHealth = .fine, hasState: Bool = true, canSignIn: Bool = true, unknown: [UnknownAccountUi] = [], useResets: Int32 = 0, unchecked: Set<String> = [], state: HubStateConnected? = nil) -> AppModel {
         let model = model(accounts)
-        model.hubState = state ?? HubStateConnected(address: "192.168.1.20:8750", version: "1.8.0", health: health, checkedAt: nil, isChecking: false, notice: nil, update: nil)
+        model.hubState = state ?? HubStateConnected(address: "192.168.1.20:8750", version: "1.8.0", health: health, checkedAt: nil, isChecking: false, notice: nil, update: nil, outside: nil)
         model.hubLive = HubLiveUi(isLive: health == .fine, hasState: hasState, canSignIn: canSignIn, canChangeSettings: true, useResetsMinutes: useResets, hubId: "hub", lastNotice: 0, unknownAccounts: unknown, uncheckedAccounts: unchecked)
         return model
     }
@@ -34,7 +34,7 @@ enum Fixtures {
     /// A hub that says this about its own update.
     static func hub(_ state: ProtocolHubUpdateState, to version: String? = "1.9.0", message: String? = nil, health: HubHealth = .fine) -> HubStateConnected {
         HubStateConnected(address: "192.168.1.20:8750", version: "1.8.0", health: health, checkedAt: KotlinLong(value: Int64(Date.now.timeIntervalSince1970)),
-                          isChecking: false, notice: nil, update: ProtocolHubUpdate(state: state, targetVersion: version, message: message))
+                          isChecking: false, notice: nil, update: ProtocolHubUpdate(state: state, targetVersion: version, message: message), outside: nil)
     }
 
     static let waiting = waiting(onHub: [])

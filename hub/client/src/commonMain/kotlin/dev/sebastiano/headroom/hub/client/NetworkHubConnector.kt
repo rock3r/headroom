@@ -20,6 +20,7 @@ import dev.sebastiano.headroom.hub.protocol.LiveState
 import dev.sebastiano.headroom.hub.protocol.MoveRefusal
 import dev.sebastiano.headroom.hub.protocol.NumberAnswer
 import dev.sebastiano.headroom.hub.protocol.NumberRequest
+import dev.sebastiano.headroom.hub.protocol.OutsideAccess
 import dev.sebastiano.headroom.hub.protocol.PairAnswer
 import dev.sebastiano.headroom.hub.protocol.PairRefused
 import dev.sebastiano.headroom.hub.protocol.PairRequest
@@ -30,11 +31,14 @@ import dev.sebastiano.headroom.hub.protocol.SignInProgress
 import dev.sebastiano.headroom.hub.protocol.SignInProof
 import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
+import io.ktor.client.plugins.HttpResponseValidator
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.HttpTimeoutConfig
+import io.ktor.client.plugins.defaultRequest
 import io.ktor.client.plugins.timeout
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.bearerAuth
+import io.ktor.client.request.header
 import io.ktor.client.request.parameter
 import io.ktor.client.request.prepareGet
 import io.ktor.client.request.request
@@ -63,17 +67,45 @@ import kotlinx.coroutines.withContext
 import kotlinx.io.IOException
 import kotlinx.serialization.SerializationException
 
-/** The real connections: HTTPS with the hub's own certificate, without redirects or proxies. */
+/**
+ * The real connections. In the hub's network: HTTPS with the hub's own certificate, without
+ * redirects or proxies. Outside: HTTPS as to any website, with the service token.
+ */
 public class NetworkHubConnector : HubConnector {
     override fun connect(address: HubAddress, fingerprint: String): HubConnection =
         NetworkHubConnection(address) { onOtherCertificate, configure ->
             pinnedHttpClient(fingerprint, onOtherCertificate, configure)
         }
+
+    override fun connect(outside: OutsideAccess, hubId: String): HubConnection =
+        NetworkHubConnection(outside.address, isOutside = true) { _, configure ->
+            publicHttpClient {
+                configure()
+                goThrough(outside, hubId)
+            }
+        }
+}
+
+/**
+ * Sends the service token, and takes no answer that is not from the hub. Cloudflare Access answers
+ * `401` too, and the app must not think then that the hub has removed this device.
+ */
+internal fun HttpClientConfig<*>.goThrough(outside: OutsideAccess, hubId: String) {
+    defaultRequest {
+        header(OutsideAccess.ID_HEADER, outside.clientId)
+        header(OutsideAccess.SECRET_HEADER, outside.clientSecret)
+    }
+    HttpResponseValidator {
+        validateResponse {
+            if (it.headers[HubProtocol.HUB_HEADER] != hubId) throw IOException("Not from the hub")
+        }
+    }
 }
 
 /** @param open makes the client. It calls its first argument for a wrong certificate. */
 internal class NetworkHubConnection(
     override val address: HubAddress,
+    override val isOutside: Boolean = false,
     private val compute: CoroutineDispatcher = Dispatchers.Default,
     open: (onOtherCertificate: () -> Unit, configure: HttpClientConfig<*>.() -> Unit) -> HttpClient,
 ) : HubConnection {
@@ -478,3 +510,9 @@ internal expect fun pinnedHttpClient(
     onOtherCertificate: () -> Unit,
     configure: HttpClientConfig<*>.() -> Unit,
 ): HttpClient
+
+/**
+ * A client that accepts what the system trusts for the name of the server. It follows no redirects
+ * and keeps no cookies, because the service token must go to one server only.
+ */
+internal expect fun publicHttpClient(configure: HttpClientConfig<*>.() -> Unit): HttpClient

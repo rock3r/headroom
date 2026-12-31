@@ -59,6 +59,17 @@ internal actual fun pinnedHttpClient(
         }
     }
 
+internal actual fun publicHttpClient(configure: HttpClientConfig<*>.() -> Unit): HttpClient =
+    HttpClient(Darwin) {
+        configure()
+        engine {
+            configureSession {
+                setHTTPCookieStorage(null)
+                setURLCache(null)
+            }
+        }
+    }
+
 /** The SHA-256 of the server's own certificate, in small hex digits. */
 private fun leafSha256(trust: SecTrustRef): String? {
     val chain = SecTrustCopyCertificateChain(trust) ?: return null
