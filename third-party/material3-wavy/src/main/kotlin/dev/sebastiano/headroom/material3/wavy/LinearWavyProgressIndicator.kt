@@ -21,6 +21,7 @@
 package dev.sebastiano.headroom.material3.wavy
 
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.WavyProgressIndicatorDefaults
 import androidx.compose.runtime.Composable
@@ -111,3 +112,4 @@ private val IncreaseVerticalSemanticsBounds: Modifier =
             layout(width, height) { placeable.place(0, -paddingPx) }
         }
         .semantics(mergeDescendants = true) {}
+        .padding(vertical = VerticalSemanticsBoundsPadding)
