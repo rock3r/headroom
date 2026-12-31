@@ -19,14 +19,14 @@ struct HubQuestions: ViewModifier {
                 Button("Leave hub", role: .destructive, action: model.headroom.hub.leave)
             } message: {
                 Text(waiting.isEmpty
-                    ? "No accounts are left on this device, so you must sign in to them again. To use the hub again, you must connect this device again."
-                    : "Headroom then shows the accounts on this device again. To use the hub again, you must connect this device again.")
+                    ? "No accounts are left on this device, so you must sign in to them again. To use the hub again, you need a new link."
+                    : "Headroom then shows the accounts on this device. To use the hub again, you need a new link.")
             }
             .confirmationDialog("Stop waiting for the hub?", isPresented: asks(.giveUp), titleVisibility: .visible) {
                 Button("Remove from this device", role: .destructive, action: model.headroom.moves.giveUp)
                 Button("Keep waiting", role: .cancel) {}
             } message: {
-                Text("Your hub may have the accounts already, so Headroom cannot use them here any more. It removes them from this device, and you must sign in to them again.")
+                Text("Your hub may have the accounts already, so Headroom removes them from this device. You must sign in to them again.")
             }
             .confirmationDialog("Is the hub off for good?", isPresented: asks(.isOffForGood), titleVisibility: .visible) {
                 Button("It is off for good", role: .destructive, action: model.headroom.moves.confirmHubIsOff)

@@ -24,7 +24,7 @@ struct HubStart: View {
         if notice == .removeindashboard {
             HubTroubleSection(trouble: HubTrouble(
                 tone: .caution, title: "The hub still lists this device",
-                detail: "This device has left, but the hub did not answer. Remove this device in the hub's dashboard too.",
+                detail: "This device has left, but the hub did not answer. Remove it in the dashboard too.",
                 main: .openDashboard
             ), address: address)
         }
@@ -32,8 +32,8 @@ struct HubStart: View {
             HubStepTitle(
                 title: "Connect to your hub",
                 detail: canScan
-                    ? "In your hub's dashboard, select Add device. Then scan the code that it shows."
-                    : "In your hub's dashboard, select Add device. Then copy the link that it shows."
+                    ? "In your hub's dashboard, select Add device, then scan the code."
+                    : "In your hub's dashboard, select Add device, then copy the link."
             )
             if canScan {
                 Button("Scan the code", systemImage: "qrcode.viewfinder") { Task { await scan() } }
@@ -75,13 +75,13 @@ struct HubStart: View {
                 .labelStyle(.iconOnly)
             }
             if isWrong {
-                HubWarning(text: "This is not a pairing link. Copy the whole link from the dashboard: it starts with headroom://hub.")
+                HubWarning(text: "This is not a pairing link. Copy the whole link: it starts with headroom://hub.")
             }
             if let onCancel { Button("Cancel", role: .cancel, action: onCancel) }
         } header: {
             if canScan { Text("Or use the link") }
         } footer: {
-            Text("Headroom Hub is a server that you run yourself, on a computer that is always on. It looks after your accounts for all your devices.")
+            Text("Headroom Hub is a server that you run yourself. It looks after your accounts for all your devices.")
                 .alloFont(.footnote)
         }
     }

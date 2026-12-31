@@ -47,8 +47,7 @@ internal fun HTML.checkResetsPage(accounts: List<HubAccount>, age: (Long) -> Dur
     page("Check the spare resets", signedIn = true) {
         h1 { +"Check the spare resets" }
         p("evidence") {
-            +"A device may have used one of these just before you moved its account. If you see "
-            +"one that you used already, wait until it is gone from this list."
+            +"If one of these was used already, wait until it is gone from the list."
         }
         val (holding, empty) =
             accounts.partition { it.state.snapshot?.resets.heldPools.isNotEmpty() }
@@ -66,8 +65,7 @@ internal fun HTML.checkResetsPage(accounts: List<HubAccount>, age: (Long) -> Dur
             }
         }
         p("after hint") {
-            +"Until you confirm, the hub uses no spare reset of these accounts by itself. You can "
-            +"still use them yourself."
+            +"Until you confirm, the hub uses none of them by itself."
         }
     }
 

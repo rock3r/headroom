@@ -138,7 +138,7 @@ private fun MAIN.offer(current: HubVersion, newer: HubVersion, problem: String?)
         }
     }
     p("after") {
-        +"The hub does not answer for about a minute. After that, sign in here again. "
+        +"This takes about a minute. Then sign in here again. "
         +"If the new version does not start, the hub goes back to ${current.name} with all its data."
     }
     form(action = DashboardUpdate.PATH, method = FormMethod.post) {

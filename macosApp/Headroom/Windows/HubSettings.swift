@@ -138,7 +138,7 @@ private struct HubStart: View {
         if notice == .removeindashboard {
             HubCard(trouble: HubTrouble(
                 tone: .caution, title: "The hub still lists this Mac",
-                detail: "This Mac has left, but the hub did not answer. Remove this Mac in the hub's dashboard too.",
+                detail: "This Mac has left, but the hub did not answer. Remove it in the dashboard too.",
                 main: .openDashboard
             ), address: address) { _ in }
         }
@@ -160,7 +160,7 @@ private struct HubStart: View {
             Button("What is Headroom Hub?") { explains = true }
                 .buttonStyle(.link)
                 .popover(isPresented: $explains, arrowEdge: .bottom) {
-                    Text("Headroom Hub is a server that you run yourself, on a computer that is always on. It is made to look after your accounts for all your devices.")
+                    Text("Headroom Hub is a server that you run yourself. It looks after your accounts for all your devices.")
                         .frame(width: 260, alignment: .leading)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding()
@@ -181,7 +181,7 @@ private struct HubStart: View {
     }
 
     private var problem: LocalizedStringKey? {
-        isWrong ? "This is not a pairing link. Copy the whole link from the dashboard: it starts with headroom://hub." : nil
+        isWrong ? "This is not a pairing link. Copy the whole link: it starts with headroom://hub." : nil
     }
 
     private func connect() {
@@ -200,7 +200,7 @@ private struct HubConfirmation: View {
     var body: some View {
         HubStep(
             title: "Connect to this hub?",
-            detail: "Continue only if you got the link from your own hub. Headroom then shows the accounts of the hub. The accounts on this Mac wait until you move them to the hub or leave it."
+            detail: "Continue only if the link is from your own hub. Headroom then shows the hub's accounts, and pauses the ones on this Mac."
         ) {
             LabeledContent("Address") {
                 VStack(alignment: .trailing) {
@@ -245,7 +245,7 @@ private struct HubNumber: View {
     var body: some View {
         HubStep(
             title: "Type the number from the dashboard",
-            detail: "Your hub's dashboard now shows six digits for “\(state.deviceName)”. Use only the number that you see there yourself, never one that somebody sends you."
+            detail: "The dashboard shows it for “\(state.deviceName)”. Never use a number that somebody sends you."
         ) {
             HubField(title: "Number", problem: problem) {
                 HStack(spacing: 12) {
@@ -285,8 +285,8 @@ private struct HubNumber: View {
 
     private var problem: LocalizedStringKey? {
         switch state.problem {
-        case .wrong: "This is not the number in the dashboard. Look again and type it once more."
-        case .wrongwithonetryleft: "This is not the number in the dashboard. You can try one more time."
+        case .wrong: "Wrong number. Check the dashboard and try again."
+        case .wrongwithonetryleft: "Wrong number. You can try one more time."
         case .noanswer: "The hub did not answer. Check that it is on, then try again."
         default: nil
         }
@@ -373,8 +373,8 @@ private struct HubConnected: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text(waiting.isEmpty
-                ? "No accounts are left on this Mac, so you must sign in to them again. To use the hub again, you must connect this Mac again."
-                : "Headroom then shows the accounts on this Mac again. To use the hub again, you must connect this Mac again.")
+                ? "No accounts are left on this Mac, so you must sign in to them again. To use the hub again, you need a new link."
+                : "Headroom then shows the accounts on this Mac. To use the hub again, you need a new link.")
         }
         // Also after a check with the same result: the user may have removed the obstacle, and the hub may still be off.
         .task(id: [state.health, state.checkedAt] as [NSObject?]) {
@@ -465,12 +465,6 @@ private struct HubConnected: View {
                 }
             }
             LabeledContent("Version") { Text(verbatim: state.version) }
-        } footer: {
-            Text("Headroom shows the accounts of your hub.")
-                .font(.callout)
-                .foregroundStyle(.quietInk)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
         }
         HubUpdateSection(state: state, onUpdate: hub.startUpdate)
         if let move = model.hubMove, !move.waiting.isEmpty {

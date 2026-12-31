@@ -199,8 +199,7 @@ private fun FlowContent.outsideForm(
             DashboardOutside.SECRET,
             "Client secret",
             problem,
-            if (hasSecret) "Saved. To replace it, enter a new one."
-            else "The hub checks everything before it saves it.",
+            if (hasSecret) "Saved. To replace it, enter a new one." else "",
         ) {
             required = !hasSecret
             if (hasSecret) {

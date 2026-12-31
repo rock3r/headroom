@@ -24,7 +24,7 @@ struct SameAccountStep: View {
                 Button("Another account") { onAnswer(nil, true) }
                 Button("Not sure") { onAnswer(nil, false) }
             } footer: {
-                Text("If you are not sure, your hub shows the account, but uses no spare resets for it.")
+                Text("If you are not sure, your hub uses no spare resets for this account.")
                     .alloFont(.footnote)
             }
         }

@@ -17,11 +17,4 @@ enum SpareResetTexts {
         default: return nil
         }
     }
-
-    /// How many there are: "1 ready, 2 queued".
-    static func summary(_ resets: AccountResetsUi) -> String {
-        resets.queued > 0
-            ? String(localized: "\(resets.availableNow) ready, \(resets.queued) queued")
-            : String(localized: "\(resets.availableNow) ready")
-    }
 }

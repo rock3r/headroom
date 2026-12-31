@@ -235,11 +235,20 @@ class HubControllerTest {
     @Test
     fun `another link does not replace a hub that works`() = runTest {
         val controller = connectedController(this)
-        controller.open(link.text)
+        controller.open(link.copy(hubId = "hub-2").text)
         assertEquals(
             connected().copy(notice = HubNotice.AlreadyConnected),
             controller.state.value,
         )
+    }
+
+    @Test
+    fun `the link of the connected hub changes nothing`() = runTest {
+        val controller = connectedController(this)
+        controller.open(link.text)
+        assertEquals(connected(), controller.state.value)
+        controller.open("headroom://hub")
+        assertEquals(connected(), controller.state.value)
     }
 
     @Test

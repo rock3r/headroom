@@ -35,6 +35,9 @@ private fun pool(id: String, label: String, available: Int, status: ResetPoolSta
         status = status,
     )
 
+/** As long as the real ones, which take two lines. */
+internal const val LONG_RESET = "New model launch: one more weekly reset at 12 months' tenure"
+
 /** Two accounts that were moved to the hub. The first one has no spare reset. */
 internal val tasksToCheck =
     HubTasks(
@@ -46,7 +49,7 @@ internal val tasksToCheck =
                     "b",
                     Provider.Codex,
                     pool("full", "Full reset", 2, ResetPoolStatus.Ready),
-                    pool("next", "Weekly reset", 1, ResetPoolStatus.Queued),
+                    pool("next", LONG_RESET, 1, ResetPoolStatus.Queued),
                 ),
             ),
     )

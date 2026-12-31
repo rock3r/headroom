@@ -23,7 +23,7 @@ class DashboardSettingsTest {
         assertEquals("/settings", current.find(before)?.groupValues?.get(1))
         assertNull(current.find(browser.get("/", cookie).body()))
         assertEquals(listOf("0", "15"), before.chosen())
-        assertContains(before.withoutTags(), "Z.AI does not let the hub choose")
+        assertContains(before.withoutTags(), "If you use a Z.AI reset in ZCode")
 
         val saved =
             browser.post(

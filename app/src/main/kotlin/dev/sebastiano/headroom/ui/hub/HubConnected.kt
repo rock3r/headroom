@@ -183,11 +183,6 @@ private fun HubOverview(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Text(
-            text = stringResource(R.string.hub_overview_body),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
         OutlinedButton(
             onClick = actions.onCheck,
             enabled = !state.isChecking,

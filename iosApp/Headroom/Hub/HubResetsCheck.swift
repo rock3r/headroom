@@ -11,9 +11,26 @@ struct HubResetsCheck: View {
         let (holding, empty) = Self.split(accounts)
         Section {
             ForEach(holding) { account in
-                VStack(alignment: .leading, spacing: 8) {
-                    name(account)
-                    ForEach(account.resets?.pools.filter { $0.available > 0 } ?? [], content: ResetPoolRow.init)
+                // The resets stand under the name, so the logo shows where each account starts.
+                HStack(alignment: .top, spacing: 10) {
+                    avatar(account)
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack(alignment: .firstTextBaseline) {
+                            names(account)
+                            Spacer()
+                            Text(account.resets.map(HubTexts.spareResets) ?? "")
+                                .alloFont(.footnote)
+                                .foregroundStyle(.secondary)
+                                .fixedSize()
+                        }
+                        ForEach(account.resets?.pools.filter { $0.available > 0 } ?? []) { pool in
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(verbatim: pool.available == 1 ? pool.label : "\(pool.label): \(pool.available)")
+                                    .alloFont(.subheadline)
+                                ExpiryList(lines: pool.expiryLines)
+                            }
+                        }
+                    }
                 }
                 .padding(.vertical, 4)
             }
@@ -32,19 +49,27 @@ struct HubResetsCheck: View {
         } header: {
             Text("Check the spare resets")
         } footer: {
-            Text("A device may have used one of these just before you moved its account. If you see one that you used already, wait until it is gone from this list. Until you confirm, the hub uses no reset of these accounts by itself.")
+            Text("If one of these was used already, wait until it is gone from the list. Until you confirm, the hub uses none of them by itself.")
                 .alloFont(.footnote)
         }
     }
 
     private func name(_ account: AccountUi) -> some View {
         HStack(spacing: 10) {
-            ProviderAvatar(provider: model.provider(id: account.providerId), size: 28)
-            VStack(alignment: .leading) {
-                Text(verbatim: account.title)
-                if account.label != account.title {
-                    Text(verbatim: account.label).alloFont(.footnote).foregroundStyle(.secondary)
-                }
+            avatar(account)
+            names(account)
+        }
+    }
+
+    private func avatar(_ account: AccountUi) -> some View {
+        ProviderAvatar(provider: model.provider(id: account.providerId), size: 28)
+    }
+
+    private func names(_ account: AccountUi) -> some View {
+        VStack(alignment: .leading) {
+            Text(verbatim: account.title)
+            if account.label != account.title {
+                Text(verbatim: account.label).alloFont(.footnote).foregroundStyle(.secondary)
             }
         }
     }

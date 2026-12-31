@@ -79,7 +79,8 @@ class HubTasksScreenTest {
     fun `one answer confirms the resets of all moved accounts`() {
         show(hub, tasksToCheck)
         sees("Full reset: 2")
-        sees("Weekly reset: 1, queued")
+        sees("2 ready, 1 queued")
+        rule.onNodeWithText(LONG_RESET).assertExists()
         seesNo("No spare resets")
         val empty = tasksToCheck.toCheck.first { it.account.id == "a" }.account
         seesNo(empty.name)

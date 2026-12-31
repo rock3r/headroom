@@ -56,12 +56,18 @@ public class HubController(
     private val mutableState = MutableStateFlow(resting())
     public val state: StateFlow<HubState> = mutableState.asStateFlow()
 
+    private val PairingLink.leadsToThisHub: Boolean
+        get() = paired.hub.value.let { it?.hubId == hubId && it.fingerprint == fingerprint }
+
     /** The user opened or pasted this text. */
     public fun open(text: String) {
         val connected = state.value as? HubState.Connected
         val new = PairingLink.parse(text)
         when {
             state.value is HubState.Leaving -> Unit
+            // Android gives the app its last link again, for example after an update of the app.
+            connected != null && !connected.health.needsNewLink && new?.leadsToThisHub != false ->
+                Unit
             connected != null && !connected.health.needsNewLink ->
                 mutableState.value = connected.copy(notice = HubNotice.AlreadyConnected)
             new == null ->

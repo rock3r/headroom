@@ -11,7 +11,7 @@ struct HubConfirmation: View {
         Section {
             HubStepTitle(
                 title: "Connect to this hub?",
-                detail: "Continue only if you got the code or the link from your own hub. Headroom then shows the accounts of the hub. The accounts on this device wait until you move them to the hub or leave it."
+                detail: "Continue only if the code or link is from your own hub. Headroom then shows the hub's accounts, and pauses the ones on this device."
             )
             LabeledContent("Address") {
                 VStack(alignment: .trailing) {
@@ -56,7 +56,7 @@ struct HubNumber: View {
         Section {
             HubStepTitle(
                 title: "Type the number from the dashboard",
-                detail: "Your hub's dashboard now shows six digits for “\(state.deviceName)”. Use only the number that you see there yourself, never one that somebody sends you."
+                detail: "The dashboard shows it for “\(state.deviceName)”. Never use a number that somebody sends you."
             )
             TextField("Number", text: $number, prompt: Text(verbatim: "000000"))
                 .accessibilityLabel("Number")
@@ -94,8 +94,8 @@ struct HubNumber: View {
 
     private var problem: LocalizedStringKey? {
         switch state.problem {
-        case .wrong: "This is not the number in the dashboard. Look again and type it once more."
-        case .wrongwithonetryleft: "This is not the number in the dashboard. You can try one more time."
+        case .wrong: "Wrong number. Check the dashboard and try again."
+        case .wrongwithonetryleft: "Wrong number. You can try one more time."
         case .noanswer: "The hub did not answer. Check that it is on, then try again."
         default: nil
         }

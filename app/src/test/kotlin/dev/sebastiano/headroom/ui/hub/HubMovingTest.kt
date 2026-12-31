@@ -137,7 +137,7 @@ class HubMovingTest {
         sees("removes all accounts from this device")
         rule.onNodeWithText("Move to hub").assertDoesNotExist()
         click("Move and remove")
-        sees("Already on your hub: Claude and Z.AI. Headroom also removes them")
+        sees("Already on your hub: Claude and Z.AI. Headroom only adds")
         rule.onNode(hasText("Claude") and hasClickAction()).assertDoesNotExist()
 
         click("Move")
@@ -173,7 +173,7 @@ class HubMovingTest {
                 problem = HubMoveProblem.Unreachable,
             ),
         )
-        sees("Your hub does not answer. It may have your accounts already")
+        sees("Your hub does not answer. Your accounts are paused")
         click("Try again")
         click("Stop waiting")
         answer("Keep waiting")

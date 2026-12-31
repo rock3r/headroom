@@ -44,7 +44,7 @@ struct ResetsSection: View {
                 .accessibilityAddTraits(.isHeader)
             Spacer()
             if resets.showsSummary, !resets.holdsNone, !isInFlow {
-                Text(SpareResetTexts.summary(resets))
+                Text(HubTexts.spareResets(resets))
                     .font(.system(size: 11).monospacedDigit())
                     .foregroundStyle(.quietInk)
                     .help(countDescription(resets))
@@ -233,8 +233,6 @@ struct ResetPoolLine: View {
     let pool: ResetPoolUi
     /// How many minutes before it expires Headroom uses the first one, if it does.
     let usedBefore: Int?
-    /// Off where a heading says it for all of them.
-    var showsQueued = false
 
     var body: some View {
         let title = SpareResetTexts.title(pool)
@@ -259,9 +257,9 @@ struct ResetPoolLine: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// Why it cannot be used now. The queued ones have a heading for that.
+    /// Why it cannot be used now. The text above them says it for the queued ones.
     private var status: LocalizedStringKey? {
-        if showsQueued || !pool.isQueued, let status = RedeemTexts.status(pool.status) { return status }
+        if !pool.isQueued, let status = RedeemTexts.status(pool.status) { return status }
         return pool.available == 0 ? "None available" : nil
     }
 }

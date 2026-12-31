@@ -16,7 +16,7 @@ struct HubUpdateSection: View {
                 Text("Version \(version) is ready").alloFont(.headline)
                 Button("Update hub", action: onUpdate)
             } footer: {
-                Text("The hub does not answer for about a minute. If the new version does not start, the hub goes back to \(state.version).")
+                Text("This takes about a minute. If the new version does not start, the hub goes back to \(state.version).")
                     .alloFont(.footnote)
             }
         case .running:

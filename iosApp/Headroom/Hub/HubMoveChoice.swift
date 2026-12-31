@@ -23,14 +23,14 @@ struct HubMoveChoice: View {
                         }
                     }
                 } header: {
-                    Text("The hub then refreshes them and looks after their spare resets for all your devices. It also gets their usage history. Headroom removes all accounts from this device.")
+                    Text("Their usage history moves too. Headroom then removes all accounts from this device.")
                         .alloFont(.subheadline)
                         .textCase(nil)
                         .padding(.bottom, 8)
                 }
                 if accounts.contains(where: \.isOnHub) {
                     Section {
-                        Text("Already on your hub: \(HubMoveUi.names(accounts, onHub: true)). Headroom also removes them from this device, and adds their usage history to the hub.")
+                        Text("Already on your hub: \(HubMoveUi.names(accounts, onHub: true)). Headroom only adds their usage history.")
                             .alloFont(.subheadline)
                             .foregroundStyle(.secondary)
                     }
