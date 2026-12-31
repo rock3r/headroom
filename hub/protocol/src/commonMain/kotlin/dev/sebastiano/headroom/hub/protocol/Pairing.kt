@@ -64,9 +64,16 @@ public data class NumberRequest(val number: String) {
  *
  * @property readOnly whether the hub refuses all changes from it. The user can change this in the
  *   dashboard at any time.
+ * @property outside how a paired device reaches the hub from other networks, or null when it
+ *   cannot.
  */
 @Serializable
-public data class HubDevice(val name: String, val paired: Boolean, val readOnly: Boolean = false)
+public data class HubDevice(
+    val name: String,
+    val paired: Boolean,
+    val readOnly: Boolean = false,
+    val outside: OutsideAccess? = null,
+)
 
 @Serializable public data class PairRefused(val reason: PairRefusal = PairRefusal.UnknownCode)
 

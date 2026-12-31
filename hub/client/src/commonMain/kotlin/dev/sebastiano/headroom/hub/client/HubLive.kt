@@ -140,7 +140,7 @@ public class HubLive(
 
     private suspend fun <T> ask(what: suspend HubConnection.(token: String) -> HubAnswer<T>) =
         paired.hub.value?.let { hub ->
-            when (val found = connector.find(hub.addresses, hub.fingerprint, hub.hubId)) {
+            when (val found = connector.find(hub)) {
                 is Found.Hub -> {
                     val answer = found.connection.use { it.what(hub.token) }
                     // It is there after all, so there is no reason to wait for the next try.
@@ -186,7 +186,7 @@ public class HubLive(
     private suspend fun listen(isOnce: Boolean = false, onFirst: () -> Unit): Checked {
         val hub = paired.hub.value ?: return Checked(HubHealth.Unknown)
         val found =
-            when (val found = connector.find(hub.addresses, hub.fingerprint, hub.hubId)) {
+            when (val found = connector.find(hub)) {
                 is Found.Hub -> found
                 is Found.Nothing -> return Checked(found.reason.toHealth(), found.old?.version)
             }
@@ -204,7 +204,7 @@ public class HubLive(
                 if (isFirst) {
                     isFirst = false
                     onFirst()
-                    paired.reached(connection.address, found.version)
+                    paired.reached(connection, found.version)
                     controller.saw(Checked(HubHealth.Fine, found.version))
                 }
                 val isLive = !isOnce || view.value?.isLive == true

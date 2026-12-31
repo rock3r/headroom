@@ -175,7 +175,7 @@ private fun HubOverview(
                     CheckedAt(state.checkedAt, clock)
                 }
             }
-            HubAddressText(state.address)
+            HubAddressText(state.usedAddress)
             Text(
                 text = stringResource(R.string.hub_version, state.version),
                 style = MaterialTheme.typography.bodyMedium,
@@ -194,11 +194,14 @@ private fun HubOverview(
         ) {
             Text(stringResource(R.string.hub_check_now))
         }
-        OutlinedButton(
-            onClick = { actions.onOpenDashboard(state.address) },
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(stringResource(R.string.hub_open_dashboard))
+        // The way through the internet is only for the apps.
+        if (state.outside == null) {
+            OutlinedButton(
+                onClick = { actions.onOpenDashboard(state.address) },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(stringResource(R.string.hub_open_dashboard))
+            }
         }
         TextButton(
             onClick = onLeave,

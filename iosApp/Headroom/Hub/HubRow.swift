@@ -25,7 +25,7 @@ struct HubRow: View {
         guard let hub = state as? HubStateConnected else { return "Let a computer of your own look after your accounts" }
         if hub.isBusyUpdating { return "Updating" }
         return switch hub.health {
-        case .fine, .unknown: "Connected to \(hub.address)"
+        case .fine, .unknown: "Connected to \(hub.usedAddress)"
         case .unreachable: "Your hub does not answer"
         default: "Your hub needs your attention"
         }

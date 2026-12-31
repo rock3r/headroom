@@ -17,6 +17,12 @@ public object HubProtocol {
     /** `GET` for a [HubUpdate], `POST` to start one. Both need a device token. */
     public const val UPDATE_PATH: String = "/update"
 
+    /**
+     * Each answer of a hub has this header with [HubHello.hubId]. Between an app and a hub outside
+     * of its network, others can answer too, and their `401` does not come from the hub.
+     */
+    public const val HUB_HEADER: String = "Headroom-Hub"
+
     /** The version that this code speaks. */
     public val VERSION: ProtocolVersion = ProtocolVersion(major = 1, minor = 0)
 }

@@ -4,7 +4,7 @@
 The product decisions are in the epic, [rock3r/headroom#122](https://github.com/rock3r/headroom/issues/122). This document says how to build its first milestone.
 
 Milestone 1 is a hub on Linux that owns the accounts, reads the quotas and uses the resets, and a Mac app that connects to it over the local network or Tailscale.
-The phones are the first part of milestone 2: see [The Android app](#the-android-app) and [The iOS app](#the-ios-app). Cloudflare Access and push come later.
+The phones are the first part of milestone 2: see [The Android app](#the-android-app) and [The iOS app](#the-ios-app). [Access from other networks](#access-from-other-networks) is the second part. Push comes later.
 
 ## Summary
 
@@ -156,8 +156,26 @@ We have not tested SSE on the other addresses.
 
 A firewall app can block the connection without an error. On the test Mac, Little Snitch held the first connections until the user allowed them, and the app saw only a timeout. So when the hub does not answer, the app's message must also name a firewall as a possible cause.
 
-So milestone 1 supports IP addresses and `.local` names only. Full DNS names, such as Tailscale's `ts.net`, need a certificate that macOS already trusts. That is a second way to prove who the hub is, and belongs with Cloudflare Access in milestone 2.
+So milestone 1 supports IP addresses and `.local` names only. Full DNS names, such as Tailscale's `ts.net`, need a certificate that macOS already trusts. That is a second way to prove who the hub is: see [Access from other networks](#access-from-other-networks).
 If the hub's certificate changes, every device must pair again.
+
+### Access from other networks
+
+A paired app can reach its hub through a Cloudflare Tunnel, with Cloudflare Access in front of it. The [guide](../HUB-AWAY-FROM-HOME.md) says how the owner sets it up.
+
+**The hub gives the way to devices that are already paired.** The owner enters the public name and the service token in the dashboard. `GET /v1/device` then has them in `outside`, but only for a device that has entered its number. So the pairing link does not change, no device has to pair again, and a link that somebody steals does not contain the token. Pairing still happens in the hub's own network. The hub keeps the values encrypted with the master key. An app keeps them with its device token.
+
+**The hub checks before it saves.** It calls itself at the public name, first without the token. If it answers, nothing protects the name, and the hub refuses. It never shows the secret again.
+
+**The app looks at home first.** It asks all local addresses. It asks the public name when all of them have failed, or after 1.5 seconds. So Cloudflare normally sees nothing while a device is at home.
+
+**At the public name, the certificate belongs to Cloudflare.** The app therefore checks it like that of any website, and not by the fingerprint. It follows no redirects and keeps no cookies, because the service token must go to one server only.
+
+**Only an answer of the hub counts.** Every answer of a hub has the header `Headroom-Hub` with the hub's ID. An app that comes from outside takes an answer without it as silence. Cloudflare Access answers `401`, `403` or a redirect when it refuses a token. Without the header, an app could think that the hub has removed the device. The header does not prove who the hub is. The certificate does that.
+
+**Cloudflare can read the traffic.** We accept this for the owner who chooses it, and the guide says so.
+
+All devices have the same service token. It opens only the way to the hub, which still asks for the token of the device. The dashboard does not work at the public name, because the hub does not know this name as its own address.
 
 ### Pairing
 
@@ -197,6 +215,7 @@ A browser warns about the hub's own certificate. The hub prints the fingerprint 
 - **Codes in the log:** a code has 8 letters and digits, because the user may have to type it. That is 40 bits, so wrong codes have the same waiting times as wrong passwords.
 - **Forgotten password:** the owner makes an empty file with the name `reset-password` in the hub's data folder. The sign-in page links to a page that shows the full command. The hub then deletes the file and writes a link with a new code to its log. This needs access to the hub's computer, and a browser alone can do nothing. The new password ends all sessions. The devices, the accounts and the hub's identity stay. The page with the command shows the path of the data folder to everyone who can open the hub.
 - **Local network only:** during setup, the hub refuses public source addresses, public addresses in the `Host` header, and requests with proxy headers. Of the names in `Host`, it accepts only those that belong to a local network or to Tailscale, such as `hub.local`. This stops mistakes. It is not proof: a container can see only the address of its own network, and an attacker can write any `Host`. The Compose file that we provide therefore opens the port only on the address that the user enters, and the guide says not to forward it. We tested this with Docker 26.1 and Podman 5.4: the port answered on that address, and was refused on the others. The code is the real protection.
+- **Away from home:** a page in the settings takes the public name and the service token: see [Access from other networks](#access-from-other-networks).
 - **Password:** stored with PBKDF2-HMAC-SHA256, 600,000 rounds, and encrypted with the master key. It has at least 12 characters. After five wrong passwords in a row, an address must wait 2 seconds. Each further one doubles the wait, up to 15 minutes. Other addresses do not wait, so nobody can keep the owner out from another device.
 - **Session:** a new random ID at each sign-in, in a cookie with `HttpOnly`, `Secure` and `SameSite=Strict`. It ends after 12 hours, at sign-out, or when the hub restarts. Requests that change something also need a matching `Origin`. A device token never opens the dashboard.
 - **Content:** names of accounts and devices come from outside. The pages escape all values, and the content security policy allows only scripts, styles, images and fonts from the hub.

@@ -177,7 +177,7 @@ enum WindowScenes {
         }
         hub += HubFailure.entries.map { ("failed-\($0.name)", HubStateFailed(address: near, reason: $0, hubVersion: "1.8.0")) }
         hub += HubHealth.entries.map {
-            ("connected-\($0.name)", HubStateConnected(address: near, version: "1.8.0", health: $0, checkedAt: checked, isChecking: false, notice: nil, update: nil))
+            ("connected-\($0.name)", HubStateConnected(address: near, version: "1.8.0", health: $0, checkedAt: checked, isChecking: false, notice: nil, update: nil, outside: nil))
         }
         hub += [
             ("update-ready", Fixtures.hub(.idle)), ("update-downloading", Fixtures.hub(.downloading)),

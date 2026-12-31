@@ -26,6 +26,7 @@ import dev.sebastiano.headroom.hub.protocol.LiveState
 import dev.sebastiano.headroom.hub.protocol.LiveWindow
 import dev.sebastiano.headroom.hub.protocol.LiveWindowKind
 import dev.sebastiano.headroom.hub.protocol.NumberAnswer
+import dev.sebastiano.headroom.hub.protocol.OutsideAccess
 import dev.sebastiano.headroom.hub.protocol.PairAnswer
 import dev.sebastiano.headroom.hub.protocol.PairRefusal
 import dev.sebastiano.headroom.hub.protocol.PairRequest
@@ -127,6 +128,9 @@ private class ScriptedHub(var trouble: HubFailure?) : HubConnector {
     override fun connect(address: HubAddress, fingerprint: String): HubConnection =
         Connection(address)
 
+    override fun connect(outside: OutsideAccess, hubId: String): HubConnection =
+        Connection(outside.address)
+
     private inner class Connection(override val address: HubAddress) : HubConnection {
         override suspend fun hello(): HubAnswer<HubHello> {
             val hello = HubHello(HubProtocol.PRODUCT, "sample", "1.8.0", HubProtocol.VERSION, false)
@@ -206,6 +210,9 @@ internal class LocalOnlyConnector(private val real: HubConnector) : HubConnector
         } else {
             Nowhere(address)
         }
+
+    override fun connect(outside: OutsideAccess, hubId: String): HubConnection =
+        Nowhere(outside.address)
 
     private class Nowhere(override val address: HubAddress) : HubConnection {
         override suspend fun hello() = HubAnswer.Unreachable

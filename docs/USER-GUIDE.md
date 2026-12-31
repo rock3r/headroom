@@ -158,6 +158,8 @@ On the phone, open **Settings**, then **Headroom Hub**, and select **Move to hub
 If the hub already has an account, you do not have to choose it. Headroom adds the usage history to the hub, then removes the account from the device. If the hub already has all of them, the button is **Remove from this device**, or **Remove From This Mac**.
 A backup of the phone from before the move can still contain the old sign-ins. If you restore it, remove these accounts from the phone.
 
+Your devices can also reach the hub from other networks, through Cloudflare. [Use your hub away from home](HUB-AWAY-FROM-HOME.md) explains how. Away from home, the hub's page in Headroom shows the public name, and you cannot open the dashboard.
+
 Leave the hub before you delete Headroom from an iPhone. iOS keeps the connection, and Headroom uses it again if you install it later.
 
 After a move, the hub and your apps ask you once to check the spare resets of these accounts. Select **Check now** and confirm the list. Until then, the hub uses none of them by itself.

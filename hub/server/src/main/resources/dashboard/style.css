@@ -249,7 +249,7 @@ section > h2, main > h2 { margin-bottom: .875rem; }
 
 .heading > form { flex-shrink: 0; }
 .heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; margin-bottom: .875rem; }
-h1 + section, .evidence + section, .notice + section { margin-top: 2.25rem; }
+h1 + section, .narrow form + section, .evidence + section, .notice + section { margin-top: 2.25rem; }
 section > p + form, section > p + .button { margin-top: 1.25rem; justify-items: start; }
 .buttons { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-top: 1.25rem; }
 main > .buttons { margin-top: 1.75rem; }

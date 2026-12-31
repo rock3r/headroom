@@ -2,6 +2,7 @@ package dev.sebastiano.headroom.hub.client
 
 import dev.sebastiano.headroom.hub.protocol.HubAddress
 import dev.sebastiano.headroom.hub.protocol.HubJson
+import dev.sebastiano.headroom.hub.protocol.OutsideAccess
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 
@@ -25,8 +26,9 @@ internal data class SavedHub(
     val fingerprint: String,
     val token: String,
     val version: String,
+    val outside: OutsideAccess? = null,
 ) {
-    /** Without the token. */
+    /** Without the tokens. */
     override fun toString(): String = "SavedHub(hubId=$hubId, addresses=$addresses)"
 }
 

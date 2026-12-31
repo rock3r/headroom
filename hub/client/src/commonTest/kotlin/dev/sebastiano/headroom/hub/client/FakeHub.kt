@@ -11,6 +11,7 @@ import dev.sebastiano.headroom.hub.protocol.LiveNotices
 import dev.sebastiano.headroom.hub.protocol.LivePoint
 import dev.sebastiano.headroom.hub.protocol.LiveState
 import dev.sebastiano.headroom.hub.protocol.NumberAnswer
+import dev.sebastiano.headroom.hub.protocol.OutsideAccess
 import dev.sebastiano.headroom.hub.protocol.PairAnswer
 import dev.sebastiano.headroom.hub.protocol.PairRefusal
 import dev.sebastiano.headroom.hub.protocol.PairRequest
@@ -84,6 +85,7 @@ internal class FakeHub : HubConnector {
 
     /** It hears the app, but the app does not hear it. */
     var losesAnswers = false
+    var outside: OutsideAccess? = null
     var leftWith: String? = null
     var update = HubUpdate(HubUpdateState.Idle)
     var updatesStarted = 0
@@ -101,7 +103,15 @@ internal class FakeHub : HubConnector {
         return Connection(address)
     }
 
-    private inner class Connection(override val address: HubAddress) : HubConnection {
+    override fun connect(outside: OutsideAccess, hubId: String): HubConnection {
+        assertEquals(link.hubId, hubId)
+        return Connection(outside.address, isOutside = true)
+    }
+
+    private inner class Connection(
+        override val address: HubAddress,
+        override val isOutside: Boolean = false,
+    ) : HubConnection {
         private var isClosed = false
 
         override suspend fun hello(): HubAnswer<HubHello> {
@@ -123,7 +133,7 @@ internal class FakeHub : HubConnector {
             assertEquals(TOKEN, token)
             return when {
                 isAway || losesAnswers -> HubAnswer.Unreachable
-                knowsDevice -> HubAnswer.Ok(HubDevice(deviceName, isPaired))
+                knowsDevice -> HubAnswer.Ok(HubDevice(deviceName, isPaired, outside = outside))
                 else -> HubAnswer.UnknownDevice
             }
         }

@@ -8,20 +8,31 @@ import dev.sebastiano.headroom.hub.protocol.LiveHistory
 import dev.sebastiano.headroom.hub.protocol.LiveNotices
 import dev.sebastiano.headroom.hub.protocol.LiveState
 import dev.sebastiano.headroom.hub.protocol.NumberAnswer
+import dev.sebastiano.headroom.hub.protocol.OutsideAccess
 import dev.sebastiano.headroom.hub.protocol.PairAnswer
 import dev.sebastiano.headroom.hub.protocol.PairRefusal
 import dev.sebastiano.headroom.hub.protocol.PairRequest
 import dev.sebastiano.headroom.hub.protocol.SignInProgress
 import kotlinx.coroutines.flow.Flow
 
-/** Opens connections that accept only the certificate with this SHA-256 fingerprint. */
-public fun interface HubConnector {
+public interface HubConnector {
+    /** The connection accepts only the certificate with this SHA-256 [fingerprint]. */
     public fun connect(address: HubAddress, fingerprint: String): HubConnection
+
+    /**
+     * The way through the internet. The connection accepts a certificate that the system trusts,
+     * and only answers that say that they come from the hub with this [hubId].
+     */
+    public fun connect(outside: OutsideAccess, hubId: String): HubConnection
 }
 
 /** One address of a hub. No call throws, except when its coroutine is cancelled. */
 public interface HubConnection : AutoCloseable {
     public val address: HubAddress
+
+    /** True when it goes through the internet. */
+    public val isOutside: Boolean
+        get() = false
 
     public suspend fun hello(): HubAnswer<HubHello>
 

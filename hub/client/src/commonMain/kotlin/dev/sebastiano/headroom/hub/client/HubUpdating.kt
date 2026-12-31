@@ -94,9 +94,9 @@ public class HubUpdating(
 /** This works with a hub that is too old for this app too. */
 private suspend fun HubConnector.startUpdate(hub: SavedHub): HubAnswer<HubUpdate?> {
     val connection =
-        when (val found = find(hub.addresses, hub.fingerprint, hub.hubId)) {
+        when (val found = find(hub)) {
             is Found.Hub -> found.connection
-            is Found.Nothing -> found.old?.let { connect(it.address, hub.fingerprint) }
+            is Found.Nothing -> found.old?.let { connect(it, hub) }
         }
     return connection?.use { it.update(hub.token, start = true) } ?: HubAnswer.Unreachable
 }

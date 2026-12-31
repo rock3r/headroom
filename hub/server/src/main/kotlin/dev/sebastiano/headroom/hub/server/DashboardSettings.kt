@@ -105,6 +105,7 @@ private fun HTML.settingsPage(settings: LiveSettings) =
                 a(href = "/", classes = "button secondary") { +"Cancel" }
             }
         }
+        p("after") { a(href = DashboardOutside.PATH) { +"Use the hub away from home" } }
     }
 
 private fun FORM.choice(

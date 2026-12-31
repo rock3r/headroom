@@ -5,11 +5,14 @@ import dev.sebastiano.headroom.hub.protocol.HubJson
 import dev.sebastiano.headroom.hub.protocol.HubProtocol
 import io.ktor.http.ContentType
 import io.ktor.server.application.Application
+import io.ktor.server.application.ApplicationCallPipeline
+import io.ktor.server.application.call
 import io.ktor.server.engine.EmbeddedServer
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.engine.sslConnector
 import io.ktor.server.netty.Netty
 import io.ktor.server.netty.NettyApplicationEngine
+import io.ktor.server.response.header
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
@@ -62,6 +65,9 @@ internal fun Application.hubModule(
                 canUpdate = about.canUpdate,
             ),
         )
+    intercept(ApplicationCallPipeline.Setup) {
+        call.response.header(HubProtocol.HUB_HEADER, about.hubId)
+    }
     routing {
         get(HubProtocol.HELLO_PATH) { call.respondText(hello, ContentType.Application.Json) }
         apis.forEach { it(this) }

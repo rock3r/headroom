@@ -90,8 +90,9 @@ private constructor(
             clock: InstantSource = InstantSource.system(),
             providers: ProviderAccess = ProviderAccess.real(),
             updater: Updater? = null,
+            outsideCheck: OutsideCheck = WebOutsideCheck(),
         ): Hub {
-            val hub = prepare(config, hubVersion, clock, providers, updater)
+            val hub = prepare(config, hubVersion, clock, providers, updater, outsideCheck)
             try {
                 hub.open()
             } catch (@Suppress("TooGenericExceptionCaught") error: Throwable) {
@@ -108,6 +109,7 @@ private constructor(
             clock: InstantSource = InstantSource.system(),
             providers: ProviderAccess = ProviderAccess.real(),
             updater: Updater? = null,
+            outsideCheck: OutsideCheck = WebOutsideCheck(),
             onLocked: () -> Unit = {},
         ): Hub {
             // Before anything is written, so a hub without a key leaves no trace.
@@ -126,6 +128,8 @@ private constructor(
                 opened += AutoCloseable { database.close() }
                 val identity = HubIdentityStore(database.hubDao(), box).loadOrCreate()
                 val settings = HubSettings.load(database.hubDao())
+                val outside = HubOutside(database.hubDao(), box, identity.hubId, outsideCheck)
+                outside.load()
                 val accounts =
                     HubAccounts(database, box, providers, settings.values, clock.asClock())
                 opened += AutoCloseable { runBlocking { accounts.stop() } }
@@ -166,13 +170,14 @@ private constructor(
                     listOf(
                         accountPages::install,
                         DashboardSettings(guard, settings)::install,
+                        DashboardOutside(guard, outside)::install,
                         reset::install,
                         DashboardUpdate(guard, updates, clock.asClock())::install,
                     )
                 val dashboard = Dashboard(about, access, guard, accounts, devices, updates, parts)
                 val apis =
                     listOf(
-                        DeviceApi(pairing)::install,
+                        DeviceApi(pairing, outside)::install,
                         live::install,
                         ResetApi(pairing.known, accounts)::install,
                         MoveApi(pairing.known, accounts.moves)::install,
