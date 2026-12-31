@@ -36,7 +36,11 @@ final class HubFlowTests: XCTestCase {
 
         XCTAssertTrue(app.staticTexts["Connected"].appears())
         let leave = app.buttons["Leave hub"]
-        XCTAssertTrue(leave.appears())
+        // It is the last row, and the list only makes the rows near the screen.
+        XCTAssertTrue(eventually {
+            if !leave.exists || !leave.isHittable { app.swipeUp() }
+            return leave.exists && leave.isHittable
+        })
         leave.tap()
         XCTAssertTrue(app.staticTexts["Leave the hub?"].appears())
     }
