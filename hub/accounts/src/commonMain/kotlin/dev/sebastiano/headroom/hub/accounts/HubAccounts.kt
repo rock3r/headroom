@@ -7,7 +7,6 @@ import dev.sebastiano.headroom.hub.client.HubView
 import dev.sebastiano.headroom.hub.protocol.LiveCapability
 import dev.sebastiano.headroom.hub.protocol.LivePoint
 import dev.sebastiano.headroom.hub.protocol.LiveSettings
-import dev.sebastiano.headroom.hub.protocol.LiveState
 import dev.sebastiano.headroom.hub.protocol.SettingsChange
 import dev.sebastiano.headroom.model.Account
 import dev.sebastiano.headroom.model.AccountState
@@ -70,13 +69,16 @@ public class HubAccounts(private val live: HubLive, scope: CoroutineScope) : Acc
      * in what it sends after that. Away from home, the user would see two refreshes without this.
      */
     override suspend fun refresh(accountId: String?) {
-        fun isSyncing(state: LiveState?) = state?.accounts.orEmpty().any { it.isRefreshing }
+        fun HubView.isSyncing() = state?.accounts.orEmpty().any { it.isRefreshing }
         val before = live.view.value?.state?.number ?: 0
         if (!live.send(HubRequest.Refresh(accountId))) return
+        // Only a live view says something about this sync. The others have an older state.
         withTimeoutOrNull(longestStart) {
-            live.view.first { it == null || isSyncing(it.state) || it.isAfter(before) }
+            live.view.first { it == null || it.isLive && (it.isSyncing() || it.isAfter(before)) }
         } ?: return
-        withTimeoutOrNull(longestSync) { live.view.first { !isSyncing(it?.state) } }
+        withTimeoutOrNull(longestSync) {
+            live.view.first { it == null || !it.isLive || !it.isSyncing() }
+        }
     }
 
     private fun HubView.isAfter(number: Long) = (state?.number ?: 0) > number

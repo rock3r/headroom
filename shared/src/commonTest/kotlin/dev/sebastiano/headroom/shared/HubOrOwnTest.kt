@@ -150,6 +150,25 @@ class HubOrOwnTest {
     }
 
     @Test
+    fun `a refresh ends when the hub goes away during the sync`() = runTest {
+        val link = link()
+        val accounts =
+            HubOrOwnAccounts(own, HubAccounts(link.live, backgroundScope), backgroundScope)
+        connect(link)
+        show(pool(1, "first"))
+        val refresh = launch { accounts.refresh() }
+        settle()
+        show(pool(1, "first"), isRefreshing = true)
+        assertTrue(refresh.isActive)
+
+        hub.goAway()
+        settle()
+        settle()
+        assertEquals(false, link.live.view.value?.isLive)
+        assertFalse(refresh.isActive)
+    }
+
+    @Test
     fun `a refresh ends when the hub never says that it syncs`() = runTest {
         val link = link()
         val accounts =
