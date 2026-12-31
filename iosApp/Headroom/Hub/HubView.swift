@@ -13,8 +13,10 @@ struct HubView: View {
         Form {
             if let move = model.hubMove { HubMoveStatus(move: move) { question = $0 } }
             // From the first step of a move to its result, there is nothing else to do here.
-            if model.hubMove?.fillsPage != true { connection }
+            if !showsOnlyMove { connection }
         }
+        // Each page starts at its top, also when the user had scrolled down to the button of the last one.
+        .id(showsOnlyMove)
         .scrollContentBackground(.hidden)
         .background(palette.canvas)
         .modifier(HubQuestions(question: $question))
@@ -32,6 +34,8 @@ struct HubView: View {
             repeat { hub.check(quietly: true) } while (try? await Task.sleep(for: .seconds(15))) != nil
         }
     }
+
+    private var showsOnlyMove: Bool { model.hubMove?.fillsPage == true }
 
     /// A hub that did not answer, and when. The time counts too: after another try with the same result, the
     /// user may have removed what was in the way, and the hub may still be off.
