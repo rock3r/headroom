@@ -416,6 +416,7 @@ Two hub accounts for one subscription would each have their own lock, and could 
 
 - The provider and its account ID. For Claude, also the organization.
 - For API keys, a keyed hash of the key. Two keys of one subscription look like two accounts, so the hub asks the user when a second key for the same provider is added.
+- Kimi names the user only in its access token. Headroom reads that ID without checking the signature, and uses it only to compare accounts. When the hub starts, it also fills in the identity of accounts that an earlier hub saved without one.
 - ZCode and Cursor sign-ins have their own identity, and can be linked to one account only. A new sign-in must be for the same ZCode or Cursor account as before. To change it, the user removes the account and adds it again.
 - Without any ID, as with Copilot, the hub asks the user.
 - While the user is not sure, the hub adds the account and shows its quotas, but uses no resets for it, neither by hand nor automatically.

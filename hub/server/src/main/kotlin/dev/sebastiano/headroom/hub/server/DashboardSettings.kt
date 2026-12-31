@@ -12,25 +12,33 @@ import kotlinx.html.FORM
 import kotlinx.html.FormMethod
 import kotlinx.html.HTML
 import kotlinx.html.InputType
+import kotlinx.html.MAIN
 import kotlinx.html.a
 import kotlinx.html.div
 import kotlinx.html.form
 import kotlinx.html.h1
+import kotlinx.html.h2
 import kotlinx.html.id
 import kotlinx.html.input
 import kotlinx.html.label
 import kotlinx.html.option
 import kotlinx.html.p
+import kotlinx.html.section
 import kotlinx.html.select
 
 /** The page with what the owner sets for all accounts. The apps show and change the same. */
 internal class DashboardSettings(
     private val guard: DashboardGuard,
     private val settings: HubSettings,
+    private val outside: HubOutside,
 ) {
     fun install(route: Route) {
         with(route) {
-            get(PATH) { guard.signedIn(call) { call.page { settingsPage(settings.values.value) } } }
+            get(PATH) {
+                guard.signedIn(call) {
+                    call.page { settingsPage(settings.values.value, outside.access?.host) }
+                }
+            }
             post(PATH) { guard.signedInForm(call) { call.save(it) } }
         }
     }
@@ -54,7 +62,8 @@ internal class DashboardSettings(
     }
 }
 
-private fun HTML.settingsPage(settings: LiveSettings) =
+/** @param publicName the name of the hub on the internet, or null when it has none. */
+private fun HTML.settingsPage(settings: LiveSettings, publicName: String?) =
     page("Settings", signedIn = true, narrow = true, path = DashboardSettings.PATH) {
         h1 { +"Settings" }
         p("evidence") { +"These settings apply to all accounts and devices on this hub." }
@@ -105,8 +114,19 @@ private fun HTML.settingsPage(settings: LiveSettings) =
                 a(href = "/", classes = "button secondary") { +"Cancel" }
             }
         }
-        p("after") { a(href = DashboardOutside.PATH) { +"Use the hub away from home" } }
+        awayFromHome(publicName)
     }
+
+private fun MAIN.awayFromHome(publicName: String?) = section {
+    h2 { +"Away from home" }
+    p("evidence") {
+        if (publicName == null) +"Off. Your devices reach this hub only at home."
+        else +"On. Your devices use $publicName when they are not at home."
+    }
+    a(href = DashboardOutside.PATH, classes = "button secondary") {
+        +(if (publicName == null) "Set up" else "Change or turn off")
+    }
+}
 
 private fun FORM.choice(
     name: String,

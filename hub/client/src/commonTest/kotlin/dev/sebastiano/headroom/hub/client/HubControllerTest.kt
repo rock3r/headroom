@@ -309,19 +309,23 @@ class HubControllerTest {
         val controller = connectedController(this)
         hub.hellos += "$PUBLIC:443" to HubAnswer.Ok(hub.hello)
         hub.calls.clear()
+        val known = connected().copy(publicName = PUBLIC)
         controller.check()
         settle()
-        assertEquals(connected(), controller.state.value)
+        assertEquals(known, controller.state.value)
+        // It shows the name again after a restart, before it has asked.
+        val restarted = known.copy(health = HubHealth.Unknown, checkedAt = null)
+        assertEquals(restarted, controller().state.value)
         controller.check()
         settle()
-        assertEquals(connected(), controller.state.value)
+        assertEquals(known, controller.state.value)
         // The two addresses in the network each time, and nothing outside.
         assertEquals(4, hub.calls.count { it == "hello" })
 
         hub.hellos = mapOf("$PUBLIC:443" to HubAnswer.Ok(hub.hello))
         controller.check()
         settle()
-        assertEquals(connected().copy(outside = PUBLIC), controller.state.value)
+        assertEquals(known.copy(outside = PUBLIC), controller.state.value)
         assertFalse("secret" in SavedHub("h", emptyList(), "", TOKEN, "1", hub.outside).toString())
 
         hub.outside = null

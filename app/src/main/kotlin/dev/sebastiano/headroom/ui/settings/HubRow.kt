@@ -1,12 +1,19 @@
 package dev.sebastiano.headroom.ui.settings
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.Badge
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import dev.sebastiano.headroom.R
 import dev.sebastiano.headroom.designsystem.HeadroomIcons
 import dev.sebastiano.headroom.hub.client.HubHealth
@@ -22,6 +29,7 @@ internal fun HubRow(
     modifier: Modifier = Modifier,
     index: Int = 0,
     count: Int = 1,
+    needsUser: Boolean = false,
 ) {
     SettingsRow(
         headline = stringResource(R.string.hub_title),
@@ -30,7 +38,19 @@ internal fun HubRow(
         count = count,
         supporting = summary(hub),
         trailing = {
-            Icon(painter = painterResource(HeadroomIcons.ChevronRight), contentDescription = null)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (needsUser) {
+                    val needed = stringResource(R.string.settings_hub_needed)
+                    Badge(Modifier.semantics { contentDescription = needed })
+                }
+                Icon(
+                    painter = painterResource(HeadroomIcons.ChevronRight),
+                    contentDescription = null,
+                )
+            }
         },
         modifier = modifier.testTag(SETTINGS_HUB_TAG),
     )

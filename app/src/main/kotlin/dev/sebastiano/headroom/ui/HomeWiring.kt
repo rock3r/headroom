@@ -13,6 +13,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.sebastiano.headroom.AppGraph
 import dev.sebastiano.headroom.R
 import dev.sebastiano.headroom.hub.accounts.HubTasks
+import dev.sebastiano.headroom.hub.client.hubNeedsUser
 import dev.sebastiano.headroom.signin.LinkedSignIn
 import dev.sebastiano.headroom.signin.ServiceSignInState
 import dev.sebastiano.headroom.signin.signInTabIntent
@@ -23,6 +24,7 @@ import dev.sebastiano.headroom.ui.settings.SettingsActions
 import dev.sebastiano.headroom.ui.settings.SettingsViewModel
 import dev.sebastiano.headroom.widgets.WidgetPinner
 import dev.sebastiano.headroom.widgets.WidgetStyle
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 
 /**
@@ -96,11 +98,28 @@ internal fun rememberWidgetAdder(
     }
 }
 
+/** Whether something waits for the user on the Hub page. */
+@Composable
+internal fun rememberHubNeedsUser(graph: AppGraph): Boolean {
+    val tasks by graph.hubTasks.collectAsStateWithLifecycle(initialValue = HubTasks())
+    return hubNeedsUser(graph, tasks)
+}
+
+@Composable
+private fun hubNeedsUser(graph: AppGraph, tasks: HubTasks): Boolean {
+    val state = graph.hub?.state?.collectAsStateWithLifecycle()?.value
+    val move by
+        remember(graph.hubMoves) { graph.hubMoves?.state ?: emptyFlow() }
+            .collectAsStateWithLifecycle(initialValue = null)
+    return hubNeedsUser(state, move, hasResetsToCheck = tasks.toCheck.isNotEmpty())
+}
+
 /** What the overview says about the user's hub. */
 @Composable
 internal fun rememberHubBanners(graph: AppGraph, onOpenHub: () -> Unit): HubBanners {
     val tasks by graph.hubTasks.collectAsStateWithLifecycle(initialValue = HubTasks())
     return HubBanners(
+        needsUser = hubNeedsUser(graph, tasks),
         toCheck = tasks.toCheck.size,
         unknown = tasks.unknown.map { it.providerName }.distinct().sorted(),
         onOpenHub = onOpenHub,

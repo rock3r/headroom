@@ -166,6 +166,7 @@ select {
 .check + .hint { margin-top: 0; }
 
 input::placeholder { color: var(--quiet); opacity: .7; }
+input[data-saved]::placeholder { color: inherit; opacity: 1; }
 input:focus-visible, select:focus-visible { outline-offset: 0; border-color: var(--primary); }
 input[aria-invalid] { border-color: var(--error); box-shadow: inset 0 0 0 1px var(--error); }
 input[aria-invalid]:focus-visible { outline-color: var(--error); }

@@ -176,6 +176,7 @@ private fun HubOverview(
                 }
             }
             HubAddressText(state.usedAddress)
+            AwayFromHome(state)
             Text(
                 text = stringResource(R.string.hub_version, state.version),
                 style = MaterialTheme.typography.bodyMedium,
@@ -212,6 +213,20 @@ private fun HubOverview(
             Text(stringResource(R.string.hub_leave))
         }
     }
+}
+
+/** Says if the app can reach the hub from other networks. Away from home, the address says it. */
+@Composable
+private fun AwayFromHome(state: HubState.Connected) {
+    val name = state.publicName
+    if (state.outside != null || (name == null && state.health != HubHealth.Fine)) return
+    Text(
+        text =
+            if (name == null) stringResource(R.string.hub_no_public_name)
+            else stringResource(R.string.hub_public_name, name),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 /** When the hub answered last. */

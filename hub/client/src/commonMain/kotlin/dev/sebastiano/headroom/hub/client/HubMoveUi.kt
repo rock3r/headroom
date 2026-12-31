@@ -39,6 +39,10 @@ public data class HubMoveUi(
     /** Nothing here is new to the hub, so the user has nothing to choose. */
     val isAllOnHub: Boolean
         get() = waiting.isNotEmpty() && waiting.all { it.isOnHub }
+
+    /** Some of them are new to the hub, and it has the others already. */
+    val isMixed: Boolean
+        get() = !isAllOnHub && waiting.any { it.isOnHub }
 }
 
 /**

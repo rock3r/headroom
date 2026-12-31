@@ -7,6 +7,9 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.serialization.json.JsonObject
 
+/** Kimi names the user only in the access token itself. It does so also after the token expired. */
+internal fun kimiUserId(accessToken: String): String? = jwtClaims(accessToken)?.string("user_id")
+
 /** Kimi Code sign-in with the device-code flow of `auth.kimi.com`. */
 internal class KimiDeviceAuth(
     private val http: AuthHttpClient,
@@ -86,7 +89,10 @@ internal class KimiDeviceAuth(
                 expiryWithSkew(now, json.long("expires_in") ?: 0L, EXPIRY_MARGIN),
                 now.plus(MIN_LIFETIME),
             )
-        return json.toTokenSet(provider, context, expiresAt, requireRefresh)
+        val tokens = json.toTokenSet(provider, context, expiresAt, requireRefresh)
+        return tokens.copy(
+            providerAccountId = kimiUserId(tokens.accessToken) ?: tokens.providerAccountId,
+        )
     }
 
     companion object {

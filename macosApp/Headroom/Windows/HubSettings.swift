@@ -457,6 +457,13 @@ private struct HubConnected: View {
                 }
             }
             LabeledContent("Address") { Text(verbatim: state.usedAddress).textSelection(.enabled) }
+            if state.outside == nil {
+                if let name = state.publicName {
+                    LabeledContent("Away from home") { Text(verbatim: name).textSelection(.enabled) }
+                } else if state.health == .fine {
+                    LabeledContent("Away from home", value: "Not set up")
+                }
+            }
             LabeledContent("Version") { Text(verbatim: state.version) }
         } footer: {
             Text("Headroom shows the accounts of your hub.")

@@ -29,7 +29,9 @@ class DashboardOutsideTest {
             val owner = Owner(hub, HubClient(hub.port).setUp(hub))
             token = owner.connect()
             assertNull(owner.app.device(token)?.outside)
-            assertContains(owner.get("/settings").body(), "href=\"/outside\"")
+            val off = owner.get("/settings").body()
+            assertContains(off, "href=\"/outside\"")
+            assertContains(off.withoutTags(), "reach this hub only at home")
 
             val answer = owner.turnOn()
             assertEquals(303, answer.statusCode())
@@ -43,6 +45,9 @@ class DashboardOutsideTest {
             val page = owner.get("/outside").body()
             assertContains(page.withoutTags(), "Your devices use hub.example.com")
             assertFalse(way.clientSecret in page)
+            val on = owner.get("/settings").body()
+            assertContains(on.withoutTags(), "On. Your devices use hub.example.com")
+            assertFalse(way.clientId in on)
         }
         hub { hub ->
             val browser = HubClient(hub.port)
@@ -91,6 +96,27 @@ class DashboardOutsideTest {
     }
 
     @Test
+    fun `the hub keeps a saved secret that the owner does not type again`() = hub { hub ->
+        val owner = Owner(hub, HubClient(hub.port).setUp(hub))
+        assertFalse(SAVED in owner.get("/outside").body())
+        assertEquals(422, owner.turnOn(secret = "").statusCode())
+        owner.turnOn()
+        val page = owner.get("/outside").body()
+        assertContains(page, SAVED)
+        assertFalse(way.clientSecret in page)
+
+        assertEquals(303, owner.turnOn(host = "new.example.com", secret = "").statusCode())
+        assertEquals(way.copy(host = "new.example.com"), asked.last())
+        // Another token has another secret.
+        val calls = asked.size
+        val answer = owner.turnOn(id = "other.access", secret = "")
+        assertEquals(422, answer.statusCode())
+        assertContains(answer.body(), "Enter the client secret")
+        assertFalse(SAVED in answer.body())
+        assertEquals(calls, asked.size)
+    }
+
+    @Test
     fun `the hub calls only a full public name`() = hub { hub ->
         val owner = Owner(hub, HubClient(hub.port).setUp(hub))
         listOf("", "hub", "192.0.2.7", "hub.local", "a b.example.com", "hub.example.com:8750")
@@ -135,6 +161,8 @@ class DashboardOutsideTest {
         )
 
     private companion object {
+        /** The dots in place of a secret that the hub has. */
+        const val SAVED = "data-saved"
         val way = OutsideAccess("hub.example.com", "made-up.access", "made-up-secret")
     }
 }

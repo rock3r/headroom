@@ -84,26 +84,51 @@ struct HubWaitingAccounts: View {
             if let problem = move.problem {
                 HubWarning(text: "Your accounts were not moved. \(HubMoveTexts.reason(problem, account: move.problemAccount))")
             }
-            Text(verbatim: HubMoveUi.names(move.waiting, onHub: move.isAllOnHub))
-            if !move.isAllOnHub, move.waiting.contains(where: \.isOnHub) {
-                Text("Already on your hub: \(HubMoveUi.names(move.waiting, onHub: true)).")
-                    .alloFont(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
+            group("Not on your hub yet", onHub: false)
+            group("Already on your hub", onHub: true)
             if move.canStart {
                 if move.isAllOnHub {
                     Button("Remove from this device", systemImage: "iphone.slash", action: remove)
                 } else {
-                    Button("Move to hub", systemImage: "arrow.up.forward.app", action: onMove)
+                    Button(move.isMixed ? "Move and remove" : "Move to hub", systemImage: "arrow.up.forward.app", action: onMove)
                 }
             }
         } header: {
-            Text("Accounts on this device")
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Accounts on this device")
+                Text("Paused while this device uses a hub. Headroom does not refresh them or use their spare resets.")
+                    .alloFont(.footnote)
+                    .textCase(nil)
+            }
         } footer: {
-            Text(move.isAllOnHub
-                ? "Your hub already has these accounts. Headroom adds their usage history to the hub, removes them from this device, and shows them from the hub."
-                : "These accounts wait until you move them or leave the hub. Headroom does not refresh them or use their spare resets.")
-                .alloFont(.footnote)
+            if move.canStart { Text(outcome).alloFont(.footnote) }
+        }
+    }
+
+    /// What the button does. It stands next to it.
+    private var outcome: LocalizedStringKey {
+        if move.isMixed {
+            "Your hub gets the new accounts that you choose, and the usage history. Headroom then removes all accounts from this device."
+        } else if move.isAllOnHub {
+            "Headroom adds their usage history to the hub, then removes them from this device. You still see them through the hub."
+        } else {
+            "Your hub gets the accounts that you choose, with their usage history. Headroom then removes all accounts from this device."
+        }
+    }
+
+    @ViewBuilder private func group(_ title: LocalizedStringKey, onHub: Bool) -> some View {
+        let accounts = move.waiting.filter { $0.isOnHub == onHub }
+        if !accounts.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(title).alloFont(.subheadline).foregroundStyle(.secondary).accessibilityAddTraits(.isHeader)
+                ForEach(accounts, id: \.id) { account in
+                    HStack(spacing: 10) {
+                        ProviderAvatar(provider: model.provider(id: account.providerId), size: 28)
+                        Text(verbatim: account.name)
+                    }
+                }
+            }
+            .padding(.vertical, 4)
         }
     }
 

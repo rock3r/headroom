@@ -53,6 +53,20 @@ internal interface CredentialDao {
     )
     suspend fun setRefreshing(id: String, revision: Long, refreshing: Boolean)
 
+    /** The accounts of which the hub does not know the subscription. */
+    @Query(
+        "SELECT accounts.id FROM accounts JOIN credentials ON credentials.id = accounts.id " +
+            "WHERE identity IS NULL AND sealed IS NOT NULL",
+    )
+    suspend fun withoutIdentity(): List<String>
+
+    /** Saves the [identity] of an account that has none, unless another one has it already. */
+    @Query(
+        "UPDATE credentials SET identity = :identity WHERE id = :id AND identity IS NULL " +
+            "AND NOT EXISTS (SELECT 1 FROM credentials WHERE identity = :identity)",
+    )
+    suspend fun setIdentity(id: String, identity: String)
+
     /** Saves what [seal] makes for the next revision, unless [expected] is not the saved one. */
     @Transaction
     suspend fun replace(id: String, expected: Long?, seal: (Long) -> ByteArray): Long? {

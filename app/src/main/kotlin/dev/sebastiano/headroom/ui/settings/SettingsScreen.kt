@@ -168,6 +168,7 @@ fun SettingsScreen(
     debugEntry: (@Composable (Modifier) -> Unit)? = null,
     /** Where the app stands with the user's hub; null without the data layer. */
     hub: HubState? = null,
+    hubNeedsUser: Boolean = false,
     /** True to scroll to the Quick Settings tile's rows, after a long press on the tile. */
     scrollToTile: Boolean = false,
     /** Called once the list has scrolled to the tile's rows. */
@@ -206,6 +207,7 @@ fun SettingsScreen(
                 tileSubtitle = tileSubtitle,
                 debugEntry = debugEntry,
                 hub = hub,
+                hubNeedsUser = hubNeedsUser,
             )
         }
         if (showIslandSetup) {
@@ -244,6 +246,7 @@ private fun LazyListScope.settingsRows(
     tileSubtitle: TileSubtitleMode,
     debugEntry: (@Composable (Modifier) -> Unit)?,
     hub: HubState?,
+    hubNeedsUser: Boolean,
 ) {
     val block = width.padding(top = BLOCK_GAP)
     tracedItem("Settings: SectionLabel accounts") {
@@ -255,7 +258,7 @@ private fun LazyListScope.settingsRows(
     }
     if (hub != null) {
         tracedItem("Settings: HubRow") {
-            HubRow(hub, actions.onOpenHub, width, index = 1, count = accountRows)
+            HubRow(hub, actions.onOpenHub, width, 1, accountRows, hubNeedsUser)
         }
     }
     tracedItem("Settings: SectionLabel display") {

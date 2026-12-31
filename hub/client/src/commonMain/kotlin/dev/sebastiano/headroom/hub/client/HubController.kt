@@ -146,6 +146,7 @@ public class HubController(
             shown.copy(
                 address = known.addresses.first().toString(),
                 outside = paired.outsideHost.takeIf { checked.health == HubHealth.Fine },
+                publicName = known.outside?.host,
                 version = checked.version ?: known.version,
                 health = checked.health,
                 checkedAt = clock.seconds(),
@@ -290,7 +291,12 @@ public class HubController(
 private fun Clock.seconds(): Long = now().epochSeconds
 
 private fun connected(hub: SavedHub, health: HubHealth) =
-    HubState.Connected(hub.addresses.first().toString(), hub.version, health)
+    HubState.Connected(
+        address = hub.addresses.first().toString(),
+        version = hub.version,
+        health = health,
+        publicName = hub.outside?.host,
+    )
 
 /** Tells [hub] that this device leaves. False when the hub may still have it in its list. */
 private suspend fun HubConnector.removeFrom(hub: SavedHub): Boolean {

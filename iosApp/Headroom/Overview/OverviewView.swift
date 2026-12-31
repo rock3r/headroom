@@ -90,6 +90,7 @@ struct OverviewView: View {
             }
             ToolbarItem(placement: .topBarLeading) {
                 Button("Settings", systemImage: "gearshape") { sheet = .settings }
+                    .modifier(ActionBadge(isShown: model.hubNeedsUser))
                     .matchedTransitionSource(id: Sheet.settings, in: transitions)
             }
         }

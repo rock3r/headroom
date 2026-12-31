@@ -28,6 +28,8 @@ data class HubBanners(
     /** The names of the providers that only a newer Headroom knows. */
     val unknown: List<String> = emptyList(),
     val onOpenHub: () -> Unit = {},
+    /** Something waits for the user on the Hub page, so the way there has a badge. */
+    val needsUser: Boolean = false,
 )
 
 internal fun LazyGridScope.hubBanners(hub: HubBanners) {

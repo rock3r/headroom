@@ -1,5 +1,6 @@
 package dev.sebastiano.headroom.hub.server
 
+import dev.sebastiano.headroom.auth.StoredCredential
 import dev.sebastiano.headroom.auth.TokenSet
 import dev.sebastiano.headroom.auth.subscription
 
@@ -9,8 +10,10 @@ import dev.sebastiano.headroom.auth.subscription
  */
 internal class AccountIdentity(private val box: SecretBox) {
     /** Returns null when the provider does not say enough. */
-    fun of(tokens: TokenSet): String? =
-        tokens.toCredential(accountId = "").subscription?.let(box::fingerprint)
+    fun of(tokens: TokenSet): String? = of(tokens.toCredential(accountId = ""))
+
+    /** Returns null when the provider does not say enough. */
+    fun of(signIn: StoredCredential): String? = signIn.subscription?.let(box::fingerprint)
 
     /** Says which account of the [service] this is. Each one can be linked only once. */
     fun of(service: LinkedService, tokens: TokenSet): String? {
