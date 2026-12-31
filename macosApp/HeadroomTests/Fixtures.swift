@@ -52,11 +52,12 @@ enum Fixtures {
         waiting: [WaitingAccountUi] = waiting, moved: [MovedAccountUi] = [], lost: [String] = []
     ) -> HubMoveUi {
         HubMoveUi(step: step, canStart: step == .none && !waiting.isEmpty, waiting: waiting, problem: problem,
-                  problemAccount: account, moved: moved, lostProviders: lost)
+                  problemAccount: account, moved: moved, lostProviders: lost,
+                  moving: step == .none ? [] : Fixtures.waiting.map { MovingAccountUi(providerId: $0.providerId, name: $0.name) })
     }
 
-    static func moved(_ name: String, wasOnHub: Bool = false, isUnsure: Bool = false, keptLinks: [String] = []) -> MovedAccountUi {
-        MovedAccountUi(name: name, hubId: "hub-\(name)", wasOnHub: wasOnHub, isUnsure: isUnsure, keptLinks: keptLinks)
+    static func moved(_ name: String, provider: String = "claude", wasOnHub: Bool = false, isUnsure: Bool = false, keptLinks: [String] = []) -> MovedAccountUi {
+        MovedAccountUi(providerId: provider, name: name, hubId: "hub-\(name)", wasOnHub: wasOnHub, isUnsure: isUnsure, keptLinks: keptLinks)
     }
 
     static func model(

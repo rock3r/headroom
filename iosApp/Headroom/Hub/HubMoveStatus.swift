@@ -9,9 +9,7 @@ struct HubMoveStatus: View {
 
     var body: some View {
         progress
-        if move.step == .none, !move.moved.isEmpty, move.moved != model.seenMove {
-            HubMoveResult(accounts: move.moved) { model.seenMove = move.moved }
-        }
+        if move.isDone { HubMoveResult(move: move, onClose: moves.forgetResult) }
         if !move.lostProviders.isEmpty {
             HubTroubleSection(trouble: .lost(move.lostProviders)) { _ in ask(.isOffForGood) }
         }
@@ -23,52 +21,81 @@ struct HubMoveStatus: View {
             HubTroubleSection(trouble: trouble) { action in
                 if action == .giveUp { ask(.giveUp) } else { moves.tryAgain() }
             }
-        } else if move.isUnderway {
+        } else if move.step != .none {
             Section {
                 HubStepTitle(
                     title: "Moving your accounts to the hub",
                     detail: "Headroom does not refresh them in the meantime. If you close Headroom now, it continues or cancels the move when you open it again."
                 )
-                HubWaitingLine(text: move.step == .sending ? "Sending the accounts" : "Waiting for the hub to take them over")
+                HubMoveRows(rows: move.moving.map { HubMoveRow(providerId: $0.providerId, name: $0.name) })
+                HubWaitingLine(text: waiting)
                 if move.canCancel { Button("Cancel", role: .cancel, action: moves.cancel) }
             }
-        } else if move.step == .removing {
-            Section { HubWaitingLine(text: "Removing the old sign-ins from this device") }
+        }
+    }
+
+    private var waiting: LocalizedStringKey {
+        switch move.step {
+        case .sending: "Sending the accounts"
+        case .removing: "Removing the old sign-ins from this device"
+        default: "Waiting for the hub to take them over"
         }
     }
 
     private var moves: HeadroomMoves { model.headroom.moves }
 }
 
-/// The hub has the accounts, and what the user should know about some of them.
+/// How the move ended. After it, the user is back on the page of the hub.
 private struct HubMoveResult: View {
-    let accounts: [MovedAccountUi]
+    let move: HubMoveUi
     let onClose: () -> Void
 
     var body: some View {
         Section {
-            Label {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Your hub has your accounts").alloFont(.headline)
-                    Text(verbatim: accounts.map(\.name).formatted(.list(type: .and)))
-                        .alloFont(.subheadline)
-                        .foregroundStyle(.secondary)
-                    if let known = HubMoveTexts.known(accounts) {
-                        Text(known).alloFont(.subheadline).foregroundStyle(.secondary)
-                    }
-                }
-            } icon: {
-                Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+            if move.hadHubAll {
+                HubStepTitle(
+                    title: "Accounts removed from this device",
+                    detail: "You still see them through your hub. It now has the usage history from this device too."
+                )
+            } else {
+                HubStepTitle(
+                    title: "Your hub has your accounts",
+                    detail: "You now see them on this device through your hub. It also has their usage history."
+                )
             }
-            ForEach(Array(accounts.enumerated()), id: \.offset) { _, account in
-                if let note = HubMoveTexts.note(account) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: account.name)
-                        Text(note).alloFont(.subheadline).foregroundStyle(.secondary)
-                    }
-                }
-            }
+            HubMoveRows(rows: move.moved.map { account in
+                HubMoveRow(providerId: account.providerId, name: account.name, note: HubMoveTexts.note(account, in: move), isDone: !account.isUnsure)
+            })
             Button("Done", action: onClose)
+        }
+    }
+}
+
+/// An account of the move. The progress and the result show the same rows.
+private struct HubMoveRow {
+    let providerId: String
+    let name: String
+    var note: LocalizedStringKey?
+    var isDone = false
+}
+
+private struct HubMoveRows: View {
+    let rows: [HubMoveRow]
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+            HStack(spacing: 10) {
+                ProviderAvatar(provider: model.provider(id: row.providerId), size: 28)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: row.name)
+                    if let note = row.note { Text(note).alloFont(.footnote).foregroundStyle(.secondary) }
+                }
+                Spacer(minLength: 0)
+                // The title says it already.
+                if row.isDone { Image(systemName: "checkmark").foregroundStyle(.green).accessibilityHidden(true) }
+            }
+            .accessibilityElement(children: .combine)
         }
     }
 }

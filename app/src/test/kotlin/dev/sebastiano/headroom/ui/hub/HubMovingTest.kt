@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -18,6 +19,7 @@ import dev.sebastiano.headroom.hub.client.HubMoveStep
 import dev.sebastiano.headroom.hub.client.HubMoveUi
 import dev.sebastiano.headroom.hub.client.HubState
 import dev.sebastiano.headroom.hub.client.MovedAccountUi
+import dev.sebastiano.headroom.hub.client.MovingAccountUi
 import dev.sebastiano.headroom.ui.FIXED_NOW
 import kotlin.test.assertEquals
 import org.junit.Rule
@@ -212,19 +214,49 @@ class HubMovingTest {
                 waiting = emptyList(),
                 moved =
                     listOf(
-                        MovedAccountUi("Claude", "1", false, false, emptyList()),
-                        MovedAccountUi("Grok", "2", true, false, emptyList()),
+                        MovedAccountUi("claude", "Claude", "1", false, false, emptyList()),
+                        MovedAccountUi("grok", "Grok", "2", true, false, emptyList()),
                     ),
             ),
         )
-        sees("Claude and Grok")
-        sees("Your hub already had Grok, and keeps its own sign-in.")
+        sees("Your hub has your accounts")
+        sees("Claude")
+        sees("Already on your hub")
+        // The result has the page for itself.
+        rule.onNodeWithText("Leave hub").assertDoesNotExist()
         click("Done")
         assertEquals(listOf("done"), done)
+        change(waitingMove.copy(waiting = emptyList()))
 
         // Nothing waits here any more, so leaving costs more.
         click("Leave hub")
         sees("No accounts are left on this device")
+    }
+
+    @Test
+    fun `the move shows only its own accounts from the start to the result`() {
+        val going = listOf(MovingAccountUi("claude", "Claude"))
+        show(waitingMove.copy(step = HubMoveStep.Sending, canStart = false, moving = going))
+        sees("Claude")
+        rule.onNodeWithText("Grok").assertDoesNotExist()
+
+        change(
+            waitingMove.copy(
+                step = HubMoveStep.Removing,
+                canStart = false,
+                waiting = emptyList(),
+                moving = going,
+            ),
+        )
+        sees("Removing the old sign-ins from this device")
+        rule.onNodeWithText("Leave hub").assertDoesNotExist()
+
+        val moved = MovedAccountUi("claude", "Claude", "1", true, false, emptyList())
+        change(waitingMove.copy(waiting = emptyList(), moved = listOf(moved)))
+        sees("Accounts removed from this device")
+        rule.onNodeWithText("Already on your hub").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Back").performClick()
+        assertEquals(listOf("done"), done)
     }
 
     @Test

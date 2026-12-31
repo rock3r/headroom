@@ -36,7 +36,7 @@ class CheckResetsPageTest {
     }
 
     @Test
-    fun `an account without spare resets says so`() {
+    fun `the accounts without spare resets are one closed line`() {
         val empty = ResetPool("week", "Weekly reset", available = 0, scope = ResetScope.Unknown)
         val page =
             page(
@@ -44,7 +44,9 @@ class CheckResetsPageTest {
                 account("b", ResetAvailability.None),
                 account("c", ResetAvailability(listOf(empty))),
             )
-        assertEquals(3, page.split("No spare resets").size - 1)
+        assertContains(page, "<details><summary>3 accounts without spare resets</summary>")
+        assertFalse("No spare resets" in page)
+        assertFalse("devices" in page)
         assertFalse("Weekly reset" in page)
         assertEquals(listOf("a", "b", "c"), confirmed(page))
     }
@@ -53,7 +55,7 @@ class CheckResetsPageTest {
     fun `the accounts with something to check come first`() {
         val pool = ResetPool("week", "Weekly reset", available = 1, scope = ResetScope.Unknown)
         val page = page(account("a", null), account("b", ResetAvailability(listOf(pool))))
-        assertTrue(page.indexOf("Weekly reset") < page.indexOf("No spare resets"))
+        assertTrue(page.indexOf("Weekly reset") < page.indexOf("1 account without spare resets"))
     }
 
     @Test

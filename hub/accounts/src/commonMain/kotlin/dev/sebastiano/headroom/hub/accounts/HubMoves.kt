@@ -6,6 +6,7 @@ import dev.sebastiano.headroom.hub.client.HubLive
 import dev.sebastiano.headroom.hub.client.HubMoveStep
 import dev.sebastiano.headroom.hub.client.HubMoveUi
 import dev.sebastiano.headroom.hub.client.MovedAccountUi
+import dev.sebastiano.headroom.hub.client.MovingAccountUi
 import dev.sebastiano.headroom.hub.client.WaitingAccountUi
 import dev.sebastiano.headroom.model.AccountState
 import dev.sebastiano.headroom.model.AlertPreferences
@@ -167,6 +168,9 @@ public class HubMoves(
                             .flatMap { it.providers }
                             .distinct()
                             .map { Provider.fromId(it)?.displayName ?: it },
+                    moving =
+                        if (move.step == HubMoveStep.None) emptyList()
+                        else move?.moving.orEmpty().map { MovingAccountUi(it.provider, it.name) },
                 )
             }
             .distinctUntilChanged()
@@ -184,6 +188,7 @@ public class HubMoves(
 
     private fun Moved.toUi() =
         MovedAccountUi(
+            providerId = account.provider,
             name = account.name,
             hubId = receipt.hubId,
             wasOnHub = receipt.hadSignIn,

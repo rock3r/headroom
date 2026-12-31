@@ -21,8 +21,6 @@ final class AppModel {
     var hubLive: HubLiveUi?
     /// Where a move of this Mac's accounts to the hub is.
     var hubMove: HubMoveUi?
-    /// The accounts of the last move whose result the user has seen.
-    var seenMove: [MovedAccountUi] = []
     /// The resets that automatic use has dealt with on this Mac. A hub must know them too.
     @ObservationIgnored var handledResets: () -> [String] = { [] }
     /// The account that Cursor is being connected to.

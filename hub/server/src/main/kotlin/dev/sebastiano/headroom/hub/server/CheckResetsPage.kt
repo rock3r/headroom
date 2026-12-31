@@ -8,6 +8,7 @@ import kotlinx.html.HTML
 import kotlinx.html.InputType
 import kotlinx.html.a
 import kotlinx.html.button
+import kotlinx.html.details
 import kotlinx.html.div
 import kotlinx.html.form
 import kotlinx.html.h1
@@ -15,6 +16,7 @@ import kotlinx.html.h3
 import kotlinx.html.input
 import kotlinx.html.li
 import kotlinx.html.p
+import kotlinx.html.summary
 import kotlinx.html.ul
 
 /** Asks the user, on the first page, to look at the resets of the accounts that were moved. */
@@ -48,11 +50,12 @@ internal fun HTML.checkResetsPage(accounts: List<HubAccount>, age: (Long) -> Dur
             +"A device may have used one of these just before you moved its account. If you see "
             +"one that you used already, wait until it is gone from this list."
         }
-        ul("devices accounts after") {
-            accounts
-                .sortedByDescending { it.state.snapshot?.resets.heldPools.isNotEmpty() }
-                .forEach { li { resets(it, age) } }
+        val (holding, empty) =
+            accounts.partition { it.state.snapshot?.resets.heldPools.isNotEmpty() }
+        if (holding.isNotEmpty()) {
+            ul("devices accounts after") { holding.forEach { li { resets(it, age) } } }
         }
+        if (empty.isNotEmpty()) withoutResets(empty)
         form(action = DashboardAccounts.CHECKED, method = FormMethod.post) {
             accounts.forEach {
                 input(type = InputType.hidden, name = "id") { value = it.state.account.id }
@@ -75,6 +78,19 @@ private fun FlowContent.resets(account: HubAccount, age: (Long) -> Duration) {
         if (label != account.name) p("hint") { +label }
     }
     val pools = account.state.snapshot?.resets.heldPools
-    if (pools.isEmpty()) p { +"No spare resets" }
-    else ul("limits") { pools.forEach { li { pool(it, age) } } }
+    ul("limits") { pools.forEach { li { pool(it, age) } } }
+}
+
+/** There is nothing to check about these, so they are one line until the user opens it. */
+private fun FlowContent.withoutResets(accounts: List<HubAccount>) = details {
+    summary {
+        +(if (accounts.size == 1) "1 account without spare resets"
+        else "${accounts.size} accounts without spare resets")
+    }
+    ul {
+        accounts.forEach {
+            val label = it.state.account.label
+            li { +(if (label == it.name) label else "${it.name} ($label)") }
+        }
+    }
 }

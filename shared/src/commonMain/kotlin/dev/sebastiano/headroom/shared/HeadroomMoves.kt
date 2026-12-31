@@ -38,6 +38,11 @@ internal constructor(private val moves: HubMoves, private val scope: CoroutineSc
         moves.giveUp()
     }
 
+    /** The user has read how the move ended: see [HubMoveUi.isDone]. */
+    public fun forgetResult() {
+        moves.forgetResult()
+    }
+
     /** The user is sure that the hub of a lost move will never run again. */
     public fun confirmHubIsOff() {
         moves.confirmHubIsOff()

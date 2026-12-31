@@ -86,7 +86,8 @@ fun HubScreen(
     var choosesAccounts by rememberSaveable { mutableStateOf(false) }
     val step =
         when {
-            state.move?.isUnderway == true -> HubStep.Moving
+            state.move?.isDone == true -> HubStep.Moved
+            state.move?.fillsPage == true -> HubStep.Moving
             choosesAccounts && state.move?.canStart == true -> HubStep.ChooseAccounts
             else -> HubStep.of(state.hub, takesLink)
         }
@@ -102,7 +103,8 @@ fun HubScreen(
                 title = stringResource(R.string.hub_title),
                 navigationIcon = HeadroomIcons.ArrowBack,
                 navigationLabel = stringResource(R.string.action_back),
-                onNavigate = actions.onBack,
+                onNavigate =
+                    if (shownStep == HubStep.Moved) actions.move.onDone else actions.onBack,
             ) {
                 item {
                     HubStepContent(
@@ -129,6 +131,7 @@ internal enum class HubStep {
     Connected,
     ChooseAccounts,
     Moving,
+    Moved,
     Leaving;
 
     companion object {
@@ -157,6 +160,7 @@ private fun HubStepContent(
 ) {
     val move = state.move
     if (step == HubStep.Moving && move != null) return HubMoveProgress(move, actions.move)
+    if (step == HubStep.Moved && move != null) return HubMoveDone(move, actions.move.onDone)
     if (step == HubStep.ChooseAccounts && move != null) {
         return HubMoveChoice(
             move.waiting,

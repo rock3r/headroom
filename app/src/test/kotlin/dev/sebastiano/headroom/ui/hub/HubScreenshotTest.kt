@@ -14,6 +14,7 @@ import dev.sebastiano.headroom.hub.client.HubMoveStep
 import dev.sebastiano.headroom.hub.client.HubMoveUi
 import dev.sebastiano.headroom.hub.client.HubState
 import dev.sebastiano.headroom.hub.client.MovedAccountUi
+import dev.sebastiano.headroom.hub.client.MovingAccountUi
 import dev.sebastiano.headroom.hub.client.NumberProblem
 import dev.sebastiano.headroom.hub.protocol.HubUpdate
 import dev.sebastiano.headroom.hub.protocol.HubUpdateState
@@ -195,9 +196,38 @@ class HubScreenshotTest {
                     waiting = emptyList(),
                     moved =
                         listOf(
-                            MovedAccountUi("Claude", "1", false, false, emptyList()),
-                            MovedAccountUi("Grok", "2", true, false, emptyList()),
+                            MovedAccountUi("claude", "Claude", "1", false, false, emptyList()),
+                            MovedAccountUi("grok", "Grok", "2", true, false, emptyList()),
+                            MovedAccountUi("zai", "Z.AI", "3", false, true, emptyList()),
                         ),
+                ),
+        )
+
+    @Test
+    fun moving() =
+        capture(
+            "moving",
+            connected(HubHealth.Fine),
+            move =
+                waitingMove.copy(
+                    step = HubMoveStep.Asking,
+                    canStart = false,
+                    moving = waitingMove.waiting.map { MovingAccountUi(it.providerId, it.name) },
+                ),
+        )
+
+    @Test
+    fun removed() =
+        capture(
+            "removed",
+            connected(HubHealth.Fine),
+            move =
+                waitingMove.copy(
+                    waiting = emptyList(),
+                    moved =
+                        waitingMove.waiting.map {
+                            MovedAccountUi(it.providerId, it.name, it.id, true, false, emptyList())
+                        },
                 ),
         )
 

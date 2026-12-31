@@ -29,10 +29,9 @@ enum HubMoveTexts {
         }
     }
 
-    /// Which of the moved accounts the hub had before.
-    static func known(_ accounts: [MovedAccountUi]) -> LocalizedStringKey? {
-        let names = accounts.filter(\.wasOnHub).map(\.name)
-        return names.isEmpty ? nil : "Your hub already had \(names.formatted(.list(type: .and))), and keeps its own sign-in."
+    /// What the result says about one of its accounts, if anything.
+    static func note(_ account: MovedAccountUi, in move: HubMoveUi) -> LocalizedStringKey? {
+        note(account) ?? (account.wasOnHub && !move.hadHubAll ? "Already on your hub" : nil)
     }
 
     /// What is special about an account that the hub has now, if anything.
