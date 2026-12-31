@@ -15,7 +15,7 @@ struct HubUpdateSection: View {
             Section {
                 row("Version \(version) is ready", button: "Update Hub")
             } footer: {
-                note("The hub does not answer for about a minute. If the new version does not start, the hub goes back to \(state.version).")
+                note("This takes about a minute. If the new version does not start, the hub goes back to \(state.version).")
             }
         case .running:
             Section {

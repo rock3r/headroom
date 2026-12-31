@@ -14,7 +14,7 @@ struct HubMoveStatus: View {
                 Button("Remove From This Mac", role: .destructive, action: moves.giveUp)
                 Button("Keep Waiting", role: .cancel) {}
             } message: {
-                Text("Your hub may have the accounts already, so Headroom cannot use them here any more. It removes them from this Mac, and you must sign in to them again.")
+                Text("Your hub may have the accounts already, so Headroom removes them from this Mac. You must sign in to them again.")
             }
         if move.isDone { HubMoveResult(move: move, onClose: moves.forgetResult) }
         if !move.lostProviders.isEmpty {
@@ -37,7 +37,7 @@ struct HubMoveStatus: View {
         } else if move.step != .none {
             HubStep(
                 title: "Moving your accounts to the hub",
-                detail: "Headroom does not refresh them in the meantime. If you quit Headroom now, it continues or cancels the move when you open it again."
+                detail: "If you quit Headroom now, it continues or cancels the move when you open it again."
             ) {
                 HubMoveRows(rows: move.moving.map { HubMoveRow(providerId: $0.providerId, name: $0.name) })
                 WaitingLine(text: waiting)
@@ -100,7 +100,7 @@ struct HubWaitingAccounts: View {
         } header: {
             Text("Accounts on this Mac")
         } footer: {
-            Text("Paused while this Mac uses a hub. Headroom does not refresh them or use their spare resets.")
+            Text("Paused while this Mac uses a hub.")
                 .font(.callout)
                 .foregroundStyle(.quietInk)
                 .fixedSize(horizontal: false, vertical: true)
@@ -113,7 +113,7 @@ struct HubWaitingAccounts: View {
         if move.isMixed {
             "Your hub gets the new accounts that you choose, and the usage history. Headroom then removes all accounts from this Mac."
         } else if move.isAllOnHub {
-            "Headroom adds their usage history to the hub, then removes them from this Mac. You still see them through the hub."
+            "Headroom adds their usage history to the hub, then removes them from this Mac."
         } else {
             "Your hub gets the accounts that you choose, with their usage history. Headroom then removes all accounts from this Mac."
         }
@@ -158,7 +158,7 @@ struct HubMoveChoice: View {
     var body: some View {
         HubStep(
             title: "Move accounts to your hub",
-            detail: "The hub then refreshes them and looks after their spare resets for all your devices. It also gets their usage history. Headroom removes all accounts from this Mac."
+            detail: "Their usage history moves too. Headroom then removes all accounts from this Mac."
         ) {
             VStack(alignment: .leading, spacing: 10) {
                 ForEach(accounts.filter { !$0.isOnHub }, id: \.id) { account in
@@ -172,7 +172,7 @@ struct HubMoveChoice: View {
                 }
             }
             if accounts.contains(where: \.isOnHub) {
-                Text("Already on your hub: \(HubMoveUi.names(accounts, onHub: true)). Headroom also removes them from this Mac, and adds their usage history to the hub.")
+                Text("Already on your hub: \(HubMoveUi.names(accounts, onHub: true)). Headroom only adds their usage history.")
                     .font(.callout)
                     .foregroundStyle(.quietInk)
                     .fixedSize(horizontal: false, vertical: true)
@@ -221,8 +221,8 @@ private struct HubMoveResult: View {
         HubStep(
             title: move.hadHubAll ? "Accounts removed from this Mac" : "Your hub has your accounts",
             detail: move.hadHubAll
-                ? "You still see them through your hub. It now has the usage history from this Mac too."
-                : "You now see them on this Mac through your hub. It also has their usage history."
+                ? "You still see them through your hub, with their usage history."
+                : "It also has their usage history."
         ) {
             HubMoveRows(rows: move.moved.map { account in
                 HubMoveRow(providerId: account.providerId, name: account.name, note: HubMoveTexts.note(account, in: move), isDone: !account.isUnsure)
@@ -277,13 +277,13 @@ extension HubTrouble {
         case .asking:
             return HubTrouble(
                 tone: .caution, title: "The move is not finished",
-                detail: "\(HubMoveTexts.waiting(problem)) It may have your accounts already, so Headroom does not use them. Headroom asks again by itself.",
+                detail: "\(HubMoveTexts.waiting(problem)) Your accounts are paused, and Headroom asks again by itself.",
                 main: .tryAgain, quiet: move.canGiveUp ? .giveUp : nil
             )
         case .removing:
             return HubTrouble(
                 tone: .caution, title: "Old sign-ins are still on this Mac",
-                detail: "Headroom does not use them any more, but it could not remove them. Unlock your Keychain, then try again.",
+                detail: "Headroom could not remove them. Unlock your Keychain, then try again.",
                 main: .tryAgain
             )
         default: return nil
@@ -294,7 +294,7 @@ extension HubTrouble {
     static func lost(_ providers: [String]) -> HubTrouble {
         HubTrouble(
             tone: .caution, title: "Headroom does not use some spare resets",
-            detail: "You stopped waiting for a hub that may still use your accounts of \(providers.formatted(.list(type: .and))). Until it answers, Headroom leaves the resets of these providers alone.",
+            detail: "A hub may still use your accounts of \(providers.formatted(.list(type: .and))). Until it answers, Headroom leaves their resets alone.",
             main: .hubIsOff
         )
     }
@@ -306,7 +306,7 @@ enum HubMoveTexts {
         let name = account ?? String(localized: "An account")
         return switch problem {
         case .couldnotsave: "Headroom could not save where the move is. Check that your disk is not full, then try again."
-        case .changed: "The accounts on this Mac have changed since you chose. Look at the list again, then move them."
+        case .changed: "The accounts on this Mac have changed. Check the list, then try again."
         case .couldnotread: "\(name): Headroom could not read everything. Unlock your Keychain, then try again. If that does not help, sign in to the account again."
         case .unreachable: "The hub did not answer."
         case .incomplete: "Not everything arrived at the hub. Try again."
@@ -336,10 +336,10 @@ enum HubMoveTexts {
     /// What is special about an account that the hub has now, if anything.
     static func note(_ account: MovedAccountUi) -> LocalizedStringKey? {
         if account.isUnsure {
-            return "Your hub may have this account twice, so it does not use its spare resets. Look at your accounts in the dashboard."
+            return "Your hub may have this account twice, so it uses no spare resets for it. Check it in the dashboard."
         }
         if let link = account.keptLinks.first {
-            return "Your hub had another sign-in to \(link == "cursor" ? "Cursor" : "ZCode"), and has kept its own."
+            return "Your hub kept its own sign-in to \(link == "cursor" ? "Cursor" : "ZCode")."
         }
         return nil
     }

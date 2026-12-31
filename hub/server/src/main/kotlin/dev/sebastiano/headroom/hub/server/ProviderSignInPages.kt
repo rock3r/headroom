@@ -109,7 +109,7 @@ private fun MAIN.typeCode(signIn: ProviderSignIn, step: SignInStep.TypeCode) {
 }
 
 private fun MAIN.enterKey(signIn: ProviderSignIn, problem: FieldProblem?) {
-    p { +"The hub tests the key first. Then it keeps it encrypted, and never shows it again." }
+    p { +"The hub keeps the key encrypted, and never shows it again." }
     proofForm(signIn, "API key", "", problem, isSecret = true)
 }
 
@@ -153,7 +153,7 @@ private fun MAIN.compare(signIn: ProviderSignIn, step: SignInStep.Compare) {
         answer("I am not sure", DashboardAccounts.UNSURE)
     }
     p("hint") {
-        +"If you are not sure, the hub shows the account, but uses no spare resets for it."
+        +"If you are not sure, the hub uses no spare resets for this account."
     }
 }
 

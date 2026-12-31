@@ -57,7 +57,7 @@ struct HubTrouble {
                  "If that was not you, select Refuse in the dashboard. Then make a new link there.")
         case .wrongnumber:
             over("number", "The number was wrong three times",
-                 "To be safe, Headroom stopped. Make a new link in the dashboard and use the number that it shows.")
+                 "Make a new link in the dashboard to start again.")
         case .refused:
             over("hand.raised", "The hub did not add this device",
                  "Somebody refused this device in the dashboard. If that was a mistake, make a new link there.")
@@ -81,7 +81,7 @@ struct HubTrouble {
         case .apptooold: appTooOld(quiet: .leave)
         case .removed:
             HubTrouble(tone: .neutral, symbol: "minus.circle", title: "This device was removed from the hub",
-                       detail: "Somebody removed it in the hub's dashboard. Connect with a new link to use the hub again.",
+                       detail: "To use the hub again, connect with a new link.",
                        main: .newLink, quiet: .forget)
         case .unreachable: unreachable(obstacle, quiet: .leave)
         default: nil
@@ -95,13 +95,13 @@ struct HubTrouble {
         case .asking:
             return HubTrouble(
                 tone: .caution, title: "The move is not finished",
-                detail: "\(HubMoveTexts.waiting(problem)) It may have your accounts already, so Headroom does not use them. Headroom asks again by itself.",
+                detail: "\(HubMoveTexts.waiting(problem)) Your accounts are paused, and Headroom asks again by itself.",
                 main: .tryAgain, quiet: move.canGiveUp ? .giveUp : nil
             )
         case .removing:
             return HubTrouble(
                 tone: .caution, title: "Old sign-ins are still on this device",
-                detail: "Headroom does not use them any more, but it could not remove them. Check that this device has free space, then try again.",
+                detail: "Headroom could not remove them. Check that this device has free space, then try again.",
                 main: .tryAgain
             )
         default: return nil
@@ -112,7 +112,7 @@ struct HubTrouble {
     static func lost(_ providers: [String]) -> HubTrouble {
         HubTrouble(
             tone: .caution, title: "Headroom does not use some spare resets",
-            detail: "You stopped waiting for a hub that may still use your accounts of \(providers.formatted(.list(type: .and))). Until it answers, Headroom leaves the resets of these providers alone.",
+            detail: "A hub may still use your accounts of \(providers.formatted(.list(type: .and))). Until it answers, Headroom leaves their resets alone.",
             main: .hubIsOff
         )
     }
@@ -139,7 +139,7 @@ struct HubTrouble {
     private static func hubTooOld(_ version: String? = nil, newVersion: String? = nil, quiet: HubAction) -> HubTrouble {
         if let version, newVersion != nil {
             return HubTrouble(tone: .caution, title: "Your hub is too old",
-                              detail: "It has version \(version), and this Headroom needs a newer one. A new version is ready. The hub does not answer for about a minute while it updates.",
+                              detail: "It has version \(version), and this Headroom needs a newer one. The update takes about a minute.",
                               main: .updateHub, quiet: quiet)
         }
         return HubTrouble(tone: .caution, title: "Your hub is too old",

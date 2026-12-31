@@ -12,6 +12,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -32,7 +33,6 @@ import dev.sebastiano.headroom.designsystem.ProviderAvatar
 import dev.sebastiano.headroom.hub.accounts.HubTasks
 import dev.sebastiano.headroom.model.AccountState
 import dev.sebastiano.headroom.model.ResetPool
-import dev.sebastiano.headroom.model.ResetPoolStatus
 import dev.sebastiano.headroom.ui.ResetFormatter
 import dev.sebastiano.headroom.ui.components.rememberResetFormatter
 import dev.sebastiano.headroom.ui.resets.ExpiryList
@@ -52,7 +52,7 @@ internal fun HubResetsCheck(
     val (empty, holding) = tasks.toCheck.partition { it.sparePools.isEmpty() }
     HubSurface {
         CardTitle(stringResource(R.string.hub_check_title))
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
             holding.forEach { SpareResets(it, formatter) }
             if (empty.isNotEmpty()) WithoutResets(empty)
         }
@@ -109,40 +109,53 @@ private const val HALF_TURN = 180f
 
 @Composable
 private fun AccountName(state: AccountState) {
-    val account = state.account
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        ProviderAvatar(account.provider, size = 32.dp)
-        Column {
-            Text(account.name, style = MaterialTheme.typography.bodyMedium)
-            if (account.label != account.name) Quiet(account.label)
+        ProviderAvatar(state.account.provider, size = 32.dp)
+        Names(state)
+    }
+}
+
+@Composable
+private fun Names(state: AccountState, modifier: Modifier = Modifier) {
+    val account = state.account
+    Column(modifier) {
+        Text(account.name, style = MaterialTheme.typography.titleSmall)
+        if (account.label != account.name) Quiet(account.label)
+    }
+}
+
+/** The resets stand under the account's name, so its logo shows where each account starts. */
+@Composable
+private fun SpareResets(state: AccountState, formatter: ResetFormatter) {
+    val resets = state.snapshot?.resets ?: return
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        ProviderAvatar(state.account.provider)
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Names(state, Modifier.weight(1f))
+                Quiet(summary(resets.availableNow, resets.queued))
+            }
+            state.sparePools.forEach { pool ->
+                Column {
+                    Text(
+                        text =
+                            if (pool.available == 1) pool.label
+                            else
+                                stringResource(R.string.hub_check_pool, pool.label, pool.available),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    ExpiryList(pool, formatter)
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun SpareResets(state: AccountState, formatter: ResetFormatter) {
-    val account = state.account
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        ProviderAvatar(account.provider)
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(account.name, style = MaterialTheme.typography.titleSmall)
-            if (account.label != account.name) Quiet(account.label)
-            state.sparePools.forEach { pool ->
-                Text(
-                    text =
-                        stringResource(
-                            if (pool.status == ResetPoolStatus.Queued) R.string.hub_check_queued
-                            else R.string.hub_check_pool,
-                            pool.label,
-                            pool.available,
-                        ),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                ExpiryList(pool, formatter)
-            }
-        }
-    }
-}
+@ReadOnlyComposable
+private fun summary(ready: Int, queued: Int): String =
+    if (queued == 0) pluralStringResource(R.plurals.hub_check_ready, ready, ready)
+    else pluralStringResource(R.plurals.hub_check_ready_queued, ready, ready, queued)

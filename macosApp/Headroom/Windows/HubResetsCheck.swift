@@ -6,6 +6,7 @@ import SwiftUI
 struct HubResetsCheck: View {
     let accounts: [AccountUi]
     @Environment(AppModel.self) private var model
+    @State private var isOpen = false
 
     var body: some View {
         let (holding, empty) = Self.split(accounts)
@@ -13,11 +14,8 @@ struct HubResetsCheck: View {
             ForEach(holding, content: resets)
             // There is nothing to check about these, so they are one line until the user opens it.
             if !empty.isEmpty {
-                DisclosureGroup {
-                    ForEach(empty, content: name)
-                } label: {
-                    Text("^[\(empty.count) account](inflect: true) without spare resets").foregroundStyle(.quietInk)
-                }
+                withoutResets(empty.count)
+                if isOpen { ForEach(empty, content: name) }
             }
             HStack {
                 Spacer()
@@ -27,7 +25,7 @@ struct HubResetsCheck: View {
         } header: {
             Text("Check the spare resets")
         } footer: {
-            Text("A device may have used one of these just before you moved its account. If you see one that you used already, wait until it is gone from this list. Until you confirm, the hub uses no reset of these accounts by itself.")
+            Text("If one of these was used already, wait until it is gone from the list. Until you confirm, the hub uses none of them by itself.")
                 .font(.callout)
                 .foregroundStyle(.quietInk)
                 .fixedSize(horizontal: false, vertical: true)
@@ -35,25 +33,61 @@ struct HubResetsCheck: View {
         }
     }
 
+    /// The resets stand under the account's name, so its logo shows where each account starts.
     private func resets(_ account: AccountUi) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            LabeledContent {
-                Text(account.resets.map(SpareResetTexts.summary) ?? "")
-            } label: {
-                Text(verbatim: account.title)
-                if account.label != account.title { Text(verbatim: account.label) }
+        HStack(alignment: .top, spacing: 10) {
+            badge(account)
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .firstTextBaseline) {
+                    names(account)
+                    Spacer()
+                    Text(account.resets.map(HubTexts.spareResets) ?? "").foregroundStyle(.quietInk)
+                }
+                ForEach(account.resets?.pools.filter { $0.available > 0 } ?? []) { pool in
+                    ResetPoolLine(pool: pool, usedBefore: nil)
+                }
             }
-            ForEach(account.resets?.pools.filter { $0.available > 0 } ?? []) { pool in
-                ResetPoolLine(pool: pool, usedBefore: nil, showsQueued: true)
+        }
+        .padding(.vertical, 4)
+    }
+
+    private func name(_ account: AccountUi) -> some View {
+        HStack(spacing: 10) {
+            badge(account)
+            names(account)
+        }
+    }
+
+    private func badge(_ account: AccountUi) -> some View {
+        ProviderBadge(provider: model.provider(id: account.providerId), size: 28).accessibilityHidden(true)
+    }
+
+    private func names(_ account: AccountUi) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(verbatim: account.title)
+            if account.label != account.title {
+                Text(verbatim: account.label).font(.callout).foregroundStyle(.quietInk)
             }
         }
     }
 
-    private func name(_ account: AccountUi) -> some View {
-        LabeledContent {} label: {
-            Text(verbatim: account.title)
-            if account.label != account.title { Text(verbatim: account.label) }
+    /// The whole line opens the list. macOS draws the focus ring of a `DisclosureGroup` in a form next
+    /// to its arrow, and not around it.
+    private func withoutResets(_ count: Int) -> some View {
+        Button { isOpen.toggle() } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 10, weight: .semibold))
+                    .rotationEffect(.degrees(isOpen ? 90 : 0))
+                    .accessibilityHidden(true)
+                Text("^[\(count) account](inflect: true) without spare resets")
+                Spacer()
+            }
+            .foregroundStyle(.quietInk)
+            .contentShape(.rect)
         }
+        .buttonStyle(.plain)
+        .accessibilityValue(isOpen ? Text("Open") : Text("Closed"))
     }
 
     /// The accounts with something to check, and those without.

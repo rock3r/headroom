@@ -65,8 +65,6 @@ struct HubConnected: View {
                 }
             }
             LabeledContent("Version") { Text(verbatim: state.version) }
-        } footer: {
-            Text("Headroom shows the accounts of your hub.").alloFont(.footnote)
         }
         HubUpdateSection(state: state, onUpdate: hub.startUpdate)
         if let move = model.hubMove, !move.waiting.isEmpty {

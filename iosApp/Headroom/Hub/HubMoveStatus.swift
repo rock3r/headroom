@@ -25,7 +25,7 @@ struct HubMoveStatus: View {
             Section {
                 HubStepTitle(
                     title: "Moving your accounts to the hub",
-                    detail: "Headroom does not refresh them in the meantime. If you close Headroom now, it continues or cancels the move when you open it again."
+                    detail: "If you close Headroom now, it continues or cancels the move when you open it again."
                 )
                 HubMoveRows(rows: move.moving.map { HubMoveRow(providerId: $0.providerId, name: $0.name) })
                 HubWaitingLine(text: waiting)
@@ -55,12 +55,12 @@ private struct HubMoveResult: View {
             if move.hadHubAll {
                 HubStepTitle(
                     title: "Accounts removed from this device",
-                    detail: "You still see them through your hub. It now has the usage history from this device too."
+                    detail: "You still see them through your hub, with their usage history."
                 )
             } else {
                 HubStepTitle(
                     title: "Your hub has your accounts",
-                    detail: "You now see them on this device through your hub. It also has their usage history."
+                    detail: "It also has their usage history."
                 )
             }
             HubMoveRows(rows: move.moved.map { account in
@@ -123,7 +123,7 @@ struct HubWaitingAccounts: View {
         } header: {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Accounts on this device")
-                Text("Paused while this device uses a hub. Headroom does not refresh them or use their spare resets.")
+                Text("Paused while this device uses a hub.")
                     .alloFont(.footnote)
                     .textCase(nil)
             }
@@ -137,7 +137,7 @@ struct HubWaitingAccounts: View {
         if move.isMixed {
             "Your hub gets the new accounts that you choose, and the usage history. Headroom then removes all accounts from this device."
         } else if move.isAllOnHub {
-            "Headroom adds their usage history to the hub, then removes them from this device. You still see them through the hub."
+            "Headroom adds their usage history to the hub, then removes them from this device."
         } else {
             "Your hub gets the accounts that you choose, with their usage history. Headroom then removes all accounts from this device."
         }

@@ -48,7 +48,7 @@ final class SettingsController {
             item.image = NSImage(systemSymbolName: tab.symbol, accessibilityDescription: nil)
             tabs.addTabViewItem(item)
         }
-        let window = NSWindow(contentViewController: tabs)
+        let window = SettingsWindow(contentViewController: tabs)
         window.styleMask = [.titled, .closable, .miniaturizable]
         window.toolbarStyle = .preference
         window.isReleasedWhenClosed = false
@@ -88,6 +88,16 @@ final class SettingsController {
         host.safeAreaRegions = []
         page.show(host)
         return page
+    }
+}
+
+/// Opens with the focus on nothing. macOS would give it to the first control, with a ring around it that
+/// the user did not ask for. The first Tab still goes to that control.
+private final class SettingsWindow: NSWindow {
+    override func orderFrontRegardless() {
+        let opens = !isVisible
+        super.orderFrontRegardless()
+        if opens { makeFirstResponder(nil) }
     }
 }
 

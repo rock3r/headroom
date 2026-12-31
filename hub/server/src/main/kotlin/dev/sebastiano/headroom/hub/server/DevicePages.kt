@@ -27,7 +27,7 @@ import kotlinx.html.ul
 internal fun FlowContent.devicesSection(list: DeviceList, isNext: Boolean) = section {
     if (list.all.isEmpty() && list.open == null) {
         h2 { +"Devices" }
-        p { +"Connect a Mac or a phone, and Headroom there can use this hub." }
+        p { +"Connect a Mac or a phone to this hub." }
         addDeviceForm("Add device", if (isNext) "primary" else "secondary")
     } else {
         div("heading") {
@@ -105,7 +105,6 @@ internal fun HTML.linkPage(open: Invitation.Open, link: String, warnAbout: Strin
         div("ways") {
             section {
                 h2 { +"This device" }
-                p { +"Headroom opens and asks if you want to connect." }
                 a(href = link, classes = "button primary") { +"Open in Headroom" }
                 p("hint") {
                     +"If nothing opens, "
@@ -127,9 +126,9 @@ internal fun HTML.linkPage(open: Invitation.Open, link: String, warnAbout: Strin
         div("status") {
             watch("${DashboardDevices.ADD}/state", open.key, "Waiting for Headroom")
             p("hint") {
-                +"The link and the code are the same, and work once. You have "
+                +"The link and the code work once. You have "
                 minutes(open.left)
-                +". Do not send it to other people."
+                +". Do not send them to other people."
             }
             timeBar(open.left)
             postButton("${DashboardDevices.ADD}/cancel", "Cancel", "secondary")
@@ -203,7 +202,7 @@ internal fun HTML.invitationOverPage(state: Invitation) {
 internal fun HTML.removePage(device: DeviceEntity) =
     page("Remove ${device.name}", signedIn = true, narrow = true) {
         h1 { +"Remove ${device.name}?" }
-        p { +"It cannot use this hub any more. To use it again, you must add it again." }
+        p { +"To use this hub again, you must add it again." }
         div("buttons") {
             postButton(DashboardDevices.REMOVE, "Remove", "danger", device.id)
             a(href = "/", classes = "button secondary") { +"Cancel" }

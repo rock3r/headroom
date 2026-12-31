@@ -21,6 +21,13 @@ enum HubTexts {
             : String(localized: "Check their spare resets, so that the hub can use them by itself.")
     }
 
+    /// How many spare resets there are: "1 ready, 2 queued".
+    static func spareResets(_ resets: AccountResetsUi) -> String {
+        resets.queued > 0
+            ? String(localized: "\(resets.availableNow) ready, \(resets.queued) queued")
+            : String(localized: "\(resets.availableNow) ready")
+    }
+
     /// Why a sign-in to ZCode or Cursor failed, when it is something that only a hub can say.
     static func signInError(_ id: String) -> LocalizedStringKey? {
         switch id {

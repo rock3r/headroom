@@ -61,7 +61,7 @@ struct HubTests {
         let (holding, empty) = HubResetsCheck.split([accounts[0], accounts[1]])
         #expect(holding.map(\.id) == [accounts[1].id])
         #expect(empty.map(\.id) == [accounts[0].id])
-        #expect(SpareResetTexts.summary(Fixtures.launchResets()) == "1 ready, 3 queued")
+        #expect(HubTexts.spareResets(Fixtures.launchResets()) == "1 ready, 3 queued")
     }
 
     @Test func aHubThatIsFineIsNoTrouble() {

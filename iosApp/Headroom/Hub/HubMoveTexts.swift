@@ -7,7 +7,7 @@ enum HubMoveTexts {
         let name = account ?? String(localized: "An account")
         return switch problem {
         case .couldnotsave: "Headroom could not save where the move is. Check that this device has free space, then try again."
-        case .changed: "The accounts on this device have changed since you chose. Look at the list again, then move them."
+        case .changed: "The accounts on this device have changed. Check the list, then try again."
         case .couldnotread: "\(name): Headroom could not read everything. Try again. If that does not help, leave the hub and sign in to the account again."
         case .unreachable: "The hub did not answer."
         case .incomplete: "Not everything arrived at the hub. Try again."
@@ -37,10 +37,10 @@ enum HubMoveTexts {
     /// What is special about an account that the hub has now, if anything.
     static func note(_ account: MovedAccountUi) -> LocalizedStringKey? {
         if account.isUnsure {
-            return "Your hub may have this account twice, so it does not use its spare resets. Look at your accounts in the dashboard."
+            return "Your hub may have this account twice, so it uses no spare resets for it. Check it in the dashboard."
         }
         if let link = account.keptLinks.first {
-            return "Your hub had another sign-in to \(link == "cursor" ? "Cursor" : "ZCode"), and has kept its own."
+            return "Your hub kept its own sign-in to \(link == "cursor" ? "Cursor" : "ZCode")."
         }
         return nil
     }

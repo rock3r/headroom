@@ -60,7 +60,7 @@ struct HubTrouble {
                        main: .openDashboard, quiet: .newLink)
         case .wrongnumber:
             HubTrouble(tone: .neutral, symbol: "number", title: "The number was wrong three times",
-                       detail: "To be safe, Headroom stopped. Make a new link in the dashboard and use the number that it shows.",
+                       detail: "Make a new link in the dashboard to start again.",
                        main: .openDashboard, quiet: .newLink)
         case .refused:
             HubTrouble(tone: .neutral, symbol: "hand.raised", title: "The hub did not add this Mac",
@@ -87,7 +87,7 @@ struct HubTrouble {
         case .apptooold: appTooOld(canUpdate: canUpdate, quiet: .leave)
         case .removed:
             HubTrouble(tone: .neutral, symbol: "minus.circle", title: "This Mac was removed from the hub",
-                       detail: "Somebody removed it in the hub's dashboard. Connect with a new link to use the hub again.",
+                       detail: "To use the hub again, connect with a new link.",
                        main: .newLink, quiet: .forget)
         case .unreachable: unreachable(obstacle, quiet: .leave)
         default: nil

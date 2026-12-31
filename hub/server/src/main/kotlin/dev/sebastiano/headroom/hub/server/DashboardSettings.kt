@@ -66,7 +66,6 @@ internal class DashboardSettings(
 private fun HTML.settingsPage(settings: LiveSettings, publicName: String?) =
     page("Settings", signedIn = true, narrow = true, path = DashboardSettings.PATH) {
         h1 { +"Settings" }
-        p("evidence") { +"These settings apply to all accounts and devices on this hub." }
         form(action = DashboardSettings.PATH, method = FormMethod.post, classes = "settings") {
             choice(
                 DashboardSettings.RESETS,
@@ -81,13 +80,13 @@ private fun HTML.settingsPage(settings: LiveSettings, publicName: String?) =
                 settings.useResetsMinutes,
             ) {
                 p("hint") {
-                    +"The hub uses a spare reset that is about to expire, if it helps. "
+                    +"The hub uses one only if it helps. "
                     +"First turn this off in each Headroom app that is not connected to this hub. "
                     +"If both use a spare reset, you lose one."
                 }
                 p("hint") {
-                    +"Z.AI does not let the hub choose which spare reset it uses. "
-                    +"If you use one in ZCode at the same moment, the hub could use the next one."
+                    +"If you use a Z.AI reset in ZCode at the same moment, the hub could use the "
+                    +"next one."
                 }
             }
             choice(

@@ -27,6 +27,25 @@ struct SettingsWindowTests {
         #expect(Set(heights.values).count > 1, "Each tab has a height of its own")
     }
 
+    /// macOS gives the focus to the first control. On a page that opens with a list, that was its arrow,
+    /// and the ring around it looked like a fault.
+    @Test("Nothing has the focus when the window opens", arguments: SettingsTab.allCases)
+    func opensWithoutFocus(tab: SettingsTab) async throws {
+        let controller = SettingsController(
+            model: Fixtures.model(Fixtures.typical()), updates: nil, surroundings: Surroundings(), addAccount: {}, signIn: { _ in }
+        )
+        let window = try #require(controller.window)
+        window.setFrameOrigin(CGPoint(x: -4000, y: 0))
+        controller.select(tab)
+        window.orderFrontRegardless()
+        window.makeKeyAndOrderFront(nil)
+        // The tests run in the background, where macOS makes no window the key one.
+        window.becomeKey()
+        defer { window.close() }
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(window.firstResponder === window)
+    }
+
     /// The view that shows the selected tab.
     private func page(in window: NSWindow) -> NSView? {
         func find(_ view: NSView) -> NSView? {
