@@ -1,8 +1,8 @@
 import Foundation
 
 /// Keeps web responses off the disk. When the disk is almost full, macOS quits a sandboxed app to
-/// clear its cache folder, and nothing opens a menu bar app again. Headroom always asks for fresh
-/// numbers, so it has no use for a cache.
+/// clear its cache folder, and nothing opens a menu bar app again. Headroom has no use for old
+/// replies.
 enum WebCache {
     /// Must run before the first request: a session keeps the cache it started with.
     static func turnOff() {
