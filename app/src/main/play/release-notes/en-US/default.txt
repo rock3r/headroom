@@ -1,5 +1,6 @@
-Headroom 1.7 brings your numbers to life.
+Headroom 1.8 can connect to Headroom Hub, an optional server for your own network.
 
-• The countdown to the next reset rolls as it changes, and percentages flip to their new value.
-• A reset you use gets a short wave.
-• When you sign in to ZCode or Cursor in the browser, Headroom now tells you how to get back: close the tab.
+• Sign in once, and all your connected devices show the same accounts.
+• Move the accounts on your phone to the hub, and use their spare resets from any device.
+• When the answer to a reset gets lost, Headroom no longer risks using a second one by mistake.
+• The wave in the quota bars has its normal height again.

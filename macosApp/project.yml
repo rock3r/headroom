@@ -13,8 +13,8 @@ settings:
     SWIFT_VERSION: "6.0"
     # The versionName and versionCode of app/build.gradle.kts: the apps ship together.
     # scripts/version.sh checks that they match.
-    MARKETING_VERSION: "1.7.0"
-    CURRENT_PROJECT_VERSION: "9"
+    MARKETING_VERSION: "1.8.0"
+    CURRENT_PROJECT_VERSION: "17"
     # HeadroomKit is built for Apple silicon only.
     ARCHS: arm64
 packages:

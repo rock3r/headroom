@@ -1,6 +1,6 @@
 # Headroom Hub: design of milestone 1
 
-**Status:** 2026-12-30. All steps of the [order of work](#order-of-work) are done. The owner uses a hub with real accounts. The first Headroom release after 1.7.0 has the first official hub, and the Hub page in the Mac app.
+**Status:** 2026-12-30. All steps of the [order of work](#order-of-work) are done. The owner uses a hub with real accounts. Headroom 1.8.0 has the first official hub, and the Hub page in the apps.
 The product decisions are in the epic, [rock3r/headroom#122](https://github.com/rock3r/headroom/issues/122). This document says how to build its first milestone.
 
 Milestone 1 is a hub on Linux that owns the accounts, reads the quotas and uses the resets, and a Mac app that connects to it over the local network or Tailscale.

@@ -5,7 +5,7 @@ Your Macs and phones can reach your Headroom Hub from any network. You do not op
 - **Cloudflare Tunnel** gives your hub a public name, such as `hub.example.com`. A program on the hub's computer, `cloudflared`, connects to Cloudflare from the inside.
 - **Cloudflare Access** stands in front of that name. It lets in only devices that send a **service token**, which is an ID and a secret. The hub gives the token to the devices that you paired.
 
-You need a Cloudflare account with a domain in it, and a hub in a version newer than 1.7.0. This guide uses `hub.example.com`. Use your own name in its place.
+You need a Cloudflare account with a domain in it, and a hub with version 1.8.0 or later. This guide uses `hub.example.com`. Use your own name in its place.
 
 If all your devices use Tailscale already, you do not need this. Add the hub's Tailscale address in place of it.
 

@@ -111,7 +111,7 @@ class RealPairingTest {
 
     @Test
     fun `an app starts an update of the hub and hears that it failed`() =
-        withHub(temp, updater = Updater(FakeReleases()) {}) { hub ->
+        withHub(temp, updater = Updater(FakeReleases(readHubVersion().build + 1)) {}) { hub ->
             val owner = Owner(hub, HubClient(hub.port).setUp(hub))
             runBlocking {
                 hub.updates.look()

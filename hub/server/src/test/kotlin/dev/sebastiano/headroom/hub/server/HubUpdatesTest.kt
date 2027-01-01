@@ -258,8 +258,11 @@ class HubUpdatesTest {
 
     private fun Owner.hello() = get(HubProtocol.HELLO_PATH).body()
 
-    private fun withOwner(updater: Updater?, test: (Owner) -> Unit) =
+    /** This hub has the build number of the project, so the release on offer must be above it. */
+    private fun withOwner(updater: Updater?, test: (Owner) -> Unit) {
+        releases.release("1.8.0", build = readHubVersion().build + 1)
         withHub(temp, updater = updater) { hub -> test(Owner(hub, HubClient(hub.port).setUp(hub))) }
+    }
 
     private fun withUpdates(build: Int = 9, test: suspend (HubUpdates) -> Unit) = runBlocking {
         val updates = HubUpdates(HubVersion("1.7.0", build), temp, updater, Clock.System)
@@ -283,7 +286,7 @@ class HubUpdatesTest {
 }
 
 /** The files of one release, without real keys. */
-internal class FakeReleases : ReleaseSource {
+internal class FakeReleases(build: Int = 10) : ReleaseSource {
     val files = mutableMapOf<String, String>()
     val opened = mutableListOf<String>()
     @Volatile var gate = CountDownLatch(0)
@@ -292,7 +295,7 @@ internal class FakeReleases : ReleaseSource {
         listOf("release.txt.sig", "keys.txt", "keys.txt.sig").forEach {
             files[it] = "content of $it"
         }
-        release("1.8.0", build = 10)
+        release("1.8.0", build)
     }
 
     fun release(version: String, build: Int, size: Long = ARCHIVE.length.toLong()) {

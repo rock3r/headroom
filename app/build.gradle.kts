@@ -14,8 +14,8 @@ android {
     namespace = "dev.sebastiano.headroom"
     defaultConfig {
         applicationId = "dev.sebastiano.headroom"
-        versionCode = 9
-        versionName = "1.7.0"
+        versionCode = 17
+        versionName = "1.8.0"
         // Starts the app in demo mode with a fixed clock for the end-to-end tests.
         testInstrumentationRunner = "dev.sebastiano.headroom.HeadroomTestRunner"
     }
