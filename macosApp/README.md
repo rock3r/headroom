@@ -107,6 +107,7 @@ A wrong name stops the launch and prints all of them. These moments contact no h
   `SyncScheduler` syncs as often as Settings says, right after a reset, when the Mac wakes, and when the network returns.
   `Updates` looks for new versions of Headroom, and `SparkleUpdater` does the work with Sparkle. When Headroom finds a version by itself, the panel shows an Update button.
   Debug builds never update themselves, and neither does a build without `UPDATE_PUBLIC_KEY`. See [RELEASING.md](../docs/RELEASING.md#macos).
+  `WebCache` keeps web responses off the disk. When the disk is almost full, macOS quits apps to clear their cache folders, and nothing would open Headroom again.
 - The project also compiles some files of the iOS app: provider logos and colours, number formats, texts, the Keychain store and the notification scheduler.
   `project.yml` lists them. Changes to those files change both apps.
 - `AppIcon.icon` is the app icon, in layers. Open it with Icon Composer, which comes with Xcode.
