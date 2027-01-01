@@ -9,6 +9,8 @@ enum HeadroomApp {
     private static let delegate = AppDelegate(mode: LaunchMode(arguments: CommandLine.arguments))
 
     static func main() {
+        WebCache.turnOff()
+        WebCache.removeLeftovers()
         let app = NSApplication.shared
         app.delegate = delegate
         app.mainMenu = MainMenu.make()
