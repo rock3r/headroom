@@ -2,7 +2,7 @@
 
 Headroom Hub is a server for your own network. It keeps the sign-ins, reads the quotas and uses spare resets, and your devices show the result. [docs/design/HUB.md](../docs/design/HUB.md) has the whole design.
 
-The Mac app and the Android app can connect to a hub from version 1.8.0. Older versions have no Hub page.
+The Mac, Android and iPhone apps can connect to a hub from version 1.8.0. Older versions have no Hub page.
 
 **Headroom 1.8.0 has the first official hub.** To use it, skip the next section:
 
@@ -100,7 +100,9 @@ To install a newer version, do steps 1 and 2 again with a package that has a hig
 
 ## Install a newer version
 
-Build the image again, with a higher build number than before:
+With the official image, run `docker compose pull`, then `docker compose up -d`. Without a container, download the new `headroom-hub-linux.tar.gz` and run `install.sh` again.
+
+If you build the hub yourself, build the image again, with a higher build number than before:
 
 ```bash
 scripts/package-hub.sh --build 1001
